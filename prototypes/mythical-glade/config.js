@@ -13,6 +13,8 @@ const CONFIG = {
   nightLights: 1.0,      // strength of mushrooms, crystals and lanterns after dark
   startHabitat: 'forest',
   endlessLight: true,    // while we test: flower light never runs out. The clock panel can turn it off. Set to false for release.
+  openWorld: true,       // while we test: no mist, and one grown friend of every kind. The clock panel can turn it off. Set to false for release.
+  firstPaint: 0.25,      // seconds before the first creature is painted, so that the land is there at once
   homeY: 385,            // the height a visit starts at, when the habitat names no start of its own
   highest: -350,         // how far up and down a habitat reaches
   lowest: 840,
@@ -100,6 +102,14 @@ Object.assign(CONFIG, {
     found: .26,             // how far from comfortable an egg is when you find it
   },
   warmth: { habitat: { forest: .5, coastal: .5, alpine: .34, mesa: .62 }, high: -.12, deep: -.04, day: .1, night: -.1, water: -.1, flowers: .05, ember: .2, hearth: .2 },
+});
+
+// Moving a creature by hand, and how its walk starts, ends and turns.
+Object.assign(CONFIG, {
+  put: { minutes: 6, near: 46, high: 0.5, hintAfter: 25 }, // it stays this near where you set it down, for so long; high: where a friend in your hand hangs in the view, as a share of its height; hintAfter: seconds before the one hint about it
+  walk: { easeIn: 0.45, slowFrom: 9, slowest: 0.3, turn: 0.26, thin: 0.35 }, // seconds to full pace; it slows down over this many pixels, to this share of its pace; seconds to turn round, and how thin it gets half way
+  testRoom: { sizes: [1, 1.5, 2, 3, 4], size: 1, slow: 0.25, rest: 0.9, budget: 14 }, // sizes on the screen for one art pixel; slow: speed of slow; rest: seconds between two goes of what plays once; budget: milliseconds of painting per picture
+  burrow: { clear: 64, flower: 26, find: 26, steepest: 0.45, every: 4 }, // how far a burrow keeps from doors, ruins, landmarks, events and the start; from flowers; from other finds
 });
 
 // Exploring.

@@ -50,6 +50,11 @@
   }
   function wake(d, h, o = {}) {
     // data -> a living beast in its habitat
+    if (typeof d.x !== 'number') {
+      const p = World.anywhere(h, SPECIES[d.sp].level) || { x: h.start[0], y: h.start[1] };
+      d.x = Math.round(p.x);
+      d.y = Math.round(p.y);
+    }
     const b = {
       d,
       sp: SPECIES[d.sp],
@@ -93,6 +98,40 @@
     b.z = World.standZ(h, x, y);
   }
   const herd = id => herds[id] || (herds[id] = G.save.beasts.filter(d => d.hab === id).map(d => wake(d, World.build(id))));
+  // Brings the living creatures of a habitat in step with the save, and puts everyone on a way they can use.
+  function recount(h) {
+    if (!herds[h.id]) return;
+    const old = herds[h.id];
+    herds[h.id] = G.save.beasts.filter(d => d.hab === h.id).map(d => old.find(b => b.d === d) || wake(d, h));
+    for (const b of herds[h.id]) {
+      const p = h.paths[b.li],
+        at = p && World.at(p, b.s);
+      if (at && World.usable(h, p) && !World.mistAt(h, at[0], at[1])) continue;
+      b.route = b.fly = b.then = null;
+      b.gone = 0;
+      settle(b, h, b.x, b.y);
+    }
+  }
+  // Moves a friend to another habitat.
+  function bringTo(b, h) {
+    const from = herd(b.d.hab),
+      to = herd(h.id);
+    if (from === to) return;
+    from.splice(from.indexOf(b), 1);
+    b.route = b.fly = b.then = b.with = null;
+    b.gone = 0;
+    b.legOn = -1;
+    b.d.hab = h.id;
+    b.d.bed = null; // it will choose a new one
+    b.d.put = null;
+    settle(b, h, ...h.start);
+    to.push(b);
+    Save.keep();
+  }
+  // Set down by hand a while ago: it still stays about there. { x, y } or null.
+  const staysAt = b => (b.d.put && b.d.put.until > G.now() ? b.d.put : null);
+  const byChoice = ['wander', 'visit', 'chase', 'look', 'bed', 'shelter'];
+  const heldPose = () => (Sprites.knows('held') ? 'held' : 'happy');
   const find = id => {
     for (const h in herds) for (const b of herds[h]) if (b.d.id === id) return b;
     return null;
@@ -142,10 +181,14 @@
       return rest(b, 'pause', span(C().pause) * (b.tr.pause || 1));
     },
     wander: (b, h) => {
-      const far = 170 * (b.tr.far || 1);
+      const far = 170 * (b.tr.far || 1),
+        home = staysAt(b),
+        N = CONFIG.put.near;
       for (let i = 0; i < 6; i++) {
-        const p = World.anywhere(h, Math.random() < 0.7 ? b.sp.level : null);
-        if (p && Math.abs(p.x - b.x) + Math.abs(p.y - b.y) > 24 && go(b, h, p, 'wander', null, far)) return true;
+        const p = home
+          ? World.nearest(h, home.x + (Math.random() * 2 - 1) * N, home.y + (Math.random() - 0.5) * N)
+          : World.anywhere(h, Math.random() < 0.7 ? b.sp.level : null);
+        if (p && Math.abs(p.x - b.x) + Math.abs(p.y - b.y) > (home ? 12 : 24) && go(b, h, p, 'wander', null, far)) return true;
       }
       return false;
     },
@@ -283,7 +326,7 @@
     const q = World.nearest(h, ...b.d.bed),
       lie = () => {
         rest(b, 'sleep', span(C().sleepBout), 'sleep');
-        if (!b.wild) offer(b, 'bed', 'sleep');
+        if (!b.wild && !staysAt(b)) offer(b, 'bed', 'sleep');
       };
     if (!q || !go(b, h, q, 'bed', lie, 900)) lie();
     return true;
@@ -313,6 +356,8 @@
   function go(b, h, to, act, then, most = 1e9) {
     const q = to.li !== undefined ? to : World.nearest(h, to.x, to.y);
     if (!q) return false;
+    const home = byChoice.includes(act) && staysAt(b);
+    if (home && Math.hypot(q.x - home.x, q.y - home.y) > CONFIG.put.near) return false;
     if (b.sp.gait === 'glide' && canGlide(b, q)) {
       b.route = null;
       b.fly = { x0: b.x, y0: b.y, q, k: 0, len: Math.hypot(q.x - b.x, q.y - b.y) };
@@ -396,7 +441,16 @@
       if (steep) hop *= CONFIG.stand.slopeHop;
       if (steep && g !== 'leap' && g !== 'scamper') v *= 0.7;
     }
-    const way = Math.sign(leg.b - b.s) || 1;
+    const way = Math.sign(leg.b - b.s) || 1,
+      K = CONFIG.walk;
+    if (!b.gone) {
+      // it sets off gently, slows down before it stops, and waits until it has turned round
+      b.pace = Math.min(1, (b.pace || 0) + dt / K.easeIn);
+      let left = Math.abs(leg.b - b.s);
+      for (let i = b.leg + 1; i < b.route.length && left < K.slowFrom; i++) left += Math.abs(b.route[i].a - b.route[i].b);
+      v *= Math.max(K.slowest, Math.min(b.pace, left / K.slowFrom) * Math.max(0, (b.show || b.face) * b.face));
+    }
+    const step = Math.min(v * dt, Math.abs(leg.b - b.s));
     b.s += way * v * dt;
     const over = (b.s - leg.b) * way >= 0;
     if (over) b.s = leg.b;
@@ -405,6 +459,8 @@
     b.li = leg.li;
     b.pose = hanging(b, h) ? 'climb' : v > 0.5 ? 'walk' : 'idle';
     b.hop = hop;
+    const cycle = !b.gone && Sprites.has(b.d.sp, stageOf(b.d), b.pose) && Sprites.stride(b.d.sp, stageOf(b.d), b.pose);
+    if (cycle) b.steps = ((b.steps || 0) + step / cycle) % 1; // the feet follow the ground, not the clock
     put(b, h, q[0], q[1]);
     if (over && ++b.leg >= b.route.length) {
       b.legOn = -1;
@@ -721,6 +777,7 @@
       b.face = x < b.x ? -1 : 1;
       b.then = over;
     };
+    b.d.put = null;
     b.work = { done, x, y };
     if (b.act === 'sleep') bubble(b, 'light');
     b.stir = 60;
@@ -751,6 +808,7 @@
   }
   // Walks to a mist by itself, and the view goes along. Returns false when there is no way.
   function leadTo(b, h, q, then) {
+    b.d.put = null;
     b.stir = 60;
     b.route = b.fly = null;
     b.gone = 0;
@@ -857,8 +915,13 @@
       if (w && w.act !== 'sleep' && !w.bubble && !w.moment) bubble(w, wishIcon(wishOf(w)), 2.4);
     }
     for (const b of herd(h.id)) {
+      const was = b.pose;
       live(b, h, dt);
       lean(b, h, dt);
+      if (!b.route) b.pace = 0;
+      if (b.pose === 'sleep' && was !== 'sleep') b.lay = G.clock; // it curls up first
+      const turn = (dt * 2) / CONFIG.walk.turn;
+      b.show = clamp(b.face, (b.show || b.face) - turn, (b.show || b.face) + turn) || b.face * 0.01;
       if (b.sp.gait === 'burrow') b.air = clamp(b.air + (b.gone ? -dt : dt * CONFIG.dig.regain), -9, CONFIG.dig.most);
       if (!b.route) b.under = false;
       if (hanging(b, h) && !(G.held && G.held.beast === b)) b.pose = 'climb';
@@ -870,7 +933,7 @@
     b.nextMoment -= dt;
     b.stir = Math.max(0, (b.stir || 0) - dt);
     if (G.held && G.held.beast === b) {
-      b.pose = 'happy';
+      b.pose = heldPose();
       return;
     }
     if (unread(b)) {
@@ -918,6 +981,7 @@
     b.gone = 0;
     b.hop = 0;
     if (!settle(b, h, x, y)) return;
+    b.d.put = { x: b.d.x, y: b.d.y, until: G.now() + CONFIG.put.minutes * 60000 };
     b.act = 'pause';
     b.t = 1.6;
     b.stir = Math.max(b.stir || 0, 12);
@@ -960,7 +1024,8 @@
       b.route = b.fly = null;
       b.then = null;
       b.gone = 0;
-      const p = minutes < 1 ? null : !isAwake(b) && b.d.bed ? World.nearest(h, ...b.d.bed) : World.anywhere(h, b.sp.level);
+      const home = staysAt(b),
+        p = minutes < 1 ? null : home ? World.nearest(h, home.x, home.y) : !isAwake(b) && b.d.bed ? World.nearest(h, ...b.d.bed) : World.anywhere(h, b.sp.level);
       if (p) settle(b, h, p.x, p.y);
       b.act = 'pause';
       b.t = Math.random() * 2;
@@ -976,20 +1041,33 @@
   }
 
   // ---- pictures ----
-  const frameOf = (b, set) => (set.frames.length > 1 ? Math.floor((G.clock + b.ph) * set.fps) % set.frames.length : 0);
+  const frameOf = (b, set, pose) =>
+    pose === 'settle'
+      ? Math.min(set.frames.length - 1, Math.floor((G.clock - b.lay) * set.fps))
+      : (pose === 'walk' || pose === 'climb') && Sprites.stride(b.d.sp, stageOf(b.d), pose)
+        ? Math.floor((b.steps || 0) * set.frames.length) % set.frames.length
+        : byClock(b, set);
+  const byClock = (b, set) => (set.frames.length > 1 ? Math.floor((G.clock + b.ph) * set.fps) % set.frames.length : 0);
   function look(b) {
-    const set = Sprites.creature(b.d.sp, stageOf(b.d), b.pose),
-      i = frameOf(b, set);
+    let pose = b.pose,
+      set = Sprites.creature(b.d.sp, stageOf(b.d), pose);
+    if (pose === 'sleep' && b.lay !== undefined && Sprites.knows('settle')) {
+      const down = Sprites.creature(b.d.sp, stageOf(b.d), 'settle');
+      if (G.clock - b.lay < down.frames.length / down.fps) [pose, set] = ['settle', down];
+    }
+    const i = frameOf(b, set, pose);
     return { set, i, x: Math.round(b.x - set.w / 2), y: Math.round(b.y - set.foot - b.hop) };
   }
   // Draws around the feet, leaning with the ground.
   function onFeet(c, b, gx, oy, pic, x, y) {
     let a = b.tilt || 0;
     if (!Style.now.smooth) a = Math.round(a * 14) / 14; // pixels shimmer less in a few fixed steps
-    if (Math.abs(a) < 0.03) return void c.drawImage(pic, x + gx, y + oy);
+    const thin = Math.max(CONFIG.walk.thin, Math.abs(b.show ?? 1)); // half way round it is seen from the front
+    if (Math.abs(a) < 0.03 && thin > 0.97) return void c.drawImage(pic, x + gx, y + oy);
     c.save();
     c.translate(Math.round(b.x) + gx, Math.round(b.y) + oy);
     c.rotate(a);
+    c.scale(thin, 1);
     c.drawImage(pic, x - Math.round(b.x), y - Math.round(b.y));
     c.restore();
   }
@@ -1029,7 +1107,7 @@
       c.fillStyle = 'rgba(20,20,50,.25)';
       c.fillRect(Math.round(b.x) - 5 + gx, Math.round(b.y) + oy, 10, 2);
     }
-    onFeet(c, b, gx, oy, (b.face < 0 ? set.flip : set.frames)[i], x, y);
+    onFeet(c, b, gx, oy, ((b.show || b.face) < 0 ? set.flip : set.frames)[i], x, y);
   }
   function glow(c, b, gx, oy, night) {
     if (b.gone && b.under) {
@@ -1042,10 +1120,10 @@
     }
     if (b.gone) return;
     const { set, i, x, y } = look(b),
-      g = set.glow && (b.face < 0 ? set.glowFlip : set.glow)[i];
+      g = set.glow && ((b.show || b.face) < 0 ? set.glowFlip : set.glow)[i];
     if (night < 0.05) return;
     c.globalAlpha = clamp(night) * 0.32;
-    onFeet(c, b, gx, oy, (b.face < 0 ? set.flip : set.frames)[i], x, y);
+    onFeet(c, b, gx, oy, ((b.show || b.face) < 0 ? set.flip : set.frames)[i], x, y);
     c.globalAlpha = 1;
     if (!g) return; // some moonlight, so that nobody is lost in the dark
     c.globalAlpha = clamp(night);
@@ -1057,6 +1135,10 @@
   window.Critters = {
     herd,
     herds,
+    recount,
+    bringTo,
+    heldPose,
+    staysAt,
     find,
     newData,
     join,

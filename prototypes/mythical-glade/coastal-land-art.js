@@ -204,7 +204,8 @@ LAND.coastal = () => {
       spots: [['tidestar', 116, 700, 700, 1]],
       nodes: { cs1: [96, 697] }, links: [Q('d7', 'cs1', [[76, 698]])] },
   ].map(paintedLate);
-  doorstep(p, [[296, 371], [290, 388], [276, 408], [265, 432]], S, RAMP.stone, { r: 8 });
+  standOut(p); layWays(p, n, links, deep, { tread: ramp('b98a66 d9b084 f0d2a0 fce8c0 fff6de'), wood: ramp('9a6c4c c2946a e0ba8a f6dcb0'), stone: RAMP.stone, deep: { tread: ramp('6a7a88 90a4a4 b8c8b8 dce4cc f4f4e0') } });
+  doorstep(p, [[296, 371], [290, 388], [276, 408], [265, 432]], S, RAMP.stone, { r: 8, plain: 1 });
   // ---- the old keeper's sea cave: a carved stone rolled across its mouth (see h.mystery) ----
   things.push(prop(296, 364, 54, 50, S => {
     S.ball(0, -20, 24, 21, KEEP.iron, { v: -.2 }); S.ball(1, -20, 20, 19, ramp('6a5870 947e88 bfa89c e0cbb0 f6e6c8 fff8e4'), { v: .02, tex: (u, w) => { const d = Math.hypot(u, w), t = (d * 2.6 - Math.atan2(w, u) / 6.283 + 4) % 1; return [null, d < .86 && t < .2 ? -.42 : 0]; } });

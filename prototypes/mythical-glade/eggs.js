@@ -102,6 +102,11 @@
     G.burst(e.x, e.y - 10, '#fff2cc', 10, { v: 2, up: 1.4 });
     if (e.taps >= E().taps) hatch(e);
   }
+  // Hatches without any fuss: used when the whole glade is opened for testing.
+  function quietly(e) {
+    G.save.met[e.sp] = 1;
+    G.save.beasts.push(Critters.newData(e.sp, e.x, e.y, { hab: e.hab }));
+  }
   function hatch(e) {
     const h = World.build(e.hab);
     G.save.eggs.splice(G.save.eggs.indexOf(e), 1);
@@ -167,5 +172,5 @@
       for (let i = 0; i < n; i++) c.fillRect(x + 3 + i, (y + Style.h(p) * 0.45 + (i % 2) * 2) | 0, 1, 2);
     }
   }
-  window.Eggs = { warmthAt, likes, feels, isReady, grow, update, next, rub, tap, hatch, add, here, draw, leanOf };
+  window.Eggs = { quietly, warmthAt, likes, feels, isReady, grow, update, next, rub, tap, hatch, add, here, draw, leanOf };
 }

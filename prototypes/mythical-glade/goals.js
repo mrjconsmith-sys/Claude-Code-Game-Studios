@@ -85,7 +85,8 @@ const Goals = {
     }
     // a ruin just found comes before the rest: look at it, then restore it as soon as that is possible
     const ruin = h.ruin.name.replace('The', 'the'),
-      found = !s.ruin[id] && !h.regions.some(r => r.ruin && r.gone < 0.01);
+      clearSky = h.mistGone >= 1, // the whole glade is open: no mist to talk about
+      found = !s.ruin[id] && (clearSky || !h.regions.some(r => r.ruin && r.gone < 0.01));
     if (found && !s.sawRuin[id]) return on(T.look(ruin), id, h.ruin.x, h.ruin.y - 40);
     if (found && Light.has(CONFIG.ruinCost)) return on(T.restore(ruin), id, h.ruin.x, h.ruin.y - 40);
     const door = Mysteries.calling(h);
@@ -107,7 +108,7 @@ const Goals = {
       return on(b && b.moment ? T.bubble(blank.name) : T.watch(blank.name), id, ...at(blank));
     }
 
-    const shut = h.regions.filter(r => !r.home && r.gone < 0.01).sort((a, b) => a.n - b.n),
+    const shut = h.regions.filter(r => !clearSky && !r.home && r.gone < 0.01).sort((a, b) => a.n - b.n),
       can = shut.find(r => Finds.asks(h, r).ok);
     if (can) return on(T.mist(can.name), id, ...mid(can));
     const wish = Goals.wish(h, mine);

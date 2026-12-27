@@ -18,6 +18,7 @@
   // ---- laying out a habitat's finds: the same land always hides them in the same places ----
   function layout(h) {
     const taken = [[h.ruin.x, h.ruin.y]],
+      dens = [],
       count = {},
       put = [];
     h.finds = put;
@@ -36,19 +37,9 @@
       if (!r.home)
         for (const hold of r.holds) {
           const f = add(hold, r);
-          if (f && f.kind === 'burrow') burrow(h, f, r);
+          if (f && f.kind === 'burrow') dens.push(f);
         }
-    for (const sp in SPECIES) {
-      const s = SPECIES[sp];
-      if (s.habitat !== h.id || !s.arrive.start || S().found[`${h.id}:heap`] || S().beasts.some(b => b.sp === sp) || S().eggs.some(e => e.sp === sp))
-        continue;
-      const l = World.spots(h, h.regions[0])
-          .filter(p => !World.isDeep(p[1]))
-          .sort((a, b) => Math.hypot(a[0] - h.start[0] + 34, a[1] - h.start[1]) - Math.hypot(b[0] - h.start[0] + 34, b[1] - h.start[1])),
-        p = l[0] || h.start;
-      taken.push(p);
-      put.push({ key: `${h.id}:heap`, kind: 'heap', what: sp, x: p[0], y: p[1], r: h.regions[0] });
-    }
+    heaps(h, taken);
     if (S().ruin[h.id]) ruinEgg(h);
     const homes = h.regions,
       prizes = ['light:6', 'seed', 'glowcap', 'light:10'];
@@ -68,6 +59,24 @@
       if (!at || S().found[key]) return;
       put.push({ key, kind: 'secret', able, prize, r, x: at[0], y: at[1] - (able === 'glide' ? 42 : 0), foot: at });
     });
+    h.taken = taken.filter(t => !dens.some(f => f.x === t[0] && f.y === t[1])); // also what was found long ago, so that a burrow never moves
+    for (const f of dens) burrow(h, f, f.r); // last, when everything it must keep away from has its place
+  }
+  // The rustling leaves with the first egg. Also after the fog was switched on or off, when they may come or go.
+  function heaps(h, taken = []) {
+    const old = h.finds.findIndex(f => f.kind === 'heap');
+    if (old >= 0) h.finds.splice(old, 1);
+    for (const sp in SPECIES) {
+      const s = SPECIES[sp];
+      if (s.habitat !== h.id || !s.arrive.start) continue;
+      const l = World.spots(h, h.regions[0])
+          .filter(p => !World.isDeep(p[1]))
+          .sort((a, b) => Math.hypot(a[0] - h.start[0] + 34, a[1] - h.start[1]) - Math.hypot(b[0] - h.start[0] + 34, b[1] - h.start[1])),
+        p = l[0] || h.start;
+      taken.push(p);
+      if (S().found[`${h.id}:heap`] || S().beasts.some(b => b.sp === sp) || S().eggs.some(e => e.sp === sp)) continue;
+      h.finds.push({ key: `${h.id}:heap`, kind: 'heap', what: sp, x: p[0], y: p[1], r: h.regions[0] });
+    }
   }
   function ruinEgg(h) {
     for (const sp in SPECIES) {
@@ -78,23 +87,59 @@
       if (q) h.finds.push({ key, kind: 'egg', what: sp, x: Math.round(q.x), y: Math.round(q.y), r: null });
     }
   }
+  // How much room a burrow would have at a place: 0 or more is enough, less is too near something.
+  function roomAt(h, x, y, not) {
+    // not: the key of the burrow itself
+    const B = CONFIG.burrow,
+      far = (list, d) => list.reduce((m, q) => Math.min(m, Math.hypot(q[0] - x, q[1] - y) - d), 1e9),
+      door = h.mystery && h.mystery.door,
+      marks = [[h.ruin.x, h.ruin.y], h.start, ...Mysteries.landmarks(h.id), ...(h.events || []).map(e => [e.x, e.y])],
+      xy = q => [q.x, q.y];
+    if (h.after) marks.push([h.after.x, h.after.y]);
+    let room = Math.min(
+      far(marks, B.clear),
+      far(h.things.filter(t => t.flower && !t.planted).map(xy), B.flower),
+      far(h.taken.filter(t => t[2] !== not), B.find),
+      far(((h.mystery && h.mystery.clues) || []).map(xy), B.find),
+    );
+    if (door) room = Math.min(room, Math.hypot(Math.max(door.x - x, 0, x - door.x - door.w), Math.max(door.y - y, 0, y - door.y - door.h)) - B.clear);
+    return room;
+  }
+  // The best place for a mouth of a burrow in a region: enough room, then the first by order. { li, s, x, y } or null.
+  function denSpot(h, r, order) {
+    const l = [],
+      B = CONFIG.burrow;
+    for (const p of h.paths) {
+      if (p.kind) continue; // only on plain ground: not on bridges, climbs or other burrows
+      for (let s = B.every; s < p.len - 2; s += B.every) {
+        const [x, y, , dy] = World.at(p, s);
+        if (Math.abs(dy) > B.steepest || x < 20 || x > W - 20 || y > CONFIG.lowest - CONFIG.reveal.low || !World.inside(r, x, y)) continue;
+        if (h.regions.some(o => o !== r && o.i < r.i && World.inside(o, x, y))) continue;
+        l.push({ li: p.i, s, x, y, room: Math.min(0, roomAt(h, x, y)), by: order(x, y) });
+      }
+    }
+    return l.sort((a, b) => b.room - a.room || a.by - b.by)[0] || null;
+  }
   function burrow(h, f, r) {
     // one mouth in the mist, the other at the far side of the home ground
-    const names = Object.keys(h.nodes),
-      near = names.filter(n => World.inside(r, ...h.nodes[n])).sort((a, b) => G.dist(h.nodes[a], [f.x, f.y]) - G.dist(h.nodes[b], [f.x, f.y]))[0],
-      far = names
-        .filter(n => n !== near && World.inside(h.regions[0], ...h.nodes[n]))
-        .sort((a, b) => G.dist(h.nodes[b], [f.x, f.y]) - G.dist(h.nodes[a], [f.x, f.y]))[0];
-    if (!near || !far) {
+    const x = f.x,
+      y = f.y,
+      near = denSpot(h, r, (a, b) => Math.hypot(a - x, b - y));
+    if (near) {
+      World.split(h, near.li, near.s, f.key);
+      f.x = Math.round(near.x);
+      f.y = Math.round(near.y);
+      h.taken.push([f.x, f.y, f.key]);
+    }
+    const far = near && denSpot(h, h.regions[0], (a, b) => -Math.hypot(a - x, b - y));
+    if (!far) {
       h.finds.splice(h.finds.indexOf(f), 1);
       return;
     }
-    const a = h.nodes[near],
-      b = h.nodes[far];
-    f.x = a[0];
-    f.y = a[1];
-    f.ends = [near, far];
-    f.far = [b[0], b[1]];
+    World.split(h, far.li, far.s, f.key + ':end');
+    f.ends = [f.key, f.key + ':end'];
+    f.far = [Math.round(far.x), Math.round(far.y)];
+    h.taken.push([...f.far, f.key]);
     if (S().found[f.key]) openBurrow(h, f);
   }
   function openBurrow(h, f) {
@@ -332,7 +377,7 @@
   }
   // The mist that this friend could lead you to now, or null.
   const leadable = (h, b) =>
-    (!b.wild && !b.work && Critters.levelOf(b.d) > 0 && h.regions.find(r => !r.home && r.gone < 0.01 && r.lift.by === 'lead' && leadSpot(h, r, b))) || null;
+    (h.mistGone < 1 && !b.wild && !b.work && Critters.levelOf(b.d) > 0 && h.regions.find(r => !r.home && r.gone < 0.01 && r.lift.by === 'lead' && leadSpot(h, r, b))) || null;
   const leader = h => Critters.herd(h.id).filter(b => !b.wild && !b.work && Critters.levelOf(b.d) > 0).sort((a, b) => b.d.bond - a.d.bond)[0] || null;
   function lead(h, r, b) {
     const q = leadSpot(h, r, b);
@@ -340,6 +385,7 @@
     say(`${b.d.name} sets off for the mist.`);
   }
   function led(h, b) {
+    if (h.mistGone >= 1) return;
     for (const r of h.regions)
       if (r.gone < 0.01 && r.lift.by === 'lead' && edge(r, b.x, b.y) <= leadReach(h, r)) {
         if (Critters.levelOf(b.d) < 1) {
@@ -618,6 +664,8 @@
       .map(([k, t]) => Object.assign(t, { id: k }));
 
   window.Finds = {
+    heaps,
+    roomAt,
     layout,
     ruinEgg,
     shown,

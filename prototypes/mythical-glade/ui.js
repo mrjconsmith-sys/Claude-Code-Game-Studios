@@ -122,6 +122,21 @@
     return h;
   };
 
+  // The bar at the bottom while a friend is in your hand. Null takes it away.
+  function hand(b) {
+    const s = $('hand');
+    s.classList.toggle('on', !!b);
+    if (!b) return;
+    closeSheet();
+    bag(false);
+    hint(false);
+    $('say').classList.remove('on');
+    const t = el('p', '', 'Move the land under it, or tap where it should go.');
+    s.replaceChildren(
+      head(Sprites.portrait(b.d.sp, Critters.stageOf(b.d)), `You hold ${b.d.name}`, t),
+      row(button('Set down here', () => Input.setDown(), { id: 'handGo' }), button('Put back', () => Input.putBack(), { quiet: true, id: 'handNo' })),
+    );
+  }
   function card(b, told) {
     // a creature you know
     const d = b.d,
@@ -151,6 +166,16 @@
             },
             { id: 'shGo' },
           ),
+          b.work
+            ? null
+            : button(
+                'Pick up',
+                () => {
+                  closeSheet();
+                  Input.take(b);
+                },
+                { id: 'shPick', quiet: true },
+              ),
           mist
             ? button(
                 `Ask ${d.name} to lead you into the mist`,
@@ -471,6 +496,7 @@
   // ---- the bag ----
   let feeding = null;
   function bag(on, b = null) {
+    if (on) Input.letGo();
     feeding = b;
     $('tray').classList.toggle('on', on);
     $('bag').setAttribute('aria-expanded', on);
@@ -583,6 +609,7 @@
     // once a second
     timeText();
     goal();
+    handHint();
     if (!open) return;
     const k = open.kind,
       q = open.q;
@@ -597,6 +624,14 @@
       const p = document.querySelector('.doing');
       if (p) p.textContent = p.textContent.split('. ')[0] + `. ${q.d.name} ${Critters.doing(q)}.`;
     }
+  }
+  // Said once, at a quiet moment, when a friend is in sight.
+  function handHint() {
+    const s = G.save;
+    if (s.handHint || !s.hinted || s.played < CONFIG.put.hintAfter || open || G.held || G.next || G.isQuiet() || LandEvents.running() || document.querySelector('.low.on')) return;
+    if (!Critters.herd(G.cur.id).some(b => !b.wild && !b.gone && b.x > G.cam && b.x < G.cam + G.VW && b.y > G.top + 60 && b.y < G.top + G.VH - 80)) return;
+    s.handHint = true;
+    say('Hold a friend to pick it up.', 5200);
   }
   function init() {
     $('time').onclick = () => {
@@ -639,6 +674,12 @@
       goal();
       Save.keep();
     };
+    const fogText = () => ($('fog').textContent = OpenWorld.on() ? 'Fog is off' : 'Fog is on');
+    fogText();
+    $('fog').onclick = () => {
+      OpenWorld.turn();
+      fogText();
+    };
     // the time panel goes away as soon as anything else is touched
     document.addEventListener('pointerdown', e => {
       if (!e.target.closest('#dial, #time')) closeDial();
@@ -669,6 +710,7 @@
     closeSheet,
     busy: () => !!open, // a panel is open
     card,
+    hand,
     wildCard,
     nameSheet,
     eggSheet,

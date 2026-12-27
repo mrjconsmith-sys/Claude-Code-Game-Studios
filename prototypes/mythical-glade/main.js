@@ -2,6 +2,7 @@
 // Starts the glade and keeps it running. What each file does is listed in index.html.
 {
   G.save = Save.read();
+  OpenWorld.start();
   const firstVisit = !G.save.seen,
     awayFor = G.save.seen ? (G.now() - G.save.seen) / 60000 : 0;
 
@@ -24,6 +25,7 @@
   function enter(id) {
     LandEvents.leave();
     Mysteries.leave();
+    const guest = G.held && G.held.beast && G.held.wait ? G.held : null; // a friend in your hand comes along
     if (G.cur) {
       Critters.finishAll(G.cur.id);
       Finds.tidy(G.cur);
@@ -36,6 +38,10 @@
     G.parts.length = 0;
     G.cam = clamp(G.cur.start[0] - G.VW / 2, 0, W - G.VW);
     G.top = G.home;
+    if (guest) {
+      Critters.bringTo(guest.beast, G.cur);
+      G.held = guest;
+    }
     Critters.resettle(G.cur, 2);
     if (G.save.sound) Sound.audio();
     UI.timeText();
@@ -76,6 +82,7 @@
   addEventListener('resize', Render.size);
   Render.common();
   UI.init();
+  TestRoom.init();
   const first = HABITATS[G.save.last] ? G.save.last : CONFIG.startHabitat;
   enter(first);
   UI.mark(first);
@@ -86,6 +93,7 @@
   if (!G.save.hinted) setTimeout(() => UI.hint(true), 1500);
   const later = Object.keys(HABITATS).filter(h => h !== first);
   (function more() {
+    if (G.clock < CONFIG.firstPaint && G.run && !document.hidden) return void setTimeout(more, 50); // the first pictures come first
     const id = later.shift();
     if (!id) {
       if (!firstVisit) Away.greet(awayFor);
@@ -119,12 +127,12 @@
   });
   // Paints the next picture a creature here will need, a little at a time, so that nothing stutters later.
   setInterval(() => {
-    if (!G.run || document.hidden || World.dressMore(G.cur)) return;
+    if (!G.run || document.hidden || G.clock < CONFIG.firstPaint || World.dressMore(G.cur)) return;
     const next = Critters.herd(G.cur.id)
       .map(b => [b.d.sp, Critters.stageOf(b.d)])
       .concat(Eggs.here(G.cur.id).map(e => [e.sp, 'baby']));
     for (const [sp, stage] of next)
-      for (const pose of ['idle', 'walk', 'climb', 'sleep', 'happy', 'eat'])
+      for (const pose of ['idle', 'walk', 'climb', 'sleep', 'happy', 'eat', 'held', 'settle'].filter(Sprites.knows))
         if (!Sprites.has(sp, stage, pose)) return void Sprites.creature(sp, stage, pose);
   }, 60);
 

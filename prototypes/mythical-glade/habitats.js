@@ -14,12 +14,12 @@ const shine = test => (g, p) => { for (let i = 0; i < p.d.length; i += 4) if (p.
 
 // Ground with patches, a bank where it meets water, and grass drawn from back to front.
 function ground(o) {
-  const H = o.bottom || CONFIG.worldHeight, p = o.on || new Paint(W, H); reseed(o.seed);
+  const H = o.bottom || CONFIG.worldHeight, p = o.on || new Paint(W, H); reseed(o.seed); if (o.on) turn(p);
   const wet = (x, y) => o.water ? o.water(x, y) : -1;
   for (let x = 0; x < W; x++) {
     const top = o.top(x) | 0;
     for (let y = top; y < H; y++) {
-      const w = wet(x, y); if (w > 0) { if (o.on) p.clear(x, y); continue; }
+      const w = wet(x, y); if (w > 0) { if (o.on) { p.clear(x, y); note(p, x, y, 0); } continue; }
       if (o.on) note(p, x, y, 250);
       const near = 70 * Math.log(Math.max(6, y - 215)), z = clamp((y - top) / 60);
       let r = o.ramp, v = .52 + (fbm(x / 34, near / 9) - .5) * .75 + (1 - z) * .16 + (fbm(x / 5, near / 2) - .5) * .16;
@@ -198,9 +198,11 @@ const greatBloom = (x, y, s, rmp, col) => thing(x, y, 104 * s, 84 * s, (p, c, b)
   for (let i = 0; i < 40; i++) { const a = i * 2.4, q = Math.sqrt(i) * 1.5 * s; for (let k = 0; k < 2; k++) p.put(c + Math.cos(a) * q + k, cy - 13 * s + Math.sin(a) * q * .55, RAMP.gold, .95 - q / 40, .2); }
 }, { sway: 1, tap: 'spores', leaf: col, glow: shine((a, g, b) => a > 235 && g > 195), halo: [0, -46 * s, 74 * s, col] });
 
+// Living wood is warm and light, so that it stands clear of the cool rock behind it.
+const WOOD = ramp('2c1a22 4e3032 7a5040 a57450 cb9c68 ebca90');
 const TREE = (x, y, h, rmp, o = {}) => { const cr = o.crown || h * .3; return thing(x, y, cr * 2.9, h + cr * .5, (p, c, b) => {
-  const k = h * .06, top = p.trunk(c, b, h * .7, k, k * .55, RAMP.bark, { moss: RAMP.meadow, bend: o.bend || 3 });
-  p.limb(c, b - h * .45, c - cr * .8, b - h * .7, k * .4, 1, RAMP.bark); p.limb(c, b - h * .5, c + cr * .8, b - h * .72, k * .4, 1, RAMP.bark);
+  const k = h * .06, top = p.trunk(c, b, h * .7, k, k * .55, WOOD, { moss: RAMP.meadow, bend: o.bend || 3 });
+  p.limb(c, b - h * .45, c - cr * .8, b - h * .7, k * .4, 1, WOOD); p.limb(c, b - h * .5, c + cr * .8, b - h * .72, k * .4, 1, WOOD);
   const cy = b - h * .8; p.foliage(c, cy, cr * .95, cr * .55, rmp, { lift: -.08 }); p.foliage(c - cr * .55, cy + cr * .2, cr * .6, cr * .4, rmp); p.foliage(c + cr * .6, cy + cr * .15, cr * .55, cr * .38, rmp, { lift: -.1 }); p.foliage(c, cy - cr * .25, cr * .7, cr * .42, rmp, { lift: .07 });
 }, { sway: 1, tap: 'leaves', leaf: o.leaf || '#a5c75e' }); };
 

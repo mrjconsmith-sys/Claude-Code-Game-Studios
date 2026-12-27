@@ -38,7 +38,7 @@
   const weather = h => (['rain', 'stars', 'bloom'].includes(Finds.event(h.id)) ? Finds.event(h.id) : null);
   function met(h, need) {
     const s = S(),
-      friends = s.beasts.filter(b => b.hab === h.id),
+      friends = s.beasts.filter(b => b.hab === h.id && !b.lent),
       w = s.wakes[h.id] || {},
       n = {
         friends: () => friends.length,

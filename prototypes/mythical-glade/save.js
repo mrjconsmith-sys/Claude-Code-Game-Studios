@@ -12,6 +12,9 @@ const Save = {
       endless: '', // 'on' or 'off' once chosen in the clock panel; empty means CONFIG.endlessLight
       fastGrow: '', // 'on' or 'off' once chosen in the clock panel; empty means CONFIG.growUp.fast
       visits: 1, // how often you came by: a while away begins a new one
+      fog: '', // 'on' or 'off' once chosen in the clock panel; empty means CONFIG.openWorld
+      lent: [], // friends that are only there while the fog is off; they wait here while it is on
+      handHint: false, // was told once how to pick a friend up
       style: '', // the look chosen in the clock panel; empty means CONFIG.style
       hinted: false,
       seen: 0,
@@ -69,7 +72,7 @@ const Save = {
     }
     s.light = Math.max(0, Math.floor(s.light));
     s.v = Save.VERSION;
-    s.beasts = s.beasts
+    const mend = l => l
       .filter(b => b && SPECIES[b.sp])
       .map(b => ({
         trait: 'gentle',
@@ -82,6 +85,8 @@ const Save = {
         ...b,
         name: String(b.name || SPECIES[b.sp].name).slice(0, 12),
       }));
+    s.beasts = mend(s.beasts);
+    s.lent = mend(s.lent);
     s.eggs = s.eggs.filter(e => e && SPECIES[e.sp]).map(e => ({ warm: 0.5, grow: 0, x: 100, y: 380, hab: SPECIES[e.sp].habitat, taps: 0, ...e }));
     return s;
   },

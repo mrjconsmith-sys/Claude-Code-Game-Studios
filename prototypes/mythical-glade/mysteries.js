@@ -87,6 +87,7 @@
   function placeAt(hab, x, y) {
     return PLACES[hab].reduce((a, b) => (Math.hypot(a[1] - x, a[2] - y) <= Math.hypot(b[1] - x, b[2] - y) ? a : b))[0];
   }
+  const landmarks = hab => PLACES[hab].map(p => p.slice(1));
   function words(h, c) {
     const l = order(h),
       next = l[l.indexOf(c) + 1],
@@ -246,5 +247,5 @@
     open(h);
     return h.mystery.secret.name;
   }
-  window.Mysteries = { trial, STORIES, PLACES, place, joined, seen, draw, glow, take, doorAt, knock, update, leave, pages, words, placeAt, isOpen, calling, find, secret };
+  window.Mysteries = { landmarks, trial, STORIES, PLACES, place, joined, seen, draw, glow, take, doorAt, knock, update, leave, pages, words, placeAt, isOpen, calling, find, secret };
 }

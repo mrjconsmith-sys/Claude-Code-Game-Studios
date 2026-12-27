@@ -236,6 +236,8 @@
     violet: [146, 150, 214], // shade on snow
     ice: [92, 160, 224], // the body of ice
     warm: [214, 160, 160], // shade on the cream springs
+    way: { forest: [214, 170, 122], coastal: [210, 158, 116], alpine: [168, 170, 210], mesa: [232, 176, 126] }, // pigment left bare on a worn way, so that it is not lost on pale ground
+    timber: [222, 184, 158], // warm bark against cool rock
     quiet: [196, 184, 204], // over faces in the other habitats
   };
   function relief(p, habitat) {
@@ -247,7 +249,10 @@
       for (let x = 0; x < p.w; x++, i++) {
         const v = m[i],
           k = i * 4;
-        if (!v || !d[k + 3]) continue;
+        if (!d[k + 3]) continue;
+        const flat = v === 230 ? SHADE.way[habitat] || SHADE.quiet : v === 231 ? SHADE.quiet : !v && p.wood && p.wood[i] ? SHADE.timber : null;
+        if (flat) for (let j = 0; j < 3; j++) d[k + j] = (d[k + j] * flat[j]) / 255;
+        if (flat || !v) continue;
         const r = d[k],
           b = d[k + 2],
           warm = r > b + 6,

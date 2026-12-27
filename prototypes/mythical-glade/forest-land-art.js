@@ -1,7 +1,7 @@
 // Forest: the Elderwood. One colossal old trunk whose roots, boughs and hollows are the land, with a fallen giant beside it.
 LAND.forest = () => {
-  const p = new Paint(W, CRUST + 12 - LAND_TOP, 0, LAND_TOP), M = RAMP.meadow, G = RAMP.grass, B = RAMP.bark, D = RAMP.dirt, soil = ramp('1f1826 35262d 523b38 735443 92704f b4926a'), room = ramp('150f1d 291a27 4a2c2d 7d4a2c b9772f edb353 ffe29a');
-  const lit = litPaint(p), back = ramp('163c44 1f5552 2d6f5c 45896a 66a578'), wall = (f, d, o) => terrace(p, { f, d, top: M, face: soil, mat: 'earth', grass: 1.7, drip: 9, patch: G, patchAt: .62, ...o });
+  const p = new Paint(W, CRUST + 12 - LAND_TOP, 0, LAND_TOP), M = RAMP.meadow, G = RAMP.grass, B = WOOD, D = RAMP.dirt, soil = ramp('1b2435 283445 364554 465862 586d70 70867f'), rockMoss = ramp('1c3a40 24494a 2e5a54 3c6c5e'), room = ramp('150f1d 291a27 4a2c2d 7d4a2c b9772f edb353 ffe29a');
+  const lit = litPaint(p), back = ramp('163c44 1f5552 2d6f5c 45896a 66a578'), wall = (f, d, o) => terrace(p, { f, d, top: M, face: soil, mat: 'earth', grass: 1.7, drip: 9, patch: rockMoss, patchAt: .64, calm: .62, ...o });
   reseed(1001);
   // thicket behind everything, so that the wood feels deep
   for (const [x, y, a, b] of [[60, 60, 60, 40], [150, 96, 60, 44], [330, 70, 70, 46], [430, 96, 60, 40], [560, 80, 70, 40], [680, 52, 60, 40]]) p.foliage(x, y, a, b, back, { clump: 8, fill: 1.5, lift: -.06 });
@@ -10,14 +10,14 @@ LAND.forest = () => {
   const A = wall([[-5, 22], [50, 30], [100, 50], [150, 60], [186, 66]], 32, { path: D });
   const E = wall([[300, 126], [350, 104], [400, 74], [470, 62], [560, 72], [640, 46], [725, 22]], [[300, 24], [420, 38], [725, 32]], { path: D });
 
-  const nk = { top: M, face: soil, grass: 2, drip: 8 };
+  const nk = { top: M, face: soil, calm: .62, grass: 2, drip: 8 };
   nooks(p, [[34, 104, 30], [112, 128, 24], [604, 116, 26], [690, 104, 30, 16], [412, 150, 20]], nk);
   // the Elder Trunk
-  const half = via([[-240, 66], [-120, 74], [50, 86], [200, 100], [290, 116], [340, 142], [372, 178]], 14), cx = y => 236 + Math.sin(y / 90) * 5;
+  turn(p); const half = via([[-240, 66], [-120, 74], [50, 86], [200, 100], [290, 116], [340, 142], [372, 178]], 14), cx = y => 236 + Math.sin(y / 90) * 5;
   const rim = x => -222 - noise(x / 9, 4) * 26 - Math.max(0, Math.sin((x - 150) / 26)) * 14;
   for (let y = -270; y < 372; y++) { const h = half(y), c = cx(y); for (let x = -h; x <= h; x++) {
-    const X = c + x; if (y < rim(X)) continue; const u = (x / h + 1) / 2; let v = MAT.bark(X, y, 5) + .2 - u * .5, r = B;
-    if (fbm(X / 11, y / 17 + 3) + (1 - u) * .16 > .73) { r = M; v += .12; } if (u < .03) v += .15; if (u > .93) v -= .1; if (y - rim(X) < 3) v += .25; p.put(X, y, r, v, .4); } }
+    const X = c + x; if (y < rim(X)) continue; const u = (x / h + 1) / 2; let v = MAT.bark(X, y, 5) + .22 - u * .44, r = B;
+    if (fbm(X / 11, y / 17 + 3) + (1 - u) * .16 > .73) { r = M; v += .12; } if (u < .03) v += .15; if (u > .93) v -= .1; if (y - rim(X) < 3) v += .25; p.put(X, y, r, v, .4); timber(p, X, y); } }
   // the attic: the broken top is a mossy bowl
   hollow(p, { roof: [[176, -206], [206, -226], [270, -226], [298, -206]], floor: [[176, -204], [298, -204]], d: 18, wall: room, floorR: M, floorV: .4, mat: 'bark', light: [236, -200, 60] });
   for (const [a, w] of [[[[186, -170], [150, -222], [100, -256], [60, -270]], 17], [[[288, -176], [330, -226], [384, -248], [430, -250]], 18], [[[176, -196], [158, -250], [150, -300]], 11], [[[296, -200], [308, -250], [300, -304]], 12], [[[208, -216], [214, -260], [232, -310]], 9]]) tube(p, a, w, 5, B, { moss: M, tip: 16 });
@@ -39,8 +39,8 @@ LAND.forest = () => {
   const gard = terrace(p, { f: [[-5, -112], [40, -106], [92, -110], [138, -118]], d: 24, top: M, face: soil, mat: 'earth', under: 26, grass: 2, drip: 10 });
   vines(p, 2, 130, -92, 26, 62, RAMP.leaf, .42);
   // bracket fungus: four odd shelves up to the bowl
-  const shelf = (x, y, w, h) => { for (let j = -h; j <= h * 2.2; j++) for (let i = -w; i <= w; i++) { const u = i / w, e = Math.sqrt(1 - u * u), t = -h * e * .8, b = h * .5 * e, k = j - b; if (j < t || k > h * 1.5 * e * e * (.75 + .4 * noise(i / 3, y))) continue; const c = j < b; p.put(x + i, y + j, c ? RAMP.gold : RAMP.shell, c ? .4 + (noise((j - t) * .7 / (e + .2), 2) - .5) * .5 + (j - t) / (b - t) * .4 - u * .1 : .7 - k / h * .5 - u * .2 - (i % 4 === 0 ? .12 : 0), .3); } for (let i = -w; i < w; i++) for (let k = 0; k < 6; k++) p.dim(x + i, y + h * 1.5 * Math.sqrt(1 - (i / w) ** 2) + k, .84); return [x, y]; };
-  const f1 = shelf(306, -98, 24, 10), f2 = shelf(278, -130, 18, 8), f3 = shelf(306, -156, 22, 9), f4 = shelf(282, -182, 15, 7);
+  const shelf = (x, y, w, h) => { for (let j = -h; j <= h * 2.2; j++) for (let i = -w; i <= w; i++) { const u = i / w, e = Math.sqrt(1 - u * u), t = -h * e * .8, b = h * .5 * e, k = j - b; if (j < t || k > h * 1.5 * e * e * (.75 + .4 * noise(i / 3, y))) continue; const c = j < b; p.put(x + i, y + j, c ? RAMP.gold : RAMP.shell, c ? .4 + (noise((j - t) * .7 / (e + .2), 2) - .5) * .5 + (j - t) / (b - t) * .4 - u * .1 : .7 - k / h * .5 - u * .2 - (i % 4 === 0 ? .12 : 0), .3); note(p, x + i, y + j, 0); } for (let i = -w; i < w; i++) for (let k = 0; k < 6; k++) p.dim(x + i, y + h * 1.5 * Math.sqrt(1 - (i / w) ** 2) + k, .84); return [x, y]; };
+  turn(p); const f1 = shelf(306, -98, 24, 10), f2 = shelf(278, -130, 18, 8), f3 = shelf(306, -156, 22, 9), f4 = shelf(282, -182, 15, 7);
 
   // the Fallen Giant: a hollow log across the right shoulder, with its root plate in the air
   for (const [dx, dy, w] of [[-34, -88, 6], [-8, -112, 8], [24, -100, 7], [44, -64, 6], [-46, -46, 5], [40, -18, 6], [14, -122, 4]]) tube(p, [[676, -14], [676 + dx * .5, -14 + dy * .6], [676 + dx * 1.1, -8 + dy]], w, 1.5, B, { moss: M });
@@ -78,8 +78,7 @@ LAND.forest = () => {
   // the meadow
   const lip = via([[0, 408], [70, 416], [130, 396], [170, 356], [236, 346], [306, 356], [350, 392], [430, 398], [540, 374], [640, 352], [720, 348]], 12);
   const pond = oval(330, 432, 66, 20), run = (x, y) => y > 436 ? .3 - Math.abs(x - (322 - (y - 436) * .6 + Math.sin(y / 15) * 8)) / (28 + (y - 436) * .2) + (noise(x / 9, y / 9) - .5) * .1 : -1, wet = (x, y) => Math.max(pond(x, y), run(x, y));
-  const path = (x, y) => { const c = x < 236 ? 446 + Math.sin(x / 30) * 8 - Math.max(0, x - 180) * 1.5 : x > 420 ? 440 - (x - 420) * .16 + Math.sin(x / 34) * 7 : 999; return .32 - Math.abs(y - c) / 24 + (noise(x / 9, y / 5) - .5) * .5; };
-  ground({ on: p, bottom: CRUST + 12, seed: 21, top: x => lip(x) + noise(x / 12, 3) * 4, water: wet, path, ramp: G, pathRamp: D, bank: D, blades: 6200, extra: () => {
+  ground({ on: p, bottom: CRUST + 12, seed: 21, top: x => lip(x) + noise(x / 12, 3) * 4, water: wet, ramp: G, bank: D, blades: 6200, extra: () => {
     for (let i = 0; i < 230; i++) { const x = rr(0, W), y = rr(360, 500); if (y > lip(x) + 8 && wet(x, y + 4) < -.05 && noise(x / 30, y / 18) > .52) p.flower(x, y, rr(3, 6), pick([[250, 240, 230], [240, 190, 215], [250, 215, 110], [190, 170, 240]])); }
     for (let i = 0; i < 9; i++) p.rock(236 + i * 17, 482 + (i % 2) * 3, 15, 6, RAMP.stone, { pow: 5 });
     for (let i = 0; i < 13; i++) { const a = i / 13 * 6.283, x = 330 + Math.cos(a) * 70, y = 434 + Math.sin(a) * 23; if (wet(x, y) < .1) p.rock(x, y + 3, rr(8, 17), rr(5, 9), RAMP.stone); }
@@ -117,8 +116,8 @@ LAND.forest = () => {
     dl = t([[-5, 634], [50, 624], [118, 646], [172, 690], [226, 742], [262, 774]], [[-5, 30], [172, 26], [262, 16]]);
     hollow(q, { roof: [[8, 736], [22, 688], [60, 672], [104, 690], [122, 738]], floor: [[8, 742], [122, 744]], d: 16, wall: wallR, floorR: F2, light: [62, 720, 60], rim: cr2 });
     // the Old Glowcap, a mushroom as big as a house
-    for (let y = 640; y < 786; y++) { const w = 13 + Math.pow((y - 640) / 146, 3) * 12, c = 404 + Math.sin(y / 50) * 5; for (let x = -w; x <= w; x++) q.put(c + x, y, RAMP.shell, .56 - x / w * .22 + (fbm((c + x) / 3, y / 40) - .5) * .4 - (y < 676 ? .3 * (1 - (y - 640) / 36) : 0), .4); }
-    for (let x = -74; x <= 74; x++) { const u = x / 74, e = Math.sqrt(1 - u * u), a = 636 - 26 * e + Math.abs(u) * 6, b = 640 + 12 * e + Math.abs(u) * 9; for (let y = a; y < b; y++) { const k = (y - a) / (b - a); q.put(404 + x, y, k > .8 ? glowCap.t : ramp('1b5f78 258f9a 48c4bd 9cf0dc'), k > .8 ? .2 + Math.abs(Math.sin(x * .55)) * .3 : .8 - u * .22 - k * .45 + (noise((x + 90) / 9, y / 6) > .72 ? .3 : 0), .5); } }
+    turn(q); for (let y = 640; y < 786; y++) { const w = 13 + Math.pow((y - 640) / 146, 3) * 12, c = 404 + Math.sin(y / 50) * 5; for (let x = -w; x <= w; x++) q.put(c + x, y, RAMP.shell, .56 - x / w * .22 + (fbm((c + x) / 3, y / 40) - .5) * .4 - (y < 676 ? .3 * (1 - (y - 640) / 36) : 0), .4), note(q, c + x, y, 0); }
+    for (let x = -74; x <= 74; x++) { const u = x / 74, e = Math.sqrt(1 - u * u), a = 636 - 26 * e + Math.abs(u) * 6, b = 640 + 12 * e + Math.abs(u) * 9; for (let y = a; y < b; y++) { const k = (y - a) / (b - a); q.put(404 + x, y, k > .8 ? glowCap.t : ramp('1b5f78 258f9a 48c4bd 9cf0dc'), k > .8 ? .2 + Math.abs(Math.sin(x * .55)) * .3 : .8 - u * .22 - k * .45 + (noise((x + 90) / 9, y / 6) > .72 ? .3 : 0), .5), note(q, 404 + x, y, 0); } }
     arch = tube(q, [[456, 634], [500, 606], [548, 610], [590, 634]], 8, 9, B, { moss: F2 });
     ramp1 = tube(q, [[182, 500], [222, 548], [268, 592], [318, 612], [352, 628]], 13, 7, B, { moss: F2 });
     dr2 = t([[478, 784], [520, 738], [566, 716], [640, 728], [725, 704]], 28);
@@ -140,7 +139,7 @@ LAND.forest = () => {
     W0('g2', 'door', [[70, 420], [52, 402]]), W0('g1', 'g2', [[170, 420], [130, 440]]), W0('g1', 'g3', [[222, 366]]), W0('g1', 'g4', [[212, 440]]), W0('g4', 'hole', []), W0('g4', 'g5', [[260, 482], [320, 484], [380, 482], [410, 468]]), W0('g5', 'g6', [[500, 440], [550, 436]]),
     W0('g2', 'l1', [[128, 408], [120, 370], ...along(L, 122, 70)]), W0('l1', 'l2', [[100, 306], [84, 268], [40, 214], [18, 180]]), W0('l2', 'l3', along(C, 40, 116)), W0('l3', 'a1', [[104, 178], [84, 144], [44, 104], [22, 62]]), W0('a1', 'a2', along(A, 40, 140)),
     W0('l3', 't2', cut(s1, 126, 344)), W0('t2', 't1', [[322, 104], [300, 98], [270, 84]]), W0('t1', 'a2', [[200, 60], [172, 54]]), W0('a2', 't3', [...cut(s2, 160, 310), [300, -70], [270, -88]]), W0('t3', 'b1', [[276, -72], [310, -72], ...cut(bR, 330, 390)]), W0('b1', 'r3', [...cut(bR, 390, 520)]),
-    W0('t3', 'h1', [[190, -78], ...cut(bL, 176, 100)]), W0('a1', 'h1', [[14, 0], [12, -60], [20, -106]], 'climb'), W0('t3', 't4', [[290, -86], f1, f2, f3, f4, [276, -196]]),
+    W0('t3', 'h1', [[190, -78], ...cut(bL, 176, 100)]), W0('a1', 'h1', [[14, 0], [12, -60], [20, -106]], 'climb'), ['t3', 't4', undefined, { bare: true, pts: [[290, -86], f1, f2, f3, f4, [276, -196]] }],
     W0('t2', 'r1', along(E, 350, 520)), W0('r1', 'r2', along(E, 520, 690, .7)), W0('r1', 'r3', [[450, 48], [480, 42]]), W0('r3', 'r2', [[590, 20], [630, 14], [668, 30]]),
     W0('r4', 'r5', along(F, 430, 610, .72)), W0('r5', 'r6', along(F, 610, 700)), W0('r6', 'r8', [[676, 178], [600, 178], ...cut(up, 604, 706)]), W0('r2', 'r6', [[716, 60], [712, 110]], 'climb'),
     W0('t2', 'r4', [[330, 190], [356, 214], ...along(F, 370, 430)]), W0('r4', 'g5', [[360, 226], ...cut(slope, 356, 396), [412, 420]]), W0('g5', 'r7', [...along(N, 380, 500)]), W0('r7', 'r8', along(N, 500, 660)), W0('r8', 'g6', [[690, 300], [716, 340], [690, 400]]),
@@ -208,7 +207,8 @@ LAND.forest = () => {
       spots: [['moonpetal', 184, -192], ['sunbell', 294, -194]],
       nodes: { eb1: [212, -196] }, links: [W0('t4', 'eb1', [])] },
   ].map(paintedLate);
-  doorstep(p, [[44, 386], [50, 400], [66, 416], [88, 436]], D, RAMP.stone);
+  standOut(p); layWays(p, n, links, deep, { tread: ramp('6b4a3a 8f6a4a b08a5e cfae7c e6cd9c'), wood: ramp('8a5c40 b08055 d0a672 ecca94'), stone: RAMP.stone, deep: { tread: ramp('3f5a58 5f8074 86a78c b0cca4 d4e6bc') } });
+  doorstep(p, [[44, 386], [50, 400], [66, 416], [88, 436]], D, RAMP.stone, { plain: 1 });
   // ---- the old keeper's burrow: a small round door between two roots, shut (see h.mystery) ----
   things.push(prop(44, 380, 54, 54, S => {
     S.area(-21, -42, 21, -1, (x, y) => { const d = Math.hypot(x, y + 21); return d > 21 ? null : d > 16.4 ? [RAMP.stone, .74 - x / 70 - (y + 21) / 60 - (Math.floor(Math.atan2(y + 21, x) * 3.2 + 20) % 2 ? .18 : 0)] : d > 15 ? [KEEP.iron, 0] : [KEEP.wood, .7 - ((x + 40) % 7 < 1 ? .4 : 0) - (y + 21) / 80 - x / 90]; });

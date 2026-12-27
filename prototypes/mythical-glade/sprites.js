@@ -164,11 +164,24 @@
         glow: shining,
         glowFlip: shining && shining.map(c => c && flipped(c)),
         fps: set.fps || 4,
+        stride: set.stride,
         w: set.w,
         h: set.h,
         foot: set.foot,
       };
     });
+
+  // Ground covered in one full cycle of walk or climb, in art pixels; undefined when the artist gives none.
+  const strides = {};
+  const stride = (sp, stage, pose) => {
+    const own = creature(sp, stage, pose).stride,
+      k = sp + stage + pose;
+    if (own || !['walk', 'climb'].includes(pose)) return own;
+    if (!(k in strides)) strides[k] = (typeof creaturePaint === 'function' && (attempt(() => creaturePaint(sp, stage, pose)) || {}).stride) || undefined;
+    return strides[k];
+  };
+  // The artist may add poses later: until then the game does without.
+  const knows = pose => ['idle', 'walk', 'climb', 'sleep', 'happy', 'eat'].includes(pose) || !!(window.creatureKit && creatureKit.POSES[pose]);
 
   // ---- eggs, portraits, items ----
   const egg = sp =>
@@ -448,5 +461,5 @@
       MARK[id](p, 16, 24, what);
       return Style.picture(p);
     });
-  window.Sprites = { has: (sp, stage, pose) => `c.${sp}.${stage}.${pose}` in cache, creature, egg, portrait, item, mark, restyle: () => Object.keys(cache).forEach(k => delete cache[k]) };
+  window.Sprites = { stride, knows, has: (sp, stage, pose) => `c.${sp}.${stage}.${pose}` in cache, creature, egg, portrait, item, mark, restyle: () => Object.keys(cache).forEach(k => delete cache[k]) };
 }

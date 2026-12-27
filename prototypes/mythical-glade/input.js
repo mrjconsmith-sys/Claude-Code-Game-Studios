@@ -122,6 +122,8 @@
 
   // ---- carrying ----
   function pick(what) {
+    letGo();
+    G.save.handHint = true;
     G.held = { ...what, cx: 0, cy: 0 };
     if (navigator.vibrate)
       try {
@@ -137,14 +139,55 @@
     [q.x, q.y] = G.toWorld(cx, cy - 24);
     q.to = World.nearest(G.cur, q.x, q.y + 10);
   }
+  // ---- in the hand without a finger on it: it hangs in the view, and the land moves under it ----
+  function take(b) {
+    const from = { hab: b.d.hab, x: b.x, y: b.y, bed: b.d.bed };
+    pick({ beast: b, wait: true, from });
+    b.route = b.fly = b.then = null;
+    b.gone = 0;
+    G.follow = null;
+    wait();
+    UI.hand(b);
+  }
+  // Where it hangs while it waits.
+  function wait() {
+    const q = G.held;
+    q.drag = false;
+    q.x = G.cam + G.VW / 2;
+    q.y = G.top + G.VH * CONFIG.put.high;
+    q.to = World.nearest(G.cur, q.x, q.y + 10);
+  }
+  function setDown(x, y) {
+    const q = G.held;
+    if (!q || !q.wait || G.next) return;
+    if (x !== undefined) [q.x, q.y, q.to] = [x, y - 10, World.nearest(G.cur, x, y)];
+    drop(true);
+  }
+  function putBack() {
+    const q = G.held;
+    if (!q || !q.wait || G.next) return;
+    G.held = null;
+    UI.hand(null);
+    const h = World.build(q.from.hab);
+    if (q.beast.d.hab !== h.id) Critters.bringTo(q.beast, h);
+    q.beast.d.bed = q.from.bed;
+    Critters.settle(q.beast, h, q.from.x, q.from.y);
+    Save.keep();
+  }
+  // Nothing may stay in the hand: something else begins.
+  function letGo() {
+    if (G.held && G.held.wait) setDown();
+  }
   function drop(ok) {
     const q = G.held,
       h = G.cur;
+    if (q && q.wait && !ok) return wait();
     G.held = null;
+    UI.hand(null);
     if (!q || !ok) return;
     const p = q.to;
     if (q.beast) {
-      Critters.setDown(q.beast, h, q.x, q.y + 10);
+      Critters.setDown(q.beast, h, q.to ? q.to.x : q.x, q.to ? q.to.y : q.y + 10);
       Finds.led(h, q.beast);
     } else if (q.egg && p) {
       q.egg.x = Math.round(p.x);
@@ -159,6 +202,12 @@
     } else if (q.item) Finds.putDown(h, q.item, q.x, q.y + 8);
   }
   function begin(e) {
+    if (G.held && G.held.wait) {
+      // a finger on the friend in your hand takes it along; anywhere else moves the land
+      const [x, y] = G.toWorld(e.clientX, e.clientY);
+      G.held.drag = Math.hypot(x - G.held.x, y - G.held.y + 8) < Math.max(26, CONFIG.touch.reach * px());
+      return;
+    }
     const t = targets(...G.toWorld(e.clientX, e.clientY)).find(
       t => (t.kind === 'beast' && !t.q.wild && !t.q.work && !t.q.gone) || (t.kind === 'egg' && !Eggs.isReady(t.q)) || t.kind === 'totem',
     );
@@ -192,8 +241,9 @@
     ptr.last = e.clientX;
     ptr.lastY = e.clientY;
     ptr.moved = Math.max(ptr.moved, Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y));
-    if (G.held) return carry(e.clientX, e.clientY);
+    if (G.held && !G.held.wait) return carry(e.clientX, e.clientY);
     if (ptr.moved <= CONFIG.touch.slop) return;
+    if (G.held && G.held.drag) return carry(e.clientX, e.clientY);
     clearTimeout(holding);
     const outX = G.cam < 0 || G.cam > W - G.VW,
       outY = G.top < CONFIG.highest || G.top > CONFIG.lowest - G.VH;
@@ -208,7 +258,14 @@
     clearTimeout(holding);
     const p = ptr;
     ptr = null;
-    if (G.held) return drop(e.type === 'pointerup');
+    if (G.held && !G.held.wait) return drop(e.type === 'pointerup');
+    if (G.held && G.held.drag && p.moved > CONFIG.touch.slop) return drop(e.type === 'pointerup');
+    if (G.held && p.moved <= CONFIG.touch.slop) {
+      if (e.type !== 'pointerup' || G.veil > 0.4) return;
+      if (G.held.drag) setDown(); // a tap on the friend itself: right here
+      else setDown(...G.toWorld(e.clientX, e.clientY));
+      return;
+    }
     if (p.moved <= CONFIG.touch.slop && e.type === 'pointerup' && G.veil < 0.4) tap(e.clientX, e.clientY);
     else if (performance.now() - (p.at || 0) > 90) G.vel = G.velY = 0;
   };
@@ -248,6 +305,7 @@
     if (e.target.matches('input')) return;
     const k = e.key;
     if (k === 'Escape') {
+      putBack();
       UI.closeSheet();
       UI.bag(false);
       Journal.close();
@@ -278,7 +336,8 @@
       limX = W - G.VW,
       lo = CONFIG.highest,
       hi = CONFIG.lowest - G.VH + UI.lift(); // a panel may push the view past the lower edge, which lies behind it
-    if (G.held && G.held.cx !== undefined) {
+    if (G.held && G.held.wait && !(G.held.drag && ptr && ptr.moved > CONFIG.touch.slop)) wait();
+    else if (G.held && G.held.cx !== undefined) {
       const r = cv.getBoundingClientRect(),
         t = CONFIG.touch,
         q = G.held;
@@ -326,5 +385,5 @@
       else if (G.top > hi) G.top += (hi - G.top) * f.edgeSpring;
     }
   }
-  window.Input = { step, targets, fromBag, tap };
+  window.Input = { take, setDown, putBack, letGo, step, targets, fromBag, tap };
 }

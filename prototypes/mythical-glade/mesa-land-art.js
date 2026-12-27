@@ -187,7 +187,8 @@ LAND.mesa = () => {
       spots: [['emberpoppy', 664, 306]],
       nodes: { ff1: [590, 306] }, links: [Q('w5', 'ff1', [[556, 306]]), Q('ff1', 'w6', [[620, 306], [654, 302]])] },
   ].map(paintedLate);
-  doorstep(p, [[92, 399], [96, 414], [94, 434]], RAMP.dune, RR, { w: 14, r: 10 });
+  standOut(p); layWays(p, n, links, deep, { tread: ramp('b06a48 d49468 f0be88 fcdcac fff0cc'), wood: ramp('9a6c4c c2946a e0ba8a f6dcb0'), stone: RAMP.dune });
+  doorstep(p, [[92, 399], [96, 414], [94, 434]], RAMP.dune, RR, { w: 14, r: 10, plain: 1 });
   // ---- the old keeper's kiln: an arch of brick, sealed with clay and a hand print (see h.mystery) ----
   things.push(prop(92, 393, 58, 52, S => {
     S.area(-25, -46, 25, -1, (x, y) => { const out = Math.hypot(x / 25, Math.min(0, y + 23) / 23), inn = Math.hypot(x / 17, Math.min(0, y + 21) / 16); if (out > 1) return null; if (inn > 1) { const row = Math.floor((y + 60) / 6); return [KEEP.cloth, (y + 60) % 6 < 1 || (x + 60 + (row % 2) * 5) % 10 < 1 ? .05 : .5 - x / 90 + (row % 3) * .06]; } return inn > .9 ? [KEEP.cloth, 0] : [KEEP.cream, .74 - x / 70 - (y + 21) / 90 + (noise(x / 5, y / 5) - .5) * .3]; });

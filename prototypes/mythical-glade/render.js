@@ -949,8 +949,15 @@
     const l = [],
       held = G.held,
       seen = y => y + 60 > G.top && y - 60 < G.top + G.VH;
+    let painted = G.clock < CONFIG.firstPaint; // nobody is painted for the very first pictures, and then one at a time
+    const waits = b => {
+      if (b.drawn || Sprites.has(b.d.sp, Critters.stageOf(b.d), b.pose)) return !(b.drawn = true);
+      if (painted) return true;
+      painted = b.drawn = true;
+      return false;
+    };
     for (const b of Critters.herd(h.id))
-      if ((!held || held.beast !== b) && seen(b.y))
+      if ((!held || held.beast !== b) && seen(b.y) && !waits(b))
         l.push({
           b,
           z: b.z + 0.3,
@@ -1021,13 +1028,25 @@
     if (q.to) {
       const x = Math.round(q.to.x + gx),
         y = Math.round(q.to.y + oy);
-      ctx.strokeStyle = `rgba(255,240,180,${0.6 + 0.3 * Math.sin(t * 6)})`;
+      // a soft pool of light where it will land, and a few dots that lead down to it
+      for (const [w, a] of [[17, 0.16], [12, 0.24], [7, 0.3]]) {
+        ctx.fillStyle = `rgba(255,240,180,${a})`;
+        ctx.beginPath();
+        ctx.ellipse(x + 0.5, y + 0.5, w + Math.sin(t * 4), w / 3, 0, 0, 7);
+        ctx.fill();
+      }
+      ctx.strokeStyle = `rgba(255,246,205,${0.65 + 0.3 * Math.sin(t * 6)})`;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.ellipse(x + 0.5, y + 0.5, 12, 4, 0, 0, 7);
       ctx.stroke();
+      const dx = x - X,
+        dy = y - Y - 10,
+        long = Math.hypot(dx, dy);
+      ctx.fillStyle = 'rgba(255,246,205,.75)';
+      for (let s = 12 + ((t * 10) % 9); s < long - 6; s += 9) ctx.fillRect(Math.round(X + (dx * s) / long), Math.round(Y + 10 + (dy * s) / long), 2, 2);
     }
-    if (q.beast) Critters.draw(ctx, { ...q.beast, x: q.x, y: q.y + 8, hop: 4, tilt: 0, pose: 'happy', gone: 0 }, gx, oy);
+    if (q.beast) Critters.draw(ctx, { ...q.beast, x: q.x, y: q.y + 8, hop: 4, tilt: 0, pose: Critters.heldPose(), gone: 0 }, gx, oy);
     else {
       const p = q.egg ? Sprites.egg(q.egg.sp) : q.totem ? Sprites.mark('totem', q.totem.id) : Sprites.item(q.item);
       ctx.drawImage(p, X - (Style.w(p) >> 1), Y - (Style.h(p) >> 1));

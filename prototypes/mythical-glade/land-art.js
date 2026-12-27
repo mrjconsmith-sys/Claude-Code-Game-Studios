@@ -1,6 +1,9 @@
 // The builder also notes what each spot of a painting is, so that a style can shade it: p.part, one number per pixel.
-// 0 nothing known; 1 to 100 a top to stand on, from its back to its front edge; 101 to 200 a face, by pixels below the lip; 250 open ground.
-const note = (p, x, y, v) => { const m = p.part || (p.part = new Uint8Array(p.w * p.h)), i = Math.floor(x) - p.ox, j = Math.floor(y) - p.oy; if (i >= 0 && j >= 0 && i < p.w && j < p.h) m[j * p.w + i] = v; };
+// 0 nothing known; 230 a way, 231 the bank beside it; 1 to 100 a top to stand on, from its back to its front edge; 101 to 200 a face, by pixels below the lip; 250 open ground.
+const note = (p, x, y, v) => { const m = p.part || (p.part = new Uint8Array(p.w * p.h)), i = Math.floor(x) - p.ox, j = Math.floor(y) - p.oy; if (i >= 0 && j >= 0 && i < p.w && j < p.h) { m[j * p.w + i] = v; if (p.wood) { p.wood[j * p.w + i] = 0; p.layer[j * p.w + i] = p.z; } } };
+// Wood keeps a map of its own (p.wood) and every shape its turn (p.layer), so that standOut can tell what stands in front of what.
+const turn = p => { if (!p.wood) { p.wood = new Uint8Array(p.w * p.h); p.layer = new Uint16Array(p.w * p.h); p.z = 0; } return ++p.z; };
+const timber = (p, x, y) => { const i = Math.floor(x) - p.ox, j = Math.floor(y) - p.oy; if (i < 0 || j < 0 || i >= p.w || j >= p.h) return; const k = j * p.w + i; p.wood[k] = 1; p.timber = true; p.layer[k] = p.z; if (p.part) p.part[k] = 0; };
 // The land builder: the tools that carve hillsides, hollows, trails and roots into one continuous mass.
 // Each *-land-art.js file uses these to shape one habitat. Coordinates are world pixels.
 const LAND_TOP = CONFIG.highest, CRUST = 508, LAND = { made: {} };
@@ -31,16 +34,17 @@ const MAT = {
 // f: points along the front edge. Gentle stretches become walkable, steep ones become cliff. d: how deep the top is.
 // foot: where the face ends (a line or a number). under: the face curls back in below, like an overhang.
 function terrace(p, o) {
+  turn(p);
   const f = via(o.f, o.soft ?? 6), D = asLine(o.d ?? 28), foot = asLine(o.foot ?? CRUST + 3), s = o.seed ?? (o.f[0][1] * .37 + o.f[0][0] * .11 + 50), mat = MAT[o.mat || 'earth'], x0 = Math.max(p.ox, f.x0), x1 = Math.min(p.ox + p.w - 1, f.x1), drip = o.drip ?? 7;
   const dep = new Float32Array(W + 160), edge = new Float32Array(W + 160), rough = o.rough ?? 3;
   for (let x = x0; x <= x1; x++) {
     const sl = Math.abs(f(x + 5) - f(x - 5)) / 10, e = Math.min(1, Math.min(x - f.x0 + (f.x0 <= p.ox ? 99 : 0), f.x1 - x + (f.x1 >= p.ox + p.w - 1 ? 99 : 0)) / 16);
-    const d = D(x) * Math.sqrt(Math.max(0, e)) * clamp(1.75 - sl * 1.1), y1 = f(x) + (fbm(x / 8, s) - .5) * (rough + sl * 7), y0 = y1 - d * (.94 + noise(x / 13, s + 3) * .12); dep[x + 80] = d; edge[x + 80] = y1;
+    const d = D(x) * Math.sqrt(Math.max(0, e)) * clamp(1.75 - sl * 1.1), y1 = f(x) + (fbm(x / 8, s) - .5) * (rough + sl * 2.5), y0 = y1 - d * (.94 + noise(x / 13, s + 3) * .12); dep[x + 80] = d; edge[x + 80] = y1;
     const end = o.under ? y1 + 4 + o.under * Math.pow(Math.max(0, Math.sin(Math.PI * clamp((x - x0) / (x1 - x0 + 1)))), .55) * (.55 + .75 * noise(x / 9, s + 4)) : foot(x);
     const cap = o.cap ? noise(x / 5, s + 11) * o.cap : 0;
     for (let y = Math.floor(y1); y <= end; y++) {
       if (y > y1 + 2 && (x - f.x0 < (noise(y / 9, s) * 8 + noise(y / 3, s) * 3) * (f.x0 > p.ox) || f.x1 - x < (noise(y / 9, s + 5) * 8 + noise(y / 3, s) * 3) * (f.x1 < p.ox + p.w - 1))) continue; // ends that stop inside the picture are ragged
-      const k = y - y1; let r = o.face, v = mat(x, y, s) + (o.lift || 0) - clamp(k / 190) * .2;
+      const k = y - y1; let r = o.face, v = mat(x, y, s) + (o.lift || 0) - clamp(k / 190) * .2; if (o.calm) v = .46 + (v - .5) * o.calm;
       if (o.bands) { const b = o.bands(x, y); if (b) r = b; }
       if (k < 7) v -= .26 * (1 - k / 7); if (o.under) v -= k / (end - y1 + 1) * .28;
       if (o.patch && fbm(x / 13 + s, y / 8) > (o.patchAt ?? .66)) { r = o.patch; v += .1; }
@@ -50,13 +54,12 @@ function terrace(p, o) {
     const behind = d > 3 && p.has(x, y0 - 3), tilt = clamp((f(x + 4) - f(x - 4)) / 8, -1, 1) * .13; // light comes from the left
     if (d > 1) for (let y = Math.floor(y0); y <= y1; y++) {
       const q = (y - y0) / d; let r = o.top, v = .6 - tilt + (fbm(x / 26, y / 7) - .5) * .62 + (fbm(x / 5, y / 2) - .5) * .14 + q * .06;
-      if (o.path) { const w = .5 + (noise(x / 11, s + 6) - .5) * .3, g = .17 - Math.abs(q - w) + (noise(x / 4, y / 3) - .5) * .17; if (g > 0) { r = o.path; v = .58 + (fbm(x / 8, y / 2.5) - .5) * .5; } }
       if (behind && y - y0 < 8) v -= .3 * (1 - (y - y0) / 8);
       if (y > y1 - 1.6) v += .2;
       p.put(x, y, r, v, .6); note(p, x, y, o.quiet ? 0 : 1 + clamp(q) * 99);
     }
   }
-  if (o.grass) { const a = [], n = (x1 - x0) * o.grass; for (let i = 0; i < n; i++) { const x = rr(x0, x1) | 0, d = dep[x + 80]; if (d > 4) a.push([x, edge[x + 80] - d * R()]); } a.sort((q, w) => q[1] - w[1]); for (const [x, y] of a) { const m = fbm(x / 26, y / 7); if (o.path && Math.abs((y - edge[x + 80]) / dep[x + 80] + .5) < .22) continue; p.blade(x, y, rr(2, 5), o.blade || o.top, .28 + (m - .5) * .8 + rr(-.06, .16), rr(-2, 2)); } }
+  if (o.grass) { const a = [], n = (x1 - x0) * o.grass; for (let i = 0; i < n; i++) { const x = rr(x0, x1) | 0, d = dep[x + 80]; if (d > 4) a.push([x, edge[x + 80] - d * R()]); } a.sort((q, w) => q[1] - w[1]); for (const [x, y] of a) { const m = fbm(x / 26, y / 7); p.blade(x, y, rr(2, 5), o.blade || o.top, .28 + (m - .5) * .8 + rr(-.06, .16), rr(-2, 2)); } }
   const T = { f, x0: f.x0, x1: f.x1, y: (x, q = .5) => f(x) - dep[clamp(Math.round(x) + 80, 0, W + 159)] * (1 - q) }; return T;
 }
 // Points along a terrace between two places, without the ends.
@@ -65,6 +68,7 @@ const at = (T, x, q = .5) => [Math.round(x), Math.round(T.y(x, q))];
 
 // A room cut into the land, open to the view. roof and floor are lines that meet at both ends.
 function hollow(p, o) {
+  turn(p);
   const roof = via(o.roof, 4), floor = via(o.floor, 4), x0 = roof.x0, x1 = roof.x1, s = x0 * .3 + 7, d = o.d ?? 12, L = o.light, inside = (x, y) => y > roof(x) + (noise(x / 5, s) - .5) * 5 && y < floor(x);
   if (o.lit) { let a = 1e9, b = -1e9; for (let x = x0; x <= x1; x++) { a = Math.min(a, roof(x)); b = Math.max(b, floor(x)); } o.lit.rects.push([Math.max(0, x0), Math.floor(a) - 4, Math.min(W, x1 + 1), Math.ceil(b) + 4]); }
   for (let x = x0; x <= x1; x++) {
@@ -86,11 +90,11 @@ function hollow(p, o) {
 // A trail worn, carved or grown across a face: a bright tread with a lip under it and shade above.
 function trail(p, pts, o) {
   const [a, b] = [pts[0], pts[pts.length - 1]], rev = a[0] > b[0], g = via(rev ? [...pts].reverse() : pts, 9), x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), w = (o.w ?? 8) * 1.15, h = o.h ?? 6, s = x0 + a[1], mat = MAT[o.mat || 'earth'];
-  const f = x => g(x) + ((noise(x / 21, s) - .5) * 13 + (noise(x / 8, s) - .5) * 4) * Math.min(1, Math.min(x - x0, x1 - x) / 18);
+  const f = x => g(x) + (noise(x / 34, s) - .5) * 7 * Math.min(1, Math.min(x - x0, x1 - x) / 18);
   for (let x = x0; x <= x1; x++) {
-    const e = Math.sqrt(clamp(Math.min(x - x0, x1 - x) / 9 + .1)), y = f(x), t = w * e * (.38 + .3 * noise(x / 13, s + 9)), sl = clamp((f(x + 3) - f(x - 3)) / 6, -1, 1);
+    const e = Math.sqrt(clamp(Math.min(x - x0, x1 - x) / 9 + .1)), y = f(x), t = w * e * .52, sl = clamp((f(x + 3) - f(x - 3)) / 6, -1, 1);
     for (let k = 1; k < 9; k++) p.dim(x, y - t - k, 1 - .34 * (1 - k / 9));
-    const L = (h + 11 + 9 * noise(x / 11, s + 3)) * e; for (let k = 1; k < L; k++) { const q = k / L; if (q > .55 && hash(x, k) < (q - .55) * 1.6) continue; note(p, x, y + t + k + .6, 101 + k); p.put(x, y + t + k + .6, o.face, .62 - sl * .1 + (mat(x, y + t + k, s) - .5) * .7 - q * .36 - (k < 3 ? .14 : 0), .35); }
+    const L = (h + 9 + 9 * noise(x / 24, s + 3)) * e; for (let k = 1; k < L; k++) { const q = k / L; note(p, x, y + t + k + .6, 101 + k); p.put(x, y + t + k + .6, o.face, .62 - sl * .1 + (mat(x, y + t + k, s) - .5) * .7 - q * .36 - (k < 3 ? .14 : 0), .35); }
     for (let k = -t; k <= t; k++) { let v = .62 - sl * .1 + (fbm(x / 7, k / 2 + s) - .5) * .5 + k / w * .12; if (o.steps && (x + (k * .4 | 0)) % o.steps < 1.2) v -= .2; p.put(x, y + k, o.top, v, .4); note(p, x, y + k, 72 + 28 * (k + t) / (2 * t + .1)); }
     p.put(x, y + t + .6, o.top, 1, .1);
     if (o.grass && R() < o.grass) p.blade(x, y - t + 1, rr(2, 5), o.blade || o.top, rr(.3, .6), rr(-2, 2));
@@ -102,7 +106,7 @@ function trail(p, pts, o) {
 
 // A round limb, root or arch through points. Its upper side can carry moss. Returns the line along its top.
 function tube(p, pts, w0, w1, rmp, o = {}) {
-  const P = i => pts[clamp(i, 0, pts.length - 1)], line = [], s = pts[0][0] * .7 + pts[0][1] + 40; let len = 0, last = null; const all = [];
+  if (!o.over) turn(p); const P = i => pts[clamp(i, 0, pts.length - 1)], line = [], s = pts[0][0] * .7 + pts[0][1] + 40; let len = 0, last = null; const all = [];
   for (let i = 0; i < pts.length - 1; i++) { const [a, b, c, d] = [P(i - 1), P(i), P(i + 1), P(i + 2)], n = Math.hypot(c[0] - b[0], c[1] - b[1]) * 1.6 | 0; for (let j = 0; j < n; j++) { const t = j / n, g = k => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t); all.push([g(0), g(1)]); } }
   all.push(P(pts.length - 1));
   for (let i = 0; i < all.length; i++) {
@@ -111,7 +115,7 @@ function tube(p, pts, w0, w1, rmp, o = {}) {
     for (let k = -w; k <= w; k += .6) {
       const u = k / w, X = x + nx * k, Y = y + ny * k; let v = .6 - u * .42 * Math.max(.35, ny) - nx * u * .3 + (fbm(len * .09 + s, u * w * .42 + 60) - .5) * .55 - (u > .8 ? .1 : 0), r = rmp;
       if (o.moss && ny > .3 && u < -.45 + (fbm(len / 9, s + 5) - .5) * 1.5) { r = o.moss; v = .62 - (u + 1) * .24 + (hash(X | 0, Y | 0) - .5) * .2; }
-      if (!o.over || p.has(X, Y)) p.put(X, Y, r, v, .35);
+      if (!o.over || p.has(X, Y)) { p.put(X, Y, r, v, .35); if (!o.over) timber(p, X, Y); }
     }
     if (o.moss && ny > .5 && R() < .12) p.blade(x - nx * w, y - ny * w + 1, rr(2, 4), o.moss, rr(.35, .6), rr(-2, 2));
     if (o.shade && ny > .3) for (let k = 1; k < o.shade; k++) p.dim(x + nx * (w + k), y + ny * (w + k), .955);
@@ -126,7 +130,7 @@ const cut = (l, a, b, n = 14) => { const near = x => l.reduce((m, q, i) => Math.
 // Hanging vines, roots or moss from a line down.
 function vines(p, x0, x1, y, n, len, rmp, v = .5) { const Y = asLine(y); for (let i = 0; i < n; i++) { const x = rr(x0, x1), L = len * rr(.3, 1.1), q = rr(0, 9), y0 = Y(x); for (let j = 0; j < L; j++) { const X = x + Math.sin(j / 9 + q) * 1.6; p.put(X, y0 + j, rmp, v - j / L * .15, .3); if ((j + q | 0) % 4 < 2) p.put(X + ((j >> 2) % 2 ? 1 : -1), y0 + j, rmp, v + .22 - j / L * .15, .3); } } }
 // Still water lying in the land.
-function pool(p, cx, cy, rx, ry, rmp, bank) { for (let y = cy - ry - 3; y <= cy + ry + 3; y++) for (let x = cx - rx - 4; x <= cx + rx + 4; x++) { const q = Math.hypot((x - cx) / rx, (y - cy) / ry) + (noise(x / 9, y / 4) - .5) * .16; if (q < 1) p.put(x, y, rmp, .34 + (1 - q) * .28 + (noise(x / 14, y / 2.4) - .5) * .5 + (q > .9 && y > cy ? .2 : 0), .6); else if (q < 1.12 && bank) p.put(x, y, bank, y < cy ? .3 : .85, .3); } }
+function pool(p, cx, cy, rx, ry, rmp, bank) { for (let y = cy - ry - 3; y <= cy + ry + 3; y++) for (let x = cx - rx - 4; x <= cx + rx + 4; x++) { const q = Math.hypot((x - cx) / rx, (y - cy) / ry) + (noise(x / 9, y / 4) - .5) * .16; if (q < 1) p.put(x, y, rmp, .34 + (1 - q) * .28 + (noise(x / 14, y / 2.4) - .5) * .5 + (q > .9 && y > cy ? .2 : 0), .6), note(p, x, y, 0); else if (q < 1.12 && bank) p.put(x, y, bank, y < cy ? .3 : .85, .3); } }
 
 // ---- things that move. They have no painting of their own: live() draws them each frame. ----
 const alive = (x, y, w, h, live, o = {}) => ({ ...thing(x, y - 6, 1, 1, () => {}), w, h, live, tap: null, noShade: true, ...o });
@@ -151,7 +155,68 @@ function shard(p, x, y, a, L, w, rmp, o = {}) { const c = Math.cos(a), s = Math.
 // A short worn way of flat stones to a door. pts: from the door outwards; each stone is a little bigger than the one before.
 function doorstep(p, pts, worn, stone, o = {}) {
   const line = []; for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < 24; k++) line.push([lerp(pts[i][0], pts[i + 1][0], k / 24), lerp(pts[i][1], pts[i + 1][1], k / 24)]);
-  line.forEach(([x, y], i) => { const w = lerp(o.w || 11, (o.w || 11) + 5, i / line.length); for (let b = -6; b <= 6; b++) for (let a = -w; a <= w; a++) { const d = Math.hypot(a / w, b / 6) + (noise((x + a) / 5, (y + b) / 4) - .5) * .5; if (d < .9) p.put(x + a, y + b, worn, .74 - d * .16 + (noise((x + a) / 7, (y + b) / 3) - .5) * .3, .4); } });
+  if (!o.plain) line.forEach(([x, y], i) => { const w = lerp(o.w || 11, (o.w || 11) + 5, i / line.length); for (let b = -6; b <= 6; b++) for (let a = -w; a <= w; a++) { const d = Math.hypot(a / w, b / 6) + (noise((x + a) / 5, (y + b) / 4) - .5) * .5; if (d < .9) p.put(x + a, y + b, worn, .74 - d * .16 + (noise((x + a) / 7, (y + b) / 3) - .5) * .3, .4); } });
   let at = 0, side = 1; for (let i = 0; i < line.length; i++) { const l = i ? Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]) : 0; at -= l; if (at > 0) continue; const t = i / line.length, rx = lerp(o.r || 9, (o.r || 9) + 2, t), ry = rx * .4, x = line[i][0] + (i ? side * 2.5 : 0), y = line[i][1]; side = -side; at = ry * 2 + 5;
-    for (let b = -ry; b <= ry + 3; b++) for (let a = -rx; a <= rx; a++) { const u = a / rx, e = Math.sqrt(Math.max(0, 1 - u * u)) * ry * (.9 + noise((x + a) / 4, y) * .25); if (b < -e || b > e + 2.6) continue; p.put(x + a, y + b, stone, b > e ? .26 : .84 - u * .12 - (b + ry) / ry * .06 + (noise((x + a) / 3, (y + b) / 2) - .5) * .2, .3); } }
+    for (let b = -ry; b <= ry + 3; b++) for (let a = -rx; a <= rx; a++) { const u = a / rx, e = Math.sqrt(Math.max(0, 1 - u * u)) * ry * (.9 + noise((x + a) / 4, y) * .25); if (b < -e || b > e + 2.6) continue; p.put(x + a, y + b, stone, b > e ? .26 : .84 - u * .12 - (b + ry) / ry * .06 + (noise((x + a) / 3, (y + b) / 2) - .5) * .2, .3); note(p, x + a, y + b, 231); } }
+}
+
+// Wood against what is behind it: a clean dark line round every trunk, root and bough, and the soft shadow it throws.
+// Call it when the land is finished and before the ways are painted.
+function standOut(p) {
+  if (!p.timber) return; const { w, h, wood, layer, part } = p, k = new Float32Array(w * h).fill(1);
+  const over = (i, j, l) => i >= 0 && j >= 0 && i < w && j < h && wood[j * w + i] && layer[j * w + i] > l;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const n = j * w + i; if (!p.d[n * 4 + 3]) continue; const l = layer[n], top = part && part[n] && (part[n] < 101 || part[n] === 250);
+    if (over(i - 1, j, l) || over(i + 1, j, l) || over(i, j - 1, l) || over(i, j + 1, l)) { k[n] = top ? .6 : .34; continue; }
+    let v = 1; for (let d = 2; d < 11; d++) if (over(i - (d * .6 | 0), j - d, l) || over(i - d, j, l) || d < 7 && over(i + d, j, l)) { v = lerp(.52, 1, (d - 2) / 9); break; }
+    k[n] = top ? (1 + v) / 2 : v;
+  }
+  for (let n = 0; n < k.length; n++) if (k[n] < 1) { p.d[n * 4] *= k[n]; p.d[n * 4 + 1] *= k[n]; p.d[n * 4 + 2] *= lerp(k[n], 1, .12); }
+}
+
+// A line of points with its corners rounded: even steps, then a soft average along the way. Both ends stay where they are.
+function glide(pts, step = 7, soft = 11) {
+  const at = [0]; for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L = at[at.length - 1]; if (L < 12) return pts; const on = s => { let i = 1; while (i < at.length - 1 && at[i] < s) i++; const t = clamp((s - at[i - 1]) / (at[i] - at[i - 1] || 1)); return [lerp(pts[i - 1][0], pts[i][0], t), lerp(pts[i - 1][1], pts[i][1], t)]; };
+  const n = Math.max(2, Math.round(L / step)), out = [];
+  for (let i = 0; i <= n; i++) { const s = L * i / n, r = Math.min(soft * 1.8, s, L - s); let x = 0, y = 0, c = 0; for (let k = -6; k <= 6; k++) { const q = Math.exp(-k * k / 14), a = on(s + r * k / 6); x += a[0] * q; y += a[1] * q; c += q; } out.push([Math.round(x / c * 10) / 10, Math.round(y / c * 10) / 10]); }
+  return out;
+}
+
+// The ways of a habitat: rounds the walking lines and paints one continuous path under them. All lines go into one field,
+// so ways that meet flow into each other. o: tread, wood (ramps), w: half the width of a level way, seen from the side it is
+// SQUASH as deep. Ways of a special kind (climb, lift) keep their line and get no path, and neither do water, air or plants.
+const SQUASH = .62;
+function layWays(p, nodes, links, deep, o) {
+  for (const l of links) if (!l[2] && l[3]) l[3].pts = glide([nodes[l[0]], ...l[3].pts, nodes[l[1]]]).slice(1, -1);
+  const count = {}; for (const l of links) for (const n of l.slice(0, 2)) count[n] = (count[n] || 0) + 1;
+  const paint = (q, under) => wayPaint(q, links.filter(l => !l[2] && !l[3].bare && (under || nodes[l[0]][1] < CRUST + 20 || nodes[l[1]][1] < CRUST + 20)).map(l => ({ pts: [nodes[l[0]], ...l[3].pts, nodes[l[1]]], a: count[l[0]] < 2, b: count[l[1]] < 2 })), { ...o, ...(under && o.deep) });
+  paint(p); const build = deep.build; deep.build = (q, roof) => { build(q, roof); standOut(q); paint(q, true); };
+}
+function wayPaint(p, lines, o) {
+  const { w, h, ox, oy } = p, N = w * h, F = new Float32Array(N).fill(-9), S = new Float32Array(N), A = new Float32Array(N), V = new Float32Array(N), G = new Float32Array(N), Q = [], W0 = o.w || 7.5, R0 = Math.ceil(W0 * 1.9); let far = 0;
+  for (const { pts, a, b } of lines) {
+    const seen = []; let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); let s = 0;
+    for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], l = Math.hypot(x1 - x0, y1 - y0) || 1, steep = Math.abs(y1 - y0) / l;
+      const s1 = s; for (let t = 0; t < l; t += 2) {
+        s = s1 + t; const X = lerp(x0, x1, t / l), Y = lerp(y0, y1, t / l), e = Math.min(a ? s : 99, b ? L - s : 99), n0 = (Math.floor(Y) - oy) * w + Math.floor(X) - ox, hw = W0 * (.94 + noise(s / 38, L) * .14) * (.5 + .5 * smooth(0, 26, e)) * (p.wood && p.wood[n0] ? .74 : 1);
+        for (let j = Math.floor(Y - R0 * SQUASH) - oy; j <= Y + R0 * SQUASH - oy; j++) { if (j < 0 || j >= h) continue; for (let i2 = Math.floor(X - R0) - ox; i2 <= X + R0 - ox; i2++) { if (i2 < 0 || i2 >= w) continue;
+          const dx = i2 + ox + .5 - X, dy = (j + oy + .5 - Y) / SQUASH, v = 1 - Math.sqrt(dx * dx + dy * dy) / hw, n = j * w + i2; if (v < -.8) continue;
+          if (!G[n]) { G[n] = -9; seen.push(n); } if (v > G[n]) { G[n] = v; S[n] = (dy * .9 + dx * .45) / hw; if (v > F[n]) { A[n] = far + s; V[n] = steep; } } } }
+      } s = s1 + l; }
+    far += L + 50; for (const n of seen) { const g = G[n], f = F[n]; G[n] = 0; if (f < -8) { F[n] = g; Q.push(n); } else { const k = Math.max(.34 - Math.abs(f - g), 0) / .34; F[n] = Math.max(f, g) + k * k * .34 / 4; } }
+  }
+  const part = p.part, ok = n => p.d[n * 4 + 3] && (part && part[n] || p.wood && p.wood[n]), green = n => p.d[n * 4 + 1] > p.d[n * 4] * 1.04 && p.d[n * 4 + 1] > p.d[n * 4 + 2] * 1.08, tufts = [], stones = [];
+  for (const n of Q) { if (!ok(n)) continue; const v = F[n], i = n % w, j = n / w | 0, x = i + ox, y = j + oy, low = S[n] > 0;
+    if (v <= 0) { // the bank: a soft dark edge below, a thin shade above
+      const k = low ? smooth(-.75, 0, v) * .5 : smooth(-.4, 0, v) * .3; if (k > 0) for (let c = 0; c < 3; c++) p.d[n * 4 + c] *= 1 - k * (c === 2 ? .85 : 1); if (part && k > .08) part[n] = 231;
+      if (v > -.12 && green(n) && hash(x, y) < .2) tufts.push([x, y, low, [p.d[n * 4] / (1 - k), p.d[n * 4 + 1] / (1 - k), p.d[n * 4 + 2] / (1 - k)]]); continue; }
+    const wood = p.wood && p.wood[n] && !(part && part[n]), r = wood ? o.wood || o.tread : o.tread; let s = .66 + Math.min(v, .5) * .3 + (fbm(x / 17, y / 7) - .5) * .22;
+    if (low && v < .3) s -= .34 * (1 - v / .3) + .06; else if (!low && v < .18) s -= .16;
+    if (V[n] > .8 && !wood && v > .12) { const t = A[n] % 8; if (t < 1.6) s -= .2; else if (t < 3) s += .08; } // worn steps where it is steep
+    p.put(x, y, r, s, .3); if (part) part[n] = 230;
+    if (v > .3 && !wood && hash(x * 3 + 1, y * 7) < .0035) stones.push([x, y]); }
+  const get = (x, y) => (Math.floor(y) - oy) * w + Math.floor(x) - ox;
+  for (const [x, y] of stones) { const a = 1.4 + hash(x, y + 5) * 1.8, b = a * .72; if (F[get(x + a + 1, y + 2)] < .1 || F[get(x - a - 1, y - 2)] < .1) continue; for (let j = Math.floor(-b); j <= b + 1; j++) for (let i = Math.floor(-a); i <= a; i++) { const q = Math.hypot(i / a, j / b); if (q <= 1.1) p.put(x + i, y + j, o.tread, .86 - (i + j) * .07, 0); else if (j > 0 && Math.hypot(i / a, (j - 1) / b) <= 1.1) p.put(x + i, y + j, o.tread, .12, 0); } }
+  for (const [x, y, low, c] of tufts) { const L = 2 + hash(y, x) * 3 | 0, lean = hash(x + 9, y) < .5 ? -1 : 1; for (let i = 0; i < L; i++) p.rgb(x + (i > 1 ? lean : 0), y - (low ? i : i - 1), c.map(q => Math.min(255, q * (.9 + i * .14)))); }
 }

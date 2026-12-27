@@ -115,15 +115,16 @@
     });
     sortThings(out);
     out.regions = makeRegions(id, v, out);
-    out.mistGone = 0; // tools set this to 1 to look at the land without any mist
+    out.mistGone = OpenWorld.on() ? 1 : 0; // tools set this to 1 to look at the land without any mist
     out.start = v.start || startOf(out);
     out.wisps = [];
     for (let i = 0; i < CONFIG.wisps; i++) out.wisps.push({ at: null, to: null, k: 0, trail: [] });
     ready[id] = out;
-    Finds.layout(out); // before any change, so that finds stay where they were
     out.after = trial[id] || v.after || h.after;
     out.fadeIn = 1;
     out.events = events;
+    out.mystery = v.mystery || h.mystery;
+    Finds.layout(out); // before any change, so that finds stay where they were
     out.waiting = [];
     if (G.save.ruin[id] && out.after) change(out);
     for (const e of past) join(out, e, { fade: 1 });
@@ -454,6 +455,23 @@
       m = at(p, p.len / 2);
     return !mistAt(h, a[0], a[1]) && !mistAt(h, b[0], b[1]) && (p.kind === 'burrow' || !mistAt(h, m[0], m[1]));
   }
+  // Makes a new place on a way, so that something can join there. The way becomes two.
+  function split(h, li, s, name) {
+    const p = h.paths[li],
+      q = at(p, s).slice(0, 2),
+      i = p.at.findIndex(a => a > s),
+      cut = i < 0 ? p.pts.length - 1 : i,
+      make = (from, to, pts) => {
+        const d = [0];
+        for (let k = 1; k < pts.length; k++) d.push(d[k - 1] + dist(pts[k - 1], pts[k]));
+        return { from, to, kind: p.kind, pts, at: d, len: Math.max(1, d[d.length - 1]) };
+      };
+    h.nodes[name] = q;
+    const l = h.links.findIndex(l => l[0] === p.from && l[1] === p.to && l[2] === p.kind);
+    if (l >= 0) h.links.splice(l, 1, [p.from, name, p.kind], [name, p.to, p.kind]); // the list of links says the same
+    h.paths[li] = { ...make(p.from, name, [...p.pts.slice(0, cut), q]), i: li };
+    h.paths.push({ ...make(name, p.to, [q, ...p.pts.slice(cut)]), i: h.paths.length });
+  }
   // The nearest place on any open path. Steep parts are no place to be set down.
   function nearest(h, x, y, o = {}) {
     let best = null,
@@ -672,6 +690,7 @@
     plantedThing,
     sortThings,
     pathOf,
+    split,
     change,
     changes,
     fade,
