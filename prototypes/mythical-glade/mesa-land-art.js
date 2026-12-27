@@ -187,6 +187,7 @@ LAND.mesa = () => {
       spots: [['emberpoppy', 664, 306]],
       nodes: { ff1: [590, 306] }, links: [Q('w5', 'ff1', [[556, 306]]), Q('ff1', 'w6', [[620, 306], [654, 302]])] },
   ].map(paintedLate);
+  calm(p, [[337, 372, 48, 52, .8]]);
   standOut(p); const way = { tread: ramp('b06a48 d49468 f0be88 fcdcac fff0cc'), worn: [.84, .74, .7] }; layWays(p, n, links, deep, way);
   doorstep(p, [[92, 399], [96, 414], [94, 434]], RAMP.dune, RR, { w: 14, r: 10, plain: 1 });
   // ---- the old keeper's kiln: an arch of brick, sealed with clay and a hand print (see h.mystery) ----
@@ -217,7 +218,7 @@ LAND.mesa = () => {
   };
   HABITATS.mesa.mystery = mystery;
   laterWays(p, n, [after, ...events, mystery.secret], way);
-  const beds = [{ id: 'emberlope-bed-1', for: 'emberlope', x: 277, y: 407 }, { id: 'emberlope-bed-2', for: 'emberlope', x: 57, y: 164 }, { id: 'sailskink-bed-1', for: 'sailskink', x: 218, y: -193 }, { id: 'sailskink-bed-2', for: 'sailskink', x: 656, y: 179 }]; // where the creatures of this habitat curl up, just behind the ways
+  const beds = [{ id: 'emberlope-bed-1', for: 'emberlope', x: 289, y: 383 }, { id: 'emberlope-bed-2', for: 'emberlope', x: 48, y: 153 }, { id: 'sailskink-bed-1', for: 'sailskink', x: 180, y: -208 }, { id: 'sailskink-bed-2', for: 'sailskink', x: 666, y: 164 }]; // where the creatures of this habitat curl up, just behind the ways
   return { beds, after, events, mystery, ground: p, things, deep, nodes: n, links, spots: [
     ['emberpoppy', 146, 430], ['dusklamp', 128, 474], ['emberpoppy', 214, 462], ['dusklamp', 196, 422], ['emberpoppy', 330, 474], ['dusklamp', 262, 482], ['emberpoppy', ...pt(L5, 60, .15)], ['dusklamp', ...pt(L5, 124, .15)], ['emberpoppy', ...pt(LR, 104, .15)], ['dusklamp', ...pt(LR, 180, .15)], ['emberpoppy', 90, 482], ['dusklamp', 360, 430], ['emberpoppy', ...pt(LR, 290, .85)],
     ['dusklamp', ...pt(OA, 140, .8)], ['emberpoppy', ...pt(OA, 40, .9)], ['dusklamp', ...pt(NL, 110, .8)], ['emberpoppy', ...pt(RM, 130, .7)], ['dusklamp', ...pt(RM, 268, .8)], ['emberpoppy', ...pt(LS, 400, .8)], ['dusklamp', ...pt(LS, 312, .8)], ['emberpoppy', ...pt(W2, 600, .85)], ['dusklamp', ...pt(W3, 630, .85)], ['emberpoppy', ...pt(W1, 690, .85)], ['emberpoppy', 510, 480], ['dusklamp', 690, 456],

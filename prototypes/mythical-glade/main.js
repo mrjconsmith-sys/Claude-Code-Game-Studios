@@ -1,6 +1,6 @@
 'use strict';
 // Starts the glade and keeps it running. What each file does is listed in index.html.
-{
+const wake = () => {
   G.save = Save.read();
   OpenWorld.start();
   const firstVisit = !G.save.seen,
@@ -126,15 +126,23 @@
     if (!Save.off) Finds.tidy(G.cur);
     Save.keep();
   });
+  // Small pieces of work, one after the other, for a few milliseconds.
+  function quietly(work, h) {
+    const t = performance.now();
+    let any = false;
+    while (performance.now() - t < CONFIG.quietMs && work(h)) any = true;
+    return any;
+  }
   // Paints the next picture a creature here will need, a little at a time, so that nothing stutters later.
   setInterval(() => {
-    if (!G.run || document.hidden || G.clock < CONFIG.firstPaint || World.dressMore(G.cur)) return;
+    if (!G.run || document.hidden || G.clock < CONFIG.firstPaint || quietly(World.dressMore, G.cur)) return;
     const next = Critters.herd(G.cur.id)
       .map(b => [b.d.sp, Critters.stageOf(b.d)])
       .concat(Eggs.here(G.cur.id).map(e => [e.sp, 'baby']));
     for (const [sp, stage] of next)
       for (const pose of ['idle', 'walk', 'climb', 'sleep', 'happy', 'eat', 'held', 'settle'].filter(Sprites.knows))
         if (!Sprites.has(sp, stage, pose)) return void Sprites.creature(sp, stage, pose);
+    for (const id in World.ready) if (quietly(World.dressMore, World.ready[id])) return; // then the other habitats
   }, 60);
 
   // ---- for the tools and for testing by hand ----
@@ -288,4 +296,16 @@
     },
     info: () => ({ id: G.cur.id, cam: G.cam, VW: G.VW, VH: G.VH, S: G.S, top: G.top, home: G.home, veil: G.veil, things: G.cur.things, cur: G.cur }),
   };
+  document.getElementById('opening').remove();
+};
+{
+  // The opening picture is shown first; a page in the background gets no frames, so the clock starts it there.
+  let woken = false;
+  const once = () => {
+    if (woken) return;
+    woken = true;
+    wake();
+  };
+  requestAnimationFrame(() => setTimeout(once, 0));
+  setTimeout(once, 60);
 }

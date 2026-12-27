@@ -12,6 +12,8 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;background:#0e2329;color:var(--ink);font:600 16px/1.4 Nunito,system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
 #stage{position:relative;height:100%;margin:auto;overflow:hidden}
+#opening{position:absolute;inset:0;z-index:9;display:grid;place-items:center;font-size:19px;color:#fff3cf;background:radial-gradient(circle at 50% 46%,#ffdc83 0 3px,#ffdc8366 4px,#e0a55a33 60px,#0000 190px),linear-gradient(#2c6068,#87a585 58%,#36543f)}
+#opening{padding-top:90px}
 #view{position:absolute;left:0;top:0;image-rendering:pixelated;touch-action:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
@@ -118,6 +120,7 @@ h2,h3{font:600 23px/1.1 'Pixelify Sans',monospace;margin:0;color:var(--gold)}
 </head>
 <body>
 <main id="stage">
+  <div id="opening" role="status">The glade is waking</div>
   <canvas id="view" role="img" aria-label="A living pixel art habitat"></canvas>
   <header>
     <div><h1 id="place">Forest</h1><p id="sub">The Elderwood</p>

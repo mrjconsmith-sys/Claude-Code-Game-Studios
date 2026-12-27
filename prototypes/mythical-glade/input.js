@@ -53,6 +53,7 @@
       twice = now - lastTap.t < CONFIG.doubleTapMs && Math.hypot(cx - lastTap.x, cy - lastTap.y) < 34,
       first = lastTap.on;
     lastTap = { t: twice ? 0 : now, x: cx, y: cy };
+    if (UI.naming()) return; // only its own button closes the naming card
     UI.closeSheet();
     let t = targets(wx, wy)[0];
     if (twice && first && first.kind === 'flower') t = first;
@@ -141,7 +142,7 @@
   }
   // ---- in the hand without a finger on it: it hangs in the view, and the land moves under it ----
   function take(b) {
-    const from = { hab: b.d.hab, x: b.x, y: b.y, bed: b.d.bed };
+    const from = { hab: b.d.hab, x: b.x, y: b.y, bed: b.d.bed, nest: b.inBed };
     pick({ beast: b, wait: true, from });
     b.route = b.fly = b.then = null;
     b.gone = 0;
@@ -189,7 +190,9 @@
     }
     if (q.beast.d.hab !== h.id) Critters.bringTo(q.beast, h);
     q.beast.d.bed = q.from.bed;
-    Critters.settle(q.beast, h, q.from.x, q.from.y);
+    const { nest } = q.from; // lifted out of its nest, it goes back in, unless somebody else lies there now
+    if (nest && !Critters.herd(h.id).some(b => b !== q.beast && b.nest === nest)) Critters.layIn(q.beast, h, nest, CONFIG.bed.back);
+    else Critters.settle(q.beast, h, q.from.x, q.from.y);
     Save.keep();
   }
   // Nothing may stay in the hand: something else begins.
@@ -210,9 +213,10 @@
       Critters.setDown(q.beast, h, q.to ? q.to.x : q.x, q.to ? q.to.y : q.y + 10);
       Finds.led(h, q.beast);
     } else if (q.egg && p) {
+      const at = World.freeSpot(h, p, q.egg); // never on top of another one
       q.egg.hab = h.id;
-      q.egg.x = Math.round(p.x);
-      q.egg.y = Math.round(p.y);
+      q.egg.x = Math.round(at.x);
+      q.egg.y = Math.round(at.y);
       q.egg.shake = 1;
       UI.eggSheet(q.egg);
       Save.keep();
@@ -233,6 +237,7 @@
       t => (t.kind === 'beast' && !t.q.wild && !t.q.work && !t.q.gone) || (t.kind === 'egg' && !Eggs.isReady(t.q)) || t.kind === 'totem',
     );
     clearTimeout(holding);
+    if (UI.naming()) return;
     if (t)
       holding = setTimeout(() => {
         if (!ptr || ptr.moved > CONFIG.touch.slop) return;

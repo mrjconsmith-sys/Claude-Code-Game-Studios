@@ -129,12 +129,13 @@
   function add(sp, hab, x, y) {
     const h = World.build(hab),
       q = World.nearest(h, x, y, { all: true }) || { x, y };
+    const at = World.freeSpot(h, q);
     const e = {
       id: 'e' + ++G.save.count,
       sp,
       hab,
-      x: Math.round(q.x),
-      y: Math.round(q.y),
+      x: Math.round(at.x),
+      y: Math.round(at.y),
       warm: SPECIES[sp].egg.warm + (SPECIES[sp].egg.warm > 0.4 ? -1 : 1) * E().found,
       grow: 0,
       taps: 0,
@@ -143,6 +144,14 @@
     G.save.met[sp] = G.save.met[sp] || 0;
     Save.keep();
     return e;
+  }
+  // Eggs that lie on top of each other, in an older save, move apart.
+  function apart(h) {
+    here(h.id).forEach((e, i, l) => {
+      if (!l.slice(0, i).some(o => Math.abs(o.x - e.x) < CONFIG.apart.egg && Math.abs(o.y - e.y) < CONFIG.apart.above)) return;
+      const q = World.freeSpot(h, e, e);
+      [e.x, e.y] = [Math.round(q.x), Math.round(q.y)];
+    });
   }
   const here = id => G.save.eggs.filter(e => e.hab === id);
 
@@ -174,5 +183,5 @@
       for (let i = 0; i < n; i++) c.fillRect(x + 3 + i, (y + Style.h(p) * 0.45 + (i % 2) * 2) | 0, 1, 2);
     }
   }
-  window.Eggs = { quietly, warmthAt, likes, feels, isReady, grow, update, next, rub, tap, hatch, add, here, draw, leanOf };
+  window.Eggs = { apart, quietly, warmthAt, likes, feels, isReady, grow, update, next, rub, tap, hatch, add, here, draw, leanOf };
 }

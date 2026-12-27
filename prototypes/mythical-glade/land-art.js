@@ -23,7 +23,7 @@ const hazed = (r, h, k) => { const c = hex(h); return r.map(q => q.map((v, i) =>
 const swell = (x, y, s, w) => { const u = x / w + noise(y / 80, s) * 1.5, a = noise(u - .16, s + y / 230), b = noise(u + .16, s + y / 230); return (b - a) * 1.5; }; // buttresses, lit from the left
 const MAT = {
   bark: (x, y, s) => { const w = x + (noise(y / 26, s) - .5) * 9, f = Math.abs(noise(w / 5.5, y / 75 + s) - .5); return .5 + swell(x, y, s, 24) * .9 + (fbm(w * .5, y * .05) - .5) * .5 - (f < .045 ? .22 : 0); },
-  earth: (x, y, s) => { const m = clamp((fbm(x / 46 + s, y / 34) - .36) * 5); return .47 + swell(x, y, s, 34) * .9 + cell(x / 19, y / 14, s) * .95 * m + (fbm(x / 9, y / 5) - .5) * .5 * (1 - m) + (noise(x / 50, y / 11 + s) - .5) * .28; },
+  earth: (x, y, s) => { const m = clamp((fbm(x / 46 + s, y / 34) - .36) * 5); return .47 + swell(x, y, s, 34) * .9 + (m ? cell(x / 19, y / 14, s) * .95 * m : 0) + (m < 1 ? (fbm(x / 9, y / 5) - .5) * .5 * (1 - m) : 0) + (noise(x / 50, y / 11 + s) - .5) * .28; },
   strata: (x, y, s) => { const t = y + (noise(x / 60, s) - .5) * 10 - x * .03; const b = noise(t / 7, 3), e = noise(t / 7 - .3, 3) - b; return .52 + swell(x, y, s, 34) * .5 + cell(x / 25 + Math.floor(t / 26) * .37, t / 9, 2) * .62 + (b - .5) * .3 + e * .5 + (noise(t / 1.7, 7) - .5) * .1 + (fbm(x / 5 + noise(y / 30, s) * 3, y / 60) - .5) * .24; },
   crag: (x, y, s) => .5 + swell(x, y, s, 40) * .7 + cell(x / 24 + noise(y / 30, 1), y / 28, s) * 1.15 + cell(x / 9, y / 11, s + 1) * .35,
   ice: (x, y, s) => .56 + swell(x, y, s, 22) * .7 + cell(x / 13, y / 40, s) * .8 + (noise(x / 3, y / 30) - .5) * .2,
@@ -41,14 +41,14 @@ function terrace(p, o) {
     const sl = Math.abs(f(x + 5) - f(x - 5)) / 10, e = Math.min(1, Math.min(x - f.x0 + (f.x0 <= p.ox ? 99 : 0), f.x1 - x + (f.x1 >= p.ox + p.w - 1 ? 99 : 0)) / 16);
     const d = D(x) * Math.sqrt(Math.max(0, e)) * clamp(1.75 - sl * 1.1), y1 = f(x) + (fbm(x / 8, s) - .5) * (rough + sl * 2.5), y0 = y1 - d * (.94 + noise(x / 13, s + 3) * .12); dep[x + 80] = d; edge[x + 80] = y1;
     const end = o.under ? y1 + 4 + o.under * Math.pow(Math.max(0, Math.sin(Math.PI * clamp((x - x0) / (x1 - x0 + 1)))), .55) * (.55 + .75 * noise(x / 9, s + 4)) : foot(x);
-    const cap = o.cap ? noise(x / 5, s + 11) * o.cap : 0;
+    const cap = o.cap ? noise(x / 5, s + 11) * o.cap : 0, hang = noise(x / 2.7, s + 8) * noise(x / 17, s + 2) * 2.4 * drip, ragL = f.x0 > p.ox && x - f.x0 < 11, ragR = f.x1 < p.ox + p.w - 1 && f.x1 - x < 11;
     for (let y = Math.floor(y1); y <= end; y++) {
-      if (y > y1 + 2 && (x - f.x0 < (noise(y / 9, s) * 8 + noise(y / 3, s) * 3) * (f.x0 > p.ox) || f.x1 - x < (noise(y / 9, s + 5) * 8 + noise(y / 3, s) * 3) * (f.x1 < p.ox + p.w - 1))) continue; // ends that stop inside the picture are ragged
+      if ((ragL || ragR) && y > y1 + 2 && (ragL && x - f.x0 < noise(y / 9, s) * 8 + noise(y / 3, s) * 3 || ragR && f.x1 - x < noise(y / 9, s + 5) * 8 + noise(y / 3, s) * 3)) continue; // ends that stop inside the picture are ragged
       const k = y - y1; let r = o.face, v = mat(x, y, s) + (o.lift || 0) - clamp(k / 190) * .2; if (o.calm) v = .46 + (v - .5) * o.calm;
       if (o.bands) { const b = o.bands(x, y); if (b) r = b; }
       if (k < 7) v -= .26 * (1 - k / 7); if (o.under) v -= k / (end - y1 + 1) * .28;
       if (o.patch && fbm(x / 13 + s, y / 8) > (o.patchAt ?? .66)) { r = o.patch; v += .1; }
-      if (k < noise(x / 2.7, s + 8) * noise(x / 17, s + 2) * 2.4 * drip) { r = o.top; v = .5 - k * .025; } else if (k < cap) { r = o.top; v = .82 - k * .03; }
+      if (k < hang) { r = o.top; v = .5 - k * .025; } else if (k < cap) { r = o.top; v = .82 - k * .03; }
       p.put(x, y, r, v, .4); note(p, x, y, 101 + Math.min(99, k));
     }
     const behind = d > 3 && p.has(x, y0 - 3), tilt = clamp((f(x + 4) - f(x - 4)) / 8, -1, 1) * .13; // light comes from the left
@@ -165,13 +165,27 @@ function doorstep(p, pts, worn, stone, o = {}) {
 function standOut(p) {
   if (!p.timber) return; const { w, h, wood, layer, part } = p, k = new Float32Array(w * h).fill(1);
   const over = (i, j, l) => i >= 0 && j >= 0 && i < w && j < h && wood[j * w + i] && layer[j * w + i] > l;
+  const gw = (w >> 4) + 3, near = new Uint8Array(gw * ((h >> 4) + 3)); // squares of 16 pixels with wood in or beside them: only there is anything to do
+  for (let j = 0, n = 0; j < h; j++) for (let i = 0; i < w; i++, n++) if (wood[n]) { const g = ((j >> 4) + 1) * gw + (i >> 4) + 1; if (near[g] < 2) { near[g] = 2; for (const e of [-gw - 1, -gw, 1 - gw, -1, 1, gw - 1, gw, gw + 1]) near[g + e] = near[g + e] || 1; } }
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (!near[((j >> 4) + 1) * gw + (i >> 4) + 1]) { i |= 15; continue; }
     const n = j * w + i; if (!p.d[n * 4 + 3]) continue; const l = layer[n], top = part && part[n] && (part[n] < 101 || part[n] === 250);
     if (over(i - 1, j, l) || over(i + 1, j, l) || over(i, j - 1, l) || over(i, j + 1, l)) { k[n] = top ? .6 : .34; continue; }
     let v = 1; for (let d = 2; d < 11; d++) if (over(i - (d * .6 | 0), j - d, l) || over(i - d, j, l) || d < 7 && over(i + d, j, l)) { v = lerp(.52, 1, (d - 2) / 9); break; }
     k[n] = top ? (1 + v) / 2 : v;
   }
   for (let n = 0; n < k.length; n++) if (k[n] < 1) { p.d[n * 4] *= k[n]; p.d[n * 4 + 1] *= k[n]; p.d[n * 4 + 2] *= lerp(k[n], 1, .12); }
+}
+
+// Quiet, darker rock behind something that would melt into it: [x, y, half width, half height, how strong]. Before the ways.
+function calm(p, list) {
+  const { w, h, d, part, wood } = p;
+  for (const [X, Y, rx, ry, k] of list) {
+    const x0 = Math.max(0, X - rx - p.ox | 0), x1 = Math.min(w - 1, X + rx - p.ox), y0 = Math.max(0, Y - ry - p.oy | 0), y1 = Math.min(h - 1, Y + ry - p.oy), m = [0, 0, 0]; let c = 0;
+    const rock = n => d[n * 4 + 3] && !(wood && wood[n]) && part && part[n] > 100 && part[n] < 201;
+    for (let j = y0; j <= y1; j += 3) for (let i = x0; i <= x1; i += 3) { const n = j * w + i; if (rock(n)) { for (let q = 0; q < 3; q++) m[q] += d[n * 4 + q]; c++; } }
+    if (c) for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { const n = j * w + i; if (!rock(n)) continue; const t = k * (1 - smooth(.55, 1, Math.hypot((i + p.ox - X) / rx, (j + p.oy - Y) / ry) + (BAYER[(j & 3) * 4 + (i & 3)]) * .12)); for (let q = 0; q < 3; q++) d[n * 4 + q] = lerp(d[n * 4 + q], m[q] / c, t * .6) * (1 - t * (q < 2 ? .5 : .38)); }
+  }
 }
 
 // A line of points with its corners rounded: even steps, then a soft average along the way. Both ends stay where they are.
@@ -186,7 +200,7 @@ function glide(pts, step = 7, soft = 11) {
 // The ways of a habitat: rounds the walking lines and works one continuous path into the ground under them. All lines go into
 // one field, so ways that meet flow into each other, and a sharp meeting gets a small trodden place. What a way looks like
 // follows from what it crosses: a worn track on open ground, a ledge with a shaded front on rock, only light on bark.
-// o: tread (ramp of the bare soil), w: half the width of a level way, seen from the side it is SQUASH as deep.
+// o: tread (ramp of the bare soil), edge: how dark its sides are (on snow), w: half the width of a level way, seen from the side it is SQUASH as deep.
 // Ways of a special kind (climb, lift) keep their line and get no path, and neither do water, air or plants.
 const SQUASH = .62;
 const roundWays = (nodes, links) => { for (const l of links) if (!l[2] && l[3] && l[3].pts && nodes[l[0]] && nodes[l[1]]) l[3].pts = glide([nodes[l[0]], ...l[3].pts, nodes[l[1]]]).slice(1, -1); };
@@ -243,9 +257,9 @@ function wayPaint(p, lines, o) {
     }
     for (const n of seen) { const g = G[n], f = F[n]; G[n] = 0; if (f < -8) { F[n] = g; Q.push(n); } else { const k = Math.max(.4 - Math.abs(f - g), 0) / .4; F[n] = Math.max(f, g) + k * k * .1; } }
   }
-  const ok = n => p.d[n * 4 + 3] && !(part && part[n] === 255) && (part && part[n] || wd && wd[n]), mid = o.tread, tufts = [], lip = [], green = n => p.d[n * 4 + 1] > p.d[n * 4] * 1.04;
+  const ok = n => p.d[n * 4 + 3] && !(part && part[n] === 255) && (part && part[n] || wd && wd[n]), mid = o.tread, edge = o.edge || 0, along = p.along = p.along || new Uint8Array(N), tufts = [], lip = [], green = n => p.d[n * 4 + 1] > p.d[n * 4] * 1.04;
   // each spot's own colour of worn ground: the soil of the habitat, more or less mixed with what lies there
-  for (const q of spots) if (q) { const soil = [0, 1, 2].map(k => lerp(mid[1][k], mid[2][k], .35)), rub = q.mean.map((v, k) => lerp(v, mid[2][k], o.rub || .55) * 1.17), worn = q.mean.map((v, k) => v * (o.worn || [.8, .76, .74])[k]); q.tone = [0, 1, 2].map(k => lerp(lerp(worn[k], soil[k], q.green), rub[k], q.rock)); }
+  for (const q of spots) if (q) { const soil = [0, 1, 2].map(k => lerp(mid[1][k], mid[2][k], .35)), rub = q.mean.map((v, k) => lerp(v, mid[2][k], o.rub || .55) * (o.lift || 1.17)), worn = q.mean.map((v, k) => v * (o.worn || [.8, .76, .74])[k]); q.tone = [0, 1, 2].map(k => lerp(lerp(worn[k], soil[k], q.green), rub[k], q.rock)); }
   const put = (n, c, v, x, y) => { const t = Math.round((v + (BAYER[(y & 3) * 4 + (x & 3)]) * .07) * 14) / 14; for (let k = 0; k < 3; k++) p.d[n * 4 + k] = c[k] * t; };
   for (const n of Q) { if (!ok(n)) continue; const i = n % w, j = n / w | 0, x = i + ox, y = j + oy, q = spots[I[n]], low = S[n] > 0, soft = 1 - q.rock;
     if (wd && wd[n] && !(part && part[n])) { const k = smooth(-.1, .75, F[n]); if (k > 0) { const m = 1 + (green(n) ? .16 : .42) * k; p.d[n * 4] = p.d[n * 4] * m + 12 * k; p.d[n * 4 + 1] = p.d[n * 4 + 1] * m + 8 * k; p.d[n * 4 + 2] *= 1 + .3 * k; } continue; } // bark: the light on its upper side
@@ -255,8 +269,9 @@ function wayPaint(p, lines, o) {
     let t = .97 + (fbm(x / 11, y / 4) - .5) * (.24 + .3 * q.rock) + Math.min(v, .5) * .16; // worn palest in the middle
     if (!low) t -= .2 * soft * (1 - smooth(.06, .4, v)); else t += (.07 * soft + .2 * q.rock) * (1 - smooth(.08, .3, v)) - .1 * q.rock * smooth(.2, .8, S[n]); // sunk into soft ground; a ledge has a lit front edge
     if (q.rock > .5 && q.steep > .76) { const a = y + noise(x / 9, y / 20) * 7, m = ((a % 12) + 12) % 12, k = smooth(.42, .62, noise(x / 6, Math.floor(a / 12) * 3.7)); t += m < 3 ? .09 * k : m > 9.6 ? -.24 * k : 0; } // cut steps
+    if (edge) t -= edge * (low ? .7 * (1 - smooth(.04, .16, v)) * soft : 1 - smooth(.08, .34, v)); // trodden snow: a shaded side at the back, a thin line in front
     if (hash(x * 3 + 1, y * 7) < .012) t -= .13;
-    put(n, q.tone, t, x, y); if (part) part[n] = q.rock > .5 ? 229 : 230;
+    put(n, q.tone, t, x, y); if (part) { part[n] = q.rock > .5 ? 229 : 230; along[n] = q.rock * 255; }
     const d = n + w; if (j < h - 1 && F[d] + (noise(x / 4.5, (y + 1) / 3) - .5) * (.26 + .14 * soft) <= 0) lip.push([n, x, y, q]); }
   for (const [n, x, y, q] of lip) { // the thickness of a ledge, its shaded front, and the shade it leaves on the rock below
     if (q.rock < .25) { const m = n + w; if (ok(m) && q.green < .4) for (let c = 0; c < 3; c++) p.d[m * 4 + c] = Math.min(255, p.d[m * 4 + c] * 1.07); continue; }

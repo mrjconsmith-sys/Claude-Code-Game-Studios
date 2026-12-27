@@ -256,7 +256,75 @@ const say = (ok, s) => {
     console.log(`     (beds on the land at the moment:${own}; painted by the artist: ${await p.evaluate(() => [!!window.bedPaint, !!window.wellPaint].join(', '))} (bed, well))`);
     await p.context().close();
   };
-  await Promise.all([way(390, 760), rules()]);
+  // ---- ten eggs, and friends, set down on one spot ----
+  const heap = async () => {
+    const p = await open('', { light: 0 });
+    const l = await p.evaluate(async () => {
+      G.run = false;
+      glade.jump('forest');
+      const h = G.cur,
+        x = 330,
+        y = World.nearest(h, 330, 420).y;
+      for (let i = 0; i < 10; i++) {
+        const e = Eggs.add('mossback', 'forest', ...h.start);
+        e.called = 1;
+        glade.debug.look(x, y);
+        Input.takeEgg(e);
+        Input.setDown(x, y);
+      }
+      UI.closeSheet();
+      const eggs = Eggs.here('forest'),
+        near = Math.min(...eggs.flatMap((a, i) => eggs.slice(i + 1).map(b => Math.max(Math.abs(a.x - b.x) / 24, Math.abs(a.y - b.y) / 16)))),
+        tapped = eggs.filter(e => (Input.targets(e.x, e.y - 9).find(t => t.kind === 'egg') || {}).q === e).length,
+        off = Math.max(...eggs.map(e => World.nearest(h, e.x, e.y).d)),
+        far = Math.max(...eggs.map(e => Math.hypot(e.x - x, e.y - y)));
+      glade.debug.look(x, y);
+      return { n: eggs.length, near, tapped, off, far };
+    });
+    say(l.n === 10 && l.near >= 0.95 && l.tapped === 10 && l.off < 3, `together: ten eggs set down on one spot are ten eggs, each under its own finger (at most ${l.far.toFixed(0)} pixels off)`);
+    await p.waitForTimeout(500);
+    await pic(p, 'ten-eggs');
+    const f = await p.evaluate(() => {
+      const h = G.cur,
+        s = glade.debug.look(330, 420),
+        l = [0, 1, 2, 3].map(() => glade.debug.beast(glade.debug.add('mossback'))),
+        q = World.nearest(h, 200, 398);
+      for (const b of l) {
+        Input.take(b);
+        Input.setDown(q.x, q.y);
+        b.route = b.fly = null;
+      }
+      return Math.min(...l.flatMap((a, i) => l.slice(i + 1).map(b => Math.max(Math.abs(a.x - b.x) / 30, Math.abs(a.y - b.y) / 16))));
+    });
+    say(f >= 0.95, 'together: four friends set down on one spot stand beside each other');
+    // hatch one by touch, and go on tapping
+    const at = await p.evaluate(() => {
+      const e = Eggs.here('forest')[4];
+      e.grow = 1;
+      G.goalX = G.goalY = null;
+      glade.debug.look(e.x, e.y);
+      UI.closeSheet();
+      G.run = true;
+      const r = document.getElementById('view').getBoundingClientRect();
+      return [r.left + ((e.x - G.cam) / G.VW) * r.width, r.top + ((e.y - 9 - G.top) / G.VH) * r.height];
+    });
+    for (let i = 0; i < 7; i++) {
+      await p.touchscreen.tap(...at);
+      await p.waitForTimeout(60);
+    }
+    const n = await p.evaluate(() => ({ eggs: Eggs.here('forest').length, open: (UI.open() || {}).kind, card: document.getElementById('sheet').classList.contains('on') }));
+    say(n.eggs === 9 && n.open === 'name' && n.card, `together: tapping on after it hatched leaves the naming card open (${n.eggs} eggs left, ${n.open})`);
+    await pic(p, 'naming');
+    await p.waitForTimeout(400);
+    await p.tap('#shGo');
+    say(await p.evaluate(() => !UI.open()), 'together: its button closes it');
+    await p.context().close();
+    // an old save with a pile of eggs
+    const q = await open('', { eggs: [1, 2, 3, 4].map(i => ({ id: 'e' + i, sp: 'mossback', hab: 'forest', x: 200, y: 398, called: 1, grow: 0.1 })) });
+    say((await q.evaluate(() => new Set(Eggs.here('forest').map(e => e.x + ',' + e.y)).size)) === 4, 'together: a pile in an old save comes apart');
+    await q.context().close();
+  };
+  await Promise.all([way(390, 760), rules(), heap()]);
   await Promise.all([way(360, 640), beds()]);
   say(!errs.length, `no errors ${errs.slice(0, 3).join(' | ')}`);
   await b.close();

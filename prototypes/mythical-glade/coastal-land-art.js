@@ -17,7 +17,8 @@ LAND.coastal = () => {
   pool(p, 372, 14, 72, 13, SEA, S);
   const t2 = trail(p, [[452, 16], [492, -14], [540, -46], [566, -68]], { mat: 'strata', top: S, face: C, w: 10, h: 7, steps: 8, grass: .4, blade: turf });
 
-  // the wreck of the Little Heron, wedged in the cliff
+  // the wreck of the Little Heron, wedged in the cliff; the rock behind it is dark and calm
+  calm(p, [[566, 60, 140, 128, .8]]);
   const wood = ramp('2a1c26 43303a 6a4c48 93705a bd9a72 dcc296'), deck = x => 96 - (x - 470) * .1 - Math.max(0, x - 610) * .22, keel = x => { const t = (x - 470) / 196; return deck(x) + 10 + 62 * Math.pow(Math.sin(Math.PI * clamp(.1 + t * .86)), .6); };
   tube(p, [[566, 90], [560, 20], [548, -34]], 4, 3, wood); tube(p, [[528, 6], [560, -6], [602, -16]], 2, 2, wood);
   for (let y = -4; y < 62; y++) { const a = 532 + y * .1 + Math.sin(y / 9) * 2, b = 598 - Math.max(0, y - 30) * .9 + (noise(y / 5, 9) - .5) * 12; for (let x = a; x < b; x++) if (fbm(x / 7, y / 8 + 40) < .7) p.put(x, y - (x - 560) * .16, S, .8 - (x - a) / 150 + Math.sin(x / 7 + y / 18) * .16 - (Math.abs(x - 560) < 2 ? .2 : 0), .4); }
@@ -56,7 +57,7 @@ LAND.coastal = () => {
 
   const pt = (T, x, q) => at(T, x, q), green = '#a6cc6c';
   const palm = (x, y, h, lean) => thing(x, y, 120, h + 46, (q, c, b) => {
-    const tx = c + lean, ty = b - h; for (let i = 0; i < h; i++) { const t = i / h, px = c + lean * t * t, w = 4.2 - t * 1.8 + Math.exp(-i / 6) * 3; for (let k = -w; k <= w; k++) q.put(px + k, b - i, RAMP.dirt, .9 - (k / w + 1) * .36 - (i % 6 < 1.4 ? .25 : 0), .3); }
+    const tx = c + lean, ty = b - h; for (let i = 0; i < h; i++) { const t = i / h, px = c + lean * t * t, w = 4.2 - t * 1.8 + Math.exp(-i / 6) * 3; for (let k = -w; k <= w; k++) q.put(px + k, b - i, RAMP.dirt, (k < 1 - w ? 1.1 : .9) - (k / w + 1) * .36 - (i % 6 < 1.4 ? .25 : 0), .3); }
     const z = clamp(h / 100, .6, 1); for (const [a, L0] of [[-2.9, 46], [-.2, 46], [-2.45, 43], [-.7, 43], [-1.9, 35], [-1.25, 35], [2.75, 35], [.4, 35]]) { const L = L0 * z; for (let i = 0; i < L; i++) { const t = i / L, px = tx + Math.cos(a) * i, py = ty + Math.sin(a) * i * .8 + t * t * 32 * z, l = Math.sin(t * 2.9 + .2) * 10; for (let j = 0; j < l; j++) q.put(px + j * .25 * Math.sign(Math.cos(a)), py + j, P, .78 - j / 17 - (a > -1.5 && a < 1.5 ? .12 : 0) - (i % 3 === 0 ? .22 : 0), .3); q.put(px, py, P, .95); } }
     for (const d of [-4, 1, 5]) q.clump(tx + d, ty + 5, 3.5, RAMP.dirt, .45); }, { sway: 1, tap: 'leaves', leaf: green });
   // the Gull Lamp, an old beacon on the crest
@@ -204,6 +205,7 @@ LAND.coastal = () => {
       spots: [['tidestar', 116, 700, 700, 1]],
       nodes: { cs1: [96, 697] }, links: [Q('d7', 'cs1', [[76, 698]])] },
   ].map(paintedLate);
+  calm(p, [[256, 128, 58, 66, .8], [650, 158, 46, 56, .7]]);
   standOut(p); const way = { tread: ramp('b98a66 d9b084 f0d2a0 fce8c0 fff6de'), deep: { tread: ramp('6a7a88 90a4a4 b8c8b8 dce4cc f4f4e0') }, worn: [.86, .78, .68] }; layWays(p, n, links, deep, way);
   doorstep(p, [[296, 371], [290, 388], [276, 408], [265, 432]], S, RAMP.stone, { r: 8, plain: 1 });
   // ---- the old keeper's sea cave: a carved stone rolled across its mouth (see h.mystery) ----
@@ -233,7 +235,7 @@ LAND.coastal = () => {
   };
   HABITATS.coastal.mystery = mystery;
   laterWays(p, n, [after, ...events, mystery.secret], way);
-  const beds = [{ id: 'shellop-bed-1', for: 'shellop', x: 443, y: 392 }, { id: 'shellop-bed-2', for: 'shellop', x: 357, y: 763 }, { id: 'skerrit-bed-1', for: 'skerrit', x: 616, y: -92 }, { id: 'skerrit-bed-2', for: 'skerrit', x: 532, y: 121 }]; // where the creatures of this habitat curl up, just behind the ways
+  const beds = [{ id: 'shellop-bed-1', for: 'shellop', x: 458, y: 381 }, { id: 'shellop-bed-2', for: 'shellop', x: 600, y: 775 }, { id: 'skerrit-bed-1', for: 'skerrit', x: 604, y: -94 }, { id: 'skerrit-bed-2', for: 'skerrit', x: 602, y: 142 }]; // where the creatures of this habitat curl up, just behind the ways
   return { beds, after, events, mystery, ground: p, things, deep, wetDeep: 1, water: true, nodes: n, links, spots: [
     ['seapink', 128, 428], ['tidestar', 92, 470], ['seapink', 288, 464], ['tidestar', 206, 420], ['seapink', 52, 486], ['tidestar', 300, 440], ['seapink', ...pt(H5, 250, .15)], ['tidestar', ...pt(H4, 290, .92)], ['seapink', ...pt(H4, 220, .15)], ['tidestar', ...pt(H3, 120, .8)], ['seapink', ...pt(H3, 60, .85)], ['tidestar', ...pt(H3, 240, .7)], ['seapink', 330, 484],
     ['seapink', ...pt(H4, 440, .8)], ['tidestar', ...pt(H4, 600, .8)], ['tidestar', ...pt(H5, 470, .85)], ['seapink', ...pt(H5, 640, .8)], ['tidestar', 500, 450], ['seapink', 540, 480], ['tidestar', ...pt(H3, 520, .8)], ['seapink', ...pt(H2, 510, .7)], ['tidestar', ...pt(H2, 650, .75)], ['seapink', ...pt(H1, 672, .85)], ['seapink', ...pt(dune, 700, .8)],

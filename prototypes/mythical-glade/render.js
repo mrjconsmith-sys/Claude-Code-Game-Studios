@@ -167,7 +167,8 @@
         p.foliage(c + u * w * 0.75, 40 - (1 - u * u) * rr(4, 16), w * 0.3, 8, RAMP.cloud, { clump: 7, lift: 0.28, fill: 3 });
       }
       for (let y = 47; y < 60; y++) for (let x = 0; x < p.w; x++) p.clear(x, y);
-      clouds.push({ c: Style.picture(p, 'cloud'), x: rr(0, 700), y: i < 7 ? rr(86, 190) : rr(-60, 80), v: rr(1.2, 3), a: rr(0.55, 0.95) });
+      let c0 = null;
+      clouds.push({ get c() { return c0 || (c0 = Style.picture(p, 'cloud')); }, w: p.w, x: rr(0, 700), y: i < 7 ? rr(86, 190) : rr(-60, 80), v: rr(1.2, 3), a: rr(0.55, 0.95) });
     }
     for (let i = 0; i < 420; i++) {
       const band = R() < 0.5,
@@ -306,7 +307,7 @@
     for (const c of clouds) {
       const x = ((((c.x + t * c.v - G.cam * 0.12) % 760) + 760) % 760) - 190;
       a.globalAlpha = c.a * (1 - N * 0.55);
-      a.drawImage(c.c, x | 0, (c.y + by) | 0);
+      if (x < G.VW && x + c.w > -1) a.drawImage(c.c, x | 0, (c.y + by) | 0);
     }
     a.globalAlpha = 1;
     grade(A, mix(mix(L.hor, [255, 255, 255], 0.55), L.mid, N * 0.8));
@@ -348,6 +349,7 @@
     water(L, t, lx, oy, gx, by);
     // land and everything on it
     if (!own) a.clearRect(0, 0, G.VW, G.VH);
+    if (h.ground.need) h.ground.need(-oy - h.groundY, G.VH - oy - h.groundY);
     a.drawImage(h.ground, gx, oy + h.groundY);
     if (h.surf) surf(a, L, t, gx, oy);
     const crowd = gather(h);
@@ -357,7 +359,9 @@
     if (!own) ctx.drawImage(A, 0, 0);
     if (below < G.VH) {
       // the depths keep their own light
-      ctx.drawImage(h.deepC, gx, DEEP_TOP + oy);
+      const deepC = h.deepC;
+      if (deepC.need) deepC.need(-oy - DEEP_TOP, G.VH - oy - DEEP_TOP);
+      ctx.drawImage(deepC, gx, DEEP_TOP + oy);
       const g = ctx.createLinearGradient(0, below - 6, 0, below + 90);
       g.addColorStop(0, `rgba(12,16,52,${N * 0.6})`);
       g.addColorStop(1, 'rgba(12,16,52,0)');
@@ -932,6 +936,7 @@
     return v;
   }
 
+  let nap = null; // a small sheet for whoever sleeps in a nest
   // ---- creatures, eggs and finds, in among the flowers and stones ----
   const depths = new WeakMap();
   const zOf = (h, o) => {
@@ -961,7 +966,29 @@
     // a nest: its back, whoever sleeps in it, its near rim
     for (const [q, b] of beds) {
       const n = Sprites.bed(q.for),
-        half = (c, p, gx, oy) => c.drawImage(p, Math.round(q.x - n.w / 2) + gx, Math.round(q.y - n.foot) + oy);
+        half = (c, p, gx, oy) => c.drawImage(p, Math.round(q.x - n.w / 2) + gx, Math.round(q.y - n.foot) + oy),
+        // The light of a cave lies behind the sleeper, not on it: the sleeper and the near rim once more, in the light of the hour.
+        asleep = (c, gx, oy) => {
+          const X = Math.round(q.x) - 48,
+            Y = Math.round(q.y) - 76;
+          if (!nap || nap.res !== Style.now.res) (nap = Style.sheet(96, 96)).res = Style.now.res;
+          const g = Style.pen(nap);
+          g.globalCompositeOperation = 'source-over';
+          g.clearRect(0, 0, 96, 96);
+          Critters.draw(g, b, -X, -Y);
+          half(g, n.front, -X, -Y);
+          g.fillStyle = css(G.L.land);
+          g.globalCompositeOperation = 'multiply';
+          g.fillRect(0, 0, 96, 96);
+          if (!nap.cut) nap.cut = Style.sheet(96, 96);
+          const m = Style.pen(nap.cut);
+          m.clearRect(0, 0, 96, 96);
+          Critters.draw(m, b, -X, -Y);
+          half(m, n.front, -X, -Y);
+          g.globalCompositeOperation = 'destination-in';
+          g.drawImage(nap.cut, 0, 0);
+          c.drawImage(nap, X + gx, Y + oy);
+        };
       l.push({
         b,
         z: zOf(h, q) + 0.15,
@@ -973,6 +1000,7 @@
         },
         glow: (c, gx, oy, n) => {
           if (!b) return;
+          if (!World.isDeep(q.y) && n > 0.05) asleep(c, gx, oy);
           c.save(); // its light stays behind the rim
           c.beginPath();
           c.rect(0, 0, c.canvas.width, q.y - 3 + oy);

@@ -18,12 +18,41 @@
     h.dressed = Style.name;
     for (const k of ['far', 'mid', 'ground']) h[k] = Style.picture(h.paints[k], k, h.id);
     let deep;
-    Object.defineProperty(h, 'deepC', { get: () => deep || (deep = Style.picture(h.paints.deepC, 'deep', h.id)), configurable: true, enumerable: true });
+    Object.defineProperty(h, 'deepC', { get: () => deep || (deep = Style.picture(h.paints.deepC.whole(), 'deep', h.id)), configurable: true, enumerable: true });
     h.deepNow = () => deep; // only if it is already painted
-    if (Style.now.res === 1) {
-      for (const t of h.things) dressThing(t, h.id); // quick at this size, so nothing is left for the first frames
-      return h.deepC;
-    }
+  }
+  // The painting of the depths, made when somebody looks down there or a little at a time before that.
+  // Shadows that fall into it earlier wait until it is there.
+  function laterDeep(v) {
+    const steps = deepSteps(v),
+      wait = [];
+    let p = null,
+      at = 0;
+    const step = () => {
+      const was = seed;
+      seed = at;
+      const r = steps.next();
+      at = seed;
+      seed = was;
+      if (!r.done) return;
+      p = r.value;
+      for (const s of wait.splice(0)) p.shade(...s);
+    };
+    return {
+      shade: (...s) => (p ? p.shade(...s) : wait.push(s)),
+      step: () => !p && (step(), true),
+      whole() {
+        while (!p) step();
+        return p;
+      },
+    };
+  }
+  // One small piece of work on the pictures of the land that nobody needs yet. False when there is none left.
+  function paintMore(h) {
+    if (h.ground.more && h.ground.more()) return true;
+    if (h.paints.deepC.step()) return true;
+    if (!h.deepNow()) return !!h.deepC;
+    return !!(h.deepNow().more && h.deepNow().more());
   }
   // Things get their picture when they first come into view, or in a quiet moment before that.
   function dressed(t, id) {
@@ -34,7 +63,7 @@
     if (h.dressed !== Style.name) return dress(h), true;
     const t = h.things.find(t => t.dressed !== Style.name);
     if (t) dressThing(t, h.id);
-    return !!t;
+    return !!t || paintMore(h);
   }
   function dressThing(t, id) {
     t.dressed = Style.name;
@@ -70,10 +99,14 @@
       return ready[id];
     }
     const h = HABITATS[id],
-      r = h.paint(),
+      steps = [],
+      real = window.doorstep;
+    if (real) window.doorstep = (p, pts, ...o) => (steps.push(...pts), real(p, pts, ...o)); // remembers where the stones to a door lie
+    const r = h.paint(),
       v = ((Paint.climbs = []), LEVELS[id]());
+    if (real) window.doorstep = real;
     r.things = r.things.filter(t => !v.drop || !v.drop(t)).concat(v.things);
-    const deep = deepPaint(v.deep);
+    const deep = laterDeep(v.deep);
     const events = trialEvents[id] || v.events || h.events || [],
       past = events.filter(e => G.save.land[e.id] === 2), // these happened on an earlier day
       lost = new Set(past.flatMap(e => e.removes || []));
@@ -89,6 +122,7 @@
       pool: v.deep.pool,
       gap: v.deep.gap,
       wet: v.water,
+      steps, // the stepping stones in front of a door, [x, y]
       nodes: { ...v.nodes },
       links: v.links.slice(),
     };
@@ -131,6 +165,7 @@
     for (const e of past) join(out, e, { fade: 1 });
     Mysteries.place(out, v.mystery || h.mystery, t => contactShadow(t, r.ground, deep));
     Mysteries.joined(out);
+    Eggs.apart(out);
     dress(out); // last, so that the shadows of new things are in the picture
     return out;
   }
@@ -205,6 +240,7 @@
         [s.deep, s.under, h.deepNow(), 0, DEEP_TOP],
       ]) {
         if (!pic || pic !== now) continue; // painted anew since then: the shadow is already in it
+        if (pic.need) pic.need();
         const c = Style.pen(pic);
         c.save();
         c.globalCompositeOperation = 'source-atop';
@@ -621,6 +657,42 @@
     }
     return z;
   }
+  // The nearest place on a way where nothing small rests yet, so that each can be seen and tapped. me: who is asking.
+  // Returns q itself when that is free, or when the whole land is full.
+  function freeSpot(h, q, me) {
+    const F = CONFIG.apart,
+      taken = Eggs.here(h.id)
+        .filter(e => e !== me)
+        .map(e => [e.x, e.y, F.egg])
+        .concat((Critters.herds[h.id] || []).filter(b => b !== me && !b.route && !b.fly && !b.gone && !(G.held && G.held.beast === b)).map(b => [b.x, b.y, F.beast]))
+        .concat(Finds.totemsOf(h.id).map(t => [t.x, t.y, F.egg])),
+      mine = me && me.sp && me.d ? F.beast : 0,
+      free = (x, y) => taken.every(t => Math.abs(t[0] - x) >= Math.max(t[2], mine) || Math.abs(t[1] - y) >= F.above);
+    // mostly behind something that stands in front of it
+    const behind = (x, y) =>
+      h.things.some(t => {
+        if (t.cover || !!t.deep !== isDeep(y) || t.y <= y || t.y - t.h > y || Math.abs(t.x - x) > t.w / 2 + 8) return false;
+        if (t.flower) return Math.abs(t.x - x) < 10 && t.y - y < 22;
+        if (!t.px) return false;
+        let n = 0;
+        for (let i = -8; i <= 8; i += 4) for (let j = 2; j <= 18; j += 4) if (t.px.has(x + i - t.x + t.w / 2 + t.px.ox, y - j - t.y + t.h + t.px.oy)) n++;
+        return n > 5 && (!t.mass || t.z > standZ(h, x, y));
+      });
+    if (free(q.x, q.y)) return q;
+    let best = null,
+      far = 1e9;
+    for (const p of h.paths) {
+      if (p.kind === 'burrow' || p.kind === 'climb' || !usable(h, p)) continue;
+      for (let s = 0; s <= p.len; s += 3) {
+        const [x, y, , dy] = at(p, s),
+          d = Math.abs(x - q.x) + Math.abs(y - q.y) * F.level;
+        if (d >= far || Math.abs(dy) > 0.8 || x < 14 || x > W - 14 || mistAt(h, x, y) || !free(x, y) || behind(x, y)) continue;
+        far = d;
+        best = { li: p.i, s, x, y, d: 0 };
+      }
+    }
+    return best || q;
+  }
   const nearWater = (h, x, y, r = 34) => {
     for (const [i, j] of [
       [0, 0],
@@ -657,6 +729,7 @@
     g.drawImage(h.mid, -x0 * 0.5, -y0);
     g.fillStyle = h.water;
     g.fillRect(0, h.waterY[0] - y0, 300, 200);
+    if (h.ground.need) h.ground.need(y0 - h.groundY, y0 - h.groundY + 96 / k);
     g.drawImage(h.ground, -x0, h.groundY - y0);
     for (const t of h.things) if (!t.flower && !t.ruin && !t.deep && shown(t) >= 1 && t.x + t.w / 2 > x0 && t.x - t.w / 2 < x0 + 215 && t.y > y0 && t.y - t.h < y0 + 156) g.drawImage(dressed(t, id).frames[0], t.x - t.w / 2 - x0, t.y - t.h - y0);
   }
@@ -681,6 +754,7 @@
     spots,
     spot,
     standZ,
+    freeSpot,
     mistAt,
     inside,
     isOpen,

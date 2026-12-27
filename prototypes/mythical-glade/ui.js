@@ -245,7 +245,9 @@
     i.value = b.d.name;
     i.setAttribute('aria-label', 'Its name');
     i.autocomplete = 'off';
-    const done = () => {
+    const from = performance.now(),
+      done = e => {
+      if (e && e.isTrusted && e.type === 'click' && i.value === b.d.name && performance.now() - from < CONFIG.apart.sure) return; // the last tap on the egg may land here, unless a name was typed
       const n = i.value.trim().slice(0, 12);
       if (n) b.d.name = n;
       Save.keep();
@@ -254,7 +256,7 @@
       goal();
     };
     i.onkeydown = e => {
-      if (e.key === 'Enter') done();
+      if (e.key === 'Enter') done(e);
     };
     sheet(
       [head(Sprites.portrait(b.d.sp, Critters.stageOf(b.d)), text || `Rename ${b.d.name}`), i, row(button('Keep this name', done, { id: 'shGo' }))],
@@ -725,6 +727,7 @@
     nudge,
     hud,
     closeSheet,
+    naming: () => !!open && open.kind === 'name', // it waits for its name
     busy: () => !!open, // a panel is open
     card,
     hand,

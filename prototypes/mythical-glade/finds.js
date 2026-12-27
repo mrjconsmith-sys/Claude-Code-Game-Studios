@@ -37,7 +37,10 @@
       if (!r.home)
         for (const hold of r.holds) {
           const f = add(hold, r);
-          if (f && f.kind === 'burrow') dens.push(f);
+          if (f && f.kind === 'burrow') {
+            f.at = taken[taken.length - 1]; // only its own place: a full region may give the same one twice
+            dens.push(f);
+          }
         }
     heaps(h, taken);
     if (S().ruin[h.id]) ruinEgg(h);
@@ -59,7 +62,7 @@
       if (!at || S().found[key]) return;
       put.push({ key, kind: 'secret', able, prize, r, x: at[0], y: at[1] - (able === 'glide' ? 42 : 0), foot: at });
     });
-    h.taken = taken.filter(t => !dens.some(f => f.x === t[0] && f.y === t[1])); // also what was found long ago, so that a burrow never moves
+    h.taken = taken.filter(t => !dens.some(f => f.at === t)); // also what was found long ago, so that a burrow never moves
     for (const f of dens) burrow(h, f, f.r); // last, when everything it must keep away from has its place
   }
   // The rustling leaves with the first egg. Also after the fog was switched on or off, when they may come or go.
@@ -92,6 +95,7 @@
     // not: the key of the burrow itself
     const B = CONFIG.burrow,
       far = (list, d) => list.reduce((m, q) => Math.min(m, Math.hypot(q[0] - x, q[1] - y) - d), 1e9),
+      apart = (list, more = 0) => list.reduce((m, q) => Math.min(m, Math.max(Math.abs(q[0] - x) - B.find[0] - more, Math.abs(q[1] - y) - B.find[1])), 1e9), // pictures side by side, or one above the other
       door = h.mystery && h.mystery.door,
       marks = [[h.ruin.x, h.ruin.y], h.start, ...Mysteries.landmarks(h.id), ...(h.events || []).map(e => [e.x, e.y])],
       xy = q => [q.x, q.y];
@@ -99,11 +103,37 @@
     let room = Math.min(
       far(marks, B.clear),
       far(h.things.filter(t => t.flower && !t.planted).map(xy), B.flower),
-      far(h.taken.filter(t => t[2] !== not), B.find),
-      far(((h.mystery && h.mystery.clues) || []).map(xy), B.find),
+      apart(h.taken.filter(t => !not || t[2] !== not)),
+      apart(((h.mystery && h.mystery.clues) || []).map(xy)),
     );
-    if (door) room = Math.min(room, Math.hypot(Math.max(door.x - x, 0, x - door.x - door.w), Math.max(door.y - y, 0, y - door.y - door.h)) - B.clear);
+    room = Math.min(room, far(h.steps || [], B.door), apart((h.beds || []).map(xy), 12));
+    if (door) room = Math.min(room, Math.hypot(Math.max(door.x - x, 0, x - door.x - door.w), Math.max(door.y - y, 0, y - door.y - door.h)) - B.door, Math.max(Math.abs(door.x + door.w / 2 - x) - B.view[0], Math.abs(door.y + door.h / 2 - y) - B.view[1]));
     return room;
+  }
+  // What stands in the way of a burrow's picture: how many of its pixels a thing covers or is covered by, and how much earth
+  // is missing under it. An arch, a bough or a rim has air below. The land's own painting carries it, or a mass with a way on top.
+  function hindered(h, x, y) {
+    const B = CONFIG.burrow,
+      X0 = Math.round(x) - B.half - B.edge,
+      X1 = Math.round(x) + B.half + B.edge,
+      Y0 = Math.round(y) - B.tall - B.edge,
+      Y1 = Math.round(y) + 1,
+      deep = World.isDeep(y),
+      z = World.standZ(h, x, y),
+      earth = [h.paints.ground, deep && h.paints.deepC.whole()].filter(Boolean);
+    let n = 0;
+    const list = h.things.concat(...[h.after, ...(h.events || []), h.mystery && h.mystery.secret].filter(Boolean).map(a => (a.things || []).map(t => ({ ...t, px: t.p || t.px }))));
+    for (const t of list) {
+      if (t.flower || t.ruin || t.cover || !t.px || !!t.deep !== deep) continue;
+      if (t.mass && (t.z ?? t.y) < z) continue; // the crag it stands on, or one behind it
+      const l = t.x - t.w / 2,
+        u = t.y - t.h;
+      for (let j = Math.max(Y0, Math.floor(u)); j <= Math.min(Y1, t.y); j++) for (let i = Math.max(X0, Math.floor(l)); i <= Math.min(X1, l + t.w); i++) if (t.px.has(i - l + t.px.ox, j - u + t.px.oy)) n++;
+    }
+    let air = 0;
+    const solid = (i, j) => earth.some(p => p.has(i, j)) || h.masses.some(m => m.px.has(i - m.x + m.w / 2 + m.px.ox, j - m.y + m.h + m.px.oy));
+    for (let i = -B.half + 2; i <= B.half - 2; i += 3) for (let j = 5; j <= B.ground; j += 3) if (!solid(x + i, y + j) || h.isWater(x + i, y + j)) air++;
+    return { n, air };
   }
   // The best place for a mouth of a burrow in a region: enough room, then the first by order. { li, s, x, y } or null.
   function denSpot(h, r, order) {
@@ -115,7 +145,8 @@
         const [x, y, , dy] = World.at(p, s);
         if (Math.abs(dy) > B.steepest || x < 20 || x > W - 20 || y > CONFIG.lowest - CONFIG.reveal.low || !World.inside(r, x, y)) continue;
         if (h.regions.some(o => o !== r && o.i < r.i && World.inside(o, x, y))) continue;
-        l.push({ li: p.i, s, x, y, room: Math.min(0, roomAt(h, x, y)), by: order(x, y) });
+        const bad = hindered(h, x, y);
+        l.push({ li: p.i, s, x, y, room: Math.min(0, roomAt(h, x, y)) - bad.n - bad.air * 3, by: order(x, y) });
       }
     }
     return l.sort((a, b) => b.room - a.room || a.by - b.by)[0] || null;
@@ -124,7 +155,18 @@
     // one mouth in the mist, the other at the far side of the home ground
     const x = f.x,
       y = f.y,
-      near = denSpot(h, r, (a, b) => Math.hypot(a - x, b - y));
+      order = (a, b) => Math.hypot(a - x, b - y);
+    let near = denSpot(h, r, order);
+    if (!near || near.room < 0)
+      for (const o of h.regions) {
+        // no good place there: another mist hides it instead
+        const q = !o.home && o !== r && denSpot(h, o, order);
+        if (q && (!near || q.room > near.room || (q.room === near.room && q.by < near.by))) [near, f.r] = [q, o];
+      }
+    if (f.r !== r) {
+      r.holds.splice(r.holds.indexOf('burrow'), 1);
+      f.r.holds.push('burrow');
+    }
     if (near) {
       World.split(h, near.li, near.s, f.key);
       f.x = Math.round(near.x);
@@ -401,6 +443,7 @@
   }
 
   // ---- food on the land, traces ----
+  const inMouth = (h, p) => h.finds.some(f => f.kind === 'burrow' && Math.hypot(f.x - p.x, f.y - p.y) < CONFIG.burrow.flower); // nothing lies in front of a burrow
   function grow(h, away = 0) {
     // brings food and traces up to date
     const s = S(),
@@ -411,11 +454,12 @@
     if (!F.at) {
       F.at = t - every * 60000 * 3;
     }
+    F.list = F.list.filter(q => !inMouth(h, q));
     let n = Math.floor(minutes(t - F.at) / every);
     if (n > 0) F.at = t;
     for (n = Math.min(n, CONFIG.forage.most - F.list.length); n > 0; n--) {
       const p = World.anywhere(h, null);
-      if (!p || F.list.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 40)) continue;
+      if (!p || F.list.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 40) || inMouth(h, p)) continue;
       const f = story(h.id).foods,
         food = World.isDeep(p.y) || (G.L && G.L.night > 0.7 && Math.random() < 0.3) ? 'glowcap' : any(f);
       F.list.push({ food, x: Math.round(p.x + (Math.random() - 0.5) * 8), y: Math.round(p.y + 2) });
@@ -428,7 +472,7 @@
   function addTrace(h, o = {}) {
     const T = (S().traces[h.id] = S().traces[h.id] || { at: G.now(), list: [] }),
       p = World.anywhere(h, null);
-    if (!p || h.finds.concat(T.list).some(q => Math.hypot(q.x - p.x, q.y - p.y) < 30)) return;
+    if (!p || h.finds.concat(T.list).some(q => Math.hypot(q.x - p.x, q.y - p.y) < 30) || inMouth(h, p)) return;
     const able = any(story(h.id).ables),
       can = Critters.helper(h, able) && !['dive', 'glide'].includes(able) && Math.random() < 0.7;
     T.list.push({
@@ -619,7 +663,7 @@
     if (f.does) return spr(Sprites.mark('totem', f.id));
     if (f.kind === 'heap') return leafHeap(c, X, Y, t);
     if (f.kind === 'egg') return spr(Sprites.egg(f.what));
-    if (f.kind === 'burrow') return spr(Sprites.mark('burrow'));
+    if (f.kind === 'burrow') return spr(Sprites.mark('burrow', G.cur.id));
     if (f.kind === 'secret') return spr(Sprites.mark(f.able));
     if (f.kind === 'glint') {
       c.fillStyle = '#fff3c0';
@@ -666,6 +710,7 @@
   window.Finds = {
     heaps,
     roomAt,
+    hindered,
     layout,
     ruinEgg,
     shown,

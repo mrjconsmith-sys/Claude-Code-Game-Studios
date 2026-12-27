@@ -249,7 +249,43 @@ const say = (ok, s) => {
     say(l.every(q => q.way), 'burrows: every mouth can be walked to');
     await p.context().close();
   };
-  await Promise.all([room(), steps()]);
+  // ---- how they walk: five minutes for all eight, half by day and half by night ----
+  const facing = async () => {
+    const p = await open('', undefined);
+    const r = await p.evaluate(() => {
+      G.run = false;
+      const out = [];
+      for (const id in HABITATS) {
+        glade.jump(id);
+        const h = G.cur,
+          l = Critters.herd(id),
+          m = l.map(b => ({ sp: b.d.sp, n: 0, back: 0, stops: 0 }));
+        for (const hour of [11, 23]) {
+          glade.hour(hour);
+          for (let i = 0; i < 30 * 150; i++) {
+            const was = l.map(b => [b.x, b.pose, b.route && b.act, b.y]);
+            G.clock += 1 / 30;
+            Critters.update(h, 1 / 30);
+            l.forEach((b, k) => {
+              const dx = b.x - was[k][0],
+                dy = b.y - was[k][3];
+              if (b.gone || Math.abs(dx) > 8) return;
+              if (b.sp.gait === 'flop' && b.route && was[k][2] === b.act && was[k][1] === 'walk' && b.pose === 'idle') m[k].stops++;
+              if (Math.abs(dx) < 0.02 || Math.abs(dx) < Math.abs(dy) * 0.1 || b.pose === 'climb') return; // straight up or down has no forwards
+              m[k].n++;
+              if (dx * b.show < 0) m[k].back++;
+            });
+          }
+        }
+        out.push(...m);
+      }
+      return out;
+    });
+    say(new Set(r.map(q => q.sp)).size === 8 && r.every(q => q.n > 50 && !q.back), `walking: nobody goes backwards in five minutes (${r.map(q => `${q.sp} ${q.back} of ${q.n}`).join(', ')})`);
+    say(r.every(q => !q.stops), 'walking: a Shellop keeps one movement until it stops');
+    await p.context().close();
+  };
+  await Promise.all([room(), steps(), facing()]);
   await Promise.all([world(), carry(), burrows()]);
   say(!errs.length, `no errors ${errs.slice(0, 3).join(' | ')}`);
   await b.close();

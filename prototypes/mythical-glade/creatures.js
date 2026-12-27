@@ -357,6 +357,16 @@
     }
     return false;
   }
+  // Asleep in a bed at once, without walking there.
+  function layIn(b, h, bed, t) {
+    settle(b, h, bed.x, bed.y);
+    b.inBed = b.nest = bed;
+    b.d.nest = bed.id;
+    b.d.bed = [bed.x, bed.y];
+    put(b, h, bed.x, bed.y);
+    rest(b, 'sleep', t, 'sleep');
+    b.lay = -99;
+  }
   // A few steps beside the path: into a bed, or out of it. wait: seconds until it has got up.
   function stepOver(b, to, then, wait = 0) {
     b.route = null;
@@ -435,6 +445,8 @@
     else if (!r.length) arrive(b, h);
     return true;
   }
+  // Still looking the other way: it turns round before it takes a step.
+  const turning = b => (b.show || b.face) * b.face <= 0;
   const canGlide = (b, q) => q.y > b.y + 26 && Math.abs(q.x - b.x) < 240 && Math.abs(q.x - b.x) > 24 && World.isDeep(b.y) === World.isDeep(q.y);
   function arrive(b, h) {
     const f = b.then;
@@ -457,10 +469,11 @@
           return;
         }
         b.inBed = null;
-        f.k = Math.min(1, f.k + (dt * CONFIG.bed.step) / f.len);
-        if (Math.abs(f.q.x - f.x0) > 2) b.face = f.q.x < f.x0 ? -1 : 1;
+        if (Math.abs(f.q.x - f.x0) > 0.3) b.face = f.q.x < f.x0 ? -1 : 1;
         b.pose = 'walk';
         b.hop = 0;
+        if (turning(b)) return;
+        f.k = Math.min(1, f.k + (dt * CONFIG.bed.step) / f.len);
         const n = Sprites.has(b.d.sp, stageOf(b.d), 'walk') && Sprites.stride(b.d.sp, stageOf(b.d), 'walk');
         if (n) b.steps = ((b.steps || 0) + (dt * CONFIG.bed.step) / n) % 1;
         put(b, h, lerp(f.x0, f.q.x, f.k), lerp(f.y0, f.q.y, f.k));
@@ -471,9 +484,10 @@
         }
         return;
       }
+      b.face = f.q.x < f.x0 ? -1 : 1;
+      if (turning(b)) return;
       f.k = Math.min(1, f.k + (dt * 62) / f.len);
       const e = smooth(0, 1, f.k);
-      b.face = f.q.x < f.x0 ? -1 : 1;
       put(b, h, lerp(f.x0, f.q.x, f.k), lerp(f.y0, f.q.y, e * f.k));
       b.pose = 'happy'; // wings out
       b.hop = Math.sin(f.k * 3.14) * 16 + Math.sin(G.clock * 7) * 2;
@@ -522,22 +536,27 @@
       if (steep && g !== 'leap' && g !== 'scamper') v *= 0.7;
     }
     const way = Math.sign(leg.b - b.s) || 1,
-      K = CONFIG.walk;
+      K = CONFIG.walk,
+      going = World.at(p, b.s + way * 0.01)[2] * way; // sideways, for each pixel of the way
+    if (Math.abs(going) > K.sideways) b.face = going < 0 ? -1 : 1;
     if (!b.gone) {
       // it sets off gently, slows down before it stops, and waits until it has turned round
       b.pace = Math.min(1, (b.pace || 0) + dt / K.easeIn);
       let left = Math.abs(leg.b - b.s);
       for (let i = b.leg + 1; i < b.route.length && left < K.slowFrom; i++) left += Math.abs(b.route[i].a - b.route[i].b);
       v *= Math.max(K.slowest, Math.min(b.pace, left / K.slowFrom) * Math.max(0, (b.show || b.face) * b.face));
+      if (turning(b)) v = 0;
     }
-    const step = Math.min(v * dt, Math.abs(leg.b - b.s));
-    b.s += way * v * dt;
+    let step = Math.min(v * dt, Math.abs(leg.b - b.s));
+    // where the way bends back under its feet it stops, and turns before it goes on
+    const bend = way > 0 ? p.at.find(a => a > b.s + 1e-6) : p.at.findLast(a => a < b.s - 1e-6);
+    if (!b.gone && bend !== undefined && Math.abs(bend - b.s) < step && World.at(p, bend + way * 0.01)[2] * way * b.face < 0) step = Math.abs(bend - b.s);
+    b.s += way * step;
     const over = (b.s - leg.b) * way >= 0;
     if (over) b.s = leg.b;
     const q = World.at(p, b.s);
-    if (Math.abs(q[2]) > 0.15) b.face = q[2] * way < 0 ? -1 : 1;
     b.li = leg.li;
-    b.pose = hanging(b, h) ? 'climb' : v > 0.5 ? 'walk' : 'idle';
+    b.pose = hanging(b, h) ? 'climb' : v > 0.5 || g === 'flop' || turning(b) ? 'walk' : 'idle'; // a flop rests between two pushes, and is still on its way
     b.hop = hop;
     const cycle = !b.gone && Sprites.has(b.d.sp, stageOf(b.d), b.pose) && Sprites.stride(b.d.sp, stageOf(b.d), b.pose);
     if (cycle) b.steps = ((b.steps || 0) + step / cycle) % 1; // the feet follow the ground, not the clock
@@ -1068,6 +1087,10 @@
     b.gone = 0;
     b.hop = 0;
     if (!settle(b, h, x, y)) return;
+    const q = World.freeSpot(h, { x: b.x, y: b.y, li: b.li, s: b.s }, b); // never on top of an egg or of someone who rests there
+    b.li = q.li;
+    b.s = q.s;
+    put(b, h, q.x, q.y);
     b.d.put = { x: b.d.x, y: b.d.y, until: G.now() + CONFIG.put.minutes * 60000 };
     b.act = 'pause';
     b.t = 1.6;
@@ -1117,13 +1140,7 @@
       const bed = minutes >= 1 && !isAwake(b) && !(b.stir > 0) && bedsFor(b, h)[0];
       if (bed && !(G.held && G.held.beast === b)) {
         // it went to bed while nobody looked
-        settle(b, h, bed.x, bed.y);
-        b.inBed = b.nest = bed;
-        b.d.nest = bed.id;
-        b.d.bed = [bed.x, bed.y];
-        put(b, h, bed.x, bed.y);
-        rest(b, 'sleep', span(C().sleepBout) * Math.random(), 'sleep');
-        b.lay = -99;
+        layIn(b, h, bed, span(C().sleepBout) * Math.random());
         continue;
       }
       b.act = 'pause';
@@ -1237,6 +1254,7 @@
   const headOf = b => b.y - Sprites.creature(b.d.sp, stageOf(b.d), b.pose).foot - b.hop;
 
   window.Critters = {
+    layIn,
     herd,
     herds,
     recount,

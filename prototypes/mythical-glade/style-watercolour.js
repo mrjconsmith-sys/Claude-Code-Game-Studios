@@ -45,25 +45,40 @@
     });
   }
   // A soft average of a field, weighted so that the empty parts around a shape do not leak in.
+  let rough = new Float32Array(0);
   function blur(a, w, h, r) {
     const n = Math.max(1, r | 0),
-      t = new Float32Array(a.length),
       o = new Float32Array(a.length);
+    if (rough.length < a.length) rough = new Float32Array(a.length);
+    const t = rough, // every place in it is written before it is read
+      f = Math.fround;
     for (let y = 0; y < h; y++) {
       let s = 0;
-      const R0 = y * w;
-      for (let x = -n; x < w; x++) {
-        if (x + n < w) s += a[R0 + x + n];
-        if (x - n - 1 >= 0) s -= a[R0 + x - n - 1];
-        if (x >= 0) t[R0 + x] = s;
+      const R0 = y * w,
+        end = R0 + w;
+      for (let i = R0 - n; i < end; i++) {
+        if (i + n < end) s += a[i + n];
+        if (i - n - 1 >= R0) s -= a[i - n - 1];
+        if (i >= R0) t[i] = s;
       }
     }
     const k = 1 / (2 * n + 1) ** 2,
       s = new Float32Array(w);
     for (let y = -n; y < h; y++) {
-      if (y + n < h) for (let x = 0, i = (y + n) * w; x < w; x++, i++) s[x] += t[i];
-      if (y - n - 1 >= 0) for (let x = 0, i = (y - n - 1) * w; x < w; x++, i++) s[x] -= t[i];
-      if (y >= 0) for (let x = 0, i = y * w; x < w; x++, i++) o[i] = s[x] * k;
+      const add = (y + n) * w,
+        sub = (y - n - 1) * w,
+        to = y * w;
+      if (sub >= 0 && y + n < h) {
+        for (let x = 0; x < w; x++) {
+          const v = f(f(s[x] + t[add + x]) - t[sub + x]);
+          s[x] = v;
+          o[to + x] = v * k;
+        }
+        continue;
+      }
+      if (y + n < h) for (let x = 0; x < w; x++) s[x] += t[add + x];
+      if (sub >= 0) for (let x = 0; x < w; x++) s[x] -= t[sub + x];
+      if (y >= 0) for (let x = 0; x < w; x++) o[to + x] = s[x] * k;
     }
     return o;
   }
@@ -90,6 +105,31 @@
     [0.74, 0.6],
     [0.86, 0.5],
   ];
+
+  // The land is washed in bands: need(from, to) makes sure of these rows (in art pixels), more() washes one that is still missing.
+  const BIG = 6e5,
+    BAND = 24;
+  function inBands(c, rows) {
+    const g = c.getContext('2d'),
+      todo = new Set();
+    for (let y = 0; y < c.height; y += BAND) todo.add(y);
+    const wash = y => {
+      const y1 = Math.min(c.height, y + BAND),
+        out = new ImageData(c.width, y1 - y);
+      rows(out, y, y1);
+      g.putImageData(out, 0, y);
+      todo.delete(y);
+      if (!todo.size) c.need = c.more = rows = null;
+    };
+    c.need = (from = 0, to = 1e9) => {
+      for (const y of [...todo]) if (y < to * c.q + 2 && y + BAND > from * c.q - 2) wash(y);
+    };
+    c.more = () => {
+      for (const y of todo) return wash(y), true;
+      return false;
+    };
+    return c;
+  }
 
   // Repaints a w by h picture as washes. s: how many painted pixels one source pixel becomes.
   function washes(src, w, h, s, kind, seed = 0, q = Q) {
@@ -147,15 +187,15 @@
       }
     const ww = Math.round(w * s),
       hh = Math.round(h * s),
-      out = new ImageData(ww, hh),
-      px = out.data,
       zoom = s === 1 ? 1 : q / 2,
       sx0 = (seed * 173) & 511,
       sy0 = (seed * 311) & 511,
       edgeW = s === q ? 1.5 : 0.8,
       load = o.load,
       sheer = 255 * (o.sheer || 1);
-    for (let y = 0; y < hh; y++) {
+    const rows = (out, y0, y1) => {
+    const px = out.data;
+    for (let y = y0; y < y1; y++) {
       const ty = y / zoom + sy0;
       for (let x = 0; x < ww; x++) {
         const at = ((ty & 511) << 9) | ((x / zoom + sx0) & 511),
@@ -206,7 +246,7 @@
         const r0 = c0[e] * k0 + c0[e + 1] * k1 + c0[e + w] * k2 + c0[e + w + 1] * k3,
           r1 = c1[e] * k0 + c1[e + 1] * k1 + c1[e + w] * k2 + c1[e + w + 1] * k3,
           r2 = c2[e] * k0 + c2[e + 1] * k1 + c2[e + w] * k2 + c2[e + w + 1] * k3,
-          p = (y * ww + x) * 4,
+          p = ((y - y0) * ww + x) * 4,
           cool = d > 1 ? (d - 1) * 0.06 : 0, // deep shadows lean to indigo
           run = b * 0.16, // warm runs into cool
           dd = d * 512;
@@ -219,10 +259,14 @@
         px[p + 3] = alpha * sheer;
       }
     }
+    };
     const c = document.createElement('canvas');
     c.width = ww;
     c.height = hh;
     c.q = q;
+    if (ww * hh > BIG && s === q) return inBands(c, rows);
+    const out = new ImageData(ww, hh);
+    rows(out, 0, hh);
     c.getContext('2d').putImageData(out, 0, 0);
     return c;
   }
@@ -236,8 +280,8 @@
     violet: [146, 150, 214], // shade on snow
     ice: [92, 160, 224], // the body of ice
     warm: [214, 160, 160], // shade on the cream springs
-    way: { forest: [214, 170, 122], coastal: [210, 158, 116], alpine: [168, 170, 210], mesa: [232, 176, 126] }, // pigment left bare on a worn way, so that it is not lost on pale ground
-    ledge: { forest: [236, 214, 176, 0.26], coastal: [250, 226, 184, 0.3], alpine: [236, 240, 252, 0.72], mesa: [252, 220, 176, 0.32] }, // the colour a ledge leans to, and how far
+    way: { forest: [214, 170, 122], coastal: [210, 158, 116], alpine: [184, 188, 220], mesa: [232, 176, 126] }, // pigment left bare on a worn way, so that it is not lost on pale ground
+    ledge: { forest: [236, 214, 176, 0.26], coastal: [250, 226, 184, 0.3], alpine: [168, 178, 222, 0.78], mesa: [252, 220, 176, 0.32] }, // the colour a ledge leans to, and how far
     timber: [222, 184, 158], // warm bark against cool rock
     quiet: [196, 184, 204], // over faces in the other habitats
   };
@@ -251,11 +295,15 @@
         const v = m[i],
           k = i * 4;
         if (!d[k + 3]) continue;
-        if (v === 229) { // the lit top of a ledge
-          for (let j = 0; j < 3; j++) d[k + j] = lerp(d[k + j], SHADE.ledge[habitat][j], SHADE.ledge[habitat][3]);
+        if (v === 229 || v === 230) { // a way: a track on open ground turns into the lit top of a ledge little by little
+          const a = p.along ? p.along[i] / 255 : v === 229 ? 1 : 0,
+            top = SHADE.ledge[habitat],
+            way = SHADE.way[habitat],
+            side = snowy && y > 2 && (m[i - p.w * 2] < 229 || m[i - p.w * 2] > 230) ? 0.5 : 1; // on snow its far side lies in shade
+          for (let j = 0; j < 3; j++) d[k + j] = lerp((d[k + j] * way[j]) / 255, lerp(d[k + j], top[j], top[3]), a) * side;
           continue;
         }
-        const flat = v === 230 ? SHADE.way[habitat] || SHADE.quiet : !v && p.wood && p.wood[i] ? SHADE.timber : null;
+        const flat = !v && p.wood && p.wood[i] ? SHADE.timber : null;
         if (flat) for (let j = 0; j < 3; j++) d[k + j] = (d[k + j] * flat[j]) / 255;
         if (flat || !v) continue;
         const r = d[k],

@@ -44,9 +44,15 @@ const noise = (x, y = 0) => {
 };
 const fbm = (x, y = 0) => noise(x, y) * .55 + noise(x * 2.1 + 9, y * 2.1 + 5) * .3 + noise(x * 4.3 + 3, y * 4.3 + 7) * .15;
 // Rock facets: a tone for the nearest cell, darker along the cracks between cells.
+// The nine cells around a point are remembered, because neighbouring pixels ask for the same ones.
+const CELLS = new Float64Array(2048 * 27), CELL_AT = new Int32Array(2048 * 3).fill(0x7fffffff);
 const cell = (x, y, s) => {
-  const i = Math.floor(x), j = Math.floor(y); let a = 9, b = 9, t = 0;
-  for (let n = -1; n < 2; n++) for (let m = -1; m < 2; m++) { const p = i + m, q = j + n, k = s * 7 | 0, dx = p + hash(p + k, q) - x, dy = q + hash(p, q + k + 31) - y, d = dx * dx + dy * dy; if (d < a) { b = a; a = d; t = hash(p + k + 5, q + 9) - .5 - dx * .35; } else if (d < b) b = d; }
+  const i = Math.floor(x), j = Math.floor(y), k = s * 7 | 0, slot = (Math.imul(i, 31) + Math.imul(j, 131) + Math.imul(k, 57)) & 2047, w = slot * 3; let a = 9, b = 9, t = 0, c = slot * 27;
+  if (CELL_AT[w] !== i || CELL_AT[w + 1] !== j || CELL_AT[w + 2] !== k) {
+    CELL_AT[w] = i; CELL_AT[w + 1] = j; CELL_AT[w + 2] = k; let e = c;
+    for (let n = -1; n < 2; n++) for (let m = -1; m < 2; m++) { const p = i + m, q = j + n; CELLS[e++] = p + hash(p + k, q); CELLS[e++] = q + hash(p, q + k + 31); CELLS[e++] = hash(p + k + 5, q + 9) - .5; }
+  }
+  for (const end = c + 27; c < end; c += 3) { const dx = CELLS[c] - x, dy = CELLS[c + 1] - y, d = dx * dx + dy * dy; if (d < a) { b = a; a = d; t = CELLS[c + 2] - dx * .35; } else if (d < b) b = d; }
   return t * .42 - (Math.sqrt(b) - Math.sqrt(a) < .07 ? .2 : 0);
 };
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16 - .47);

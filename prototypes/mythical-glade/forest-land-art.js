@@ -238,7 +238,7 @@ LAND.forest = () => {
   };
   HABITATS.forest.mystery = mystery;
   laterWays(p, n, [after, ...events, mystery.secret], way);
-  const beds = [{ id: 'mossback-bed-1', for: 'mossback', x: 352, y: 474 }, { id: 'mossback-bed-2', for: 'mossback', x: 609, y: 170 }, { id: 'wickertail-bed-1', for: 'wickertail', x: 258, y: 72 }, { id: 'wickertail-bed-2', for: 'wickertail', x: 222, y: -90 }]; // where the creatures of this habitat curl up, just behind the ways
+  const beds = [{ id: 'mossback-bed-1', for: 'mossback', x: 608, y: 404 }, { id: 'mossback-bed-2', for: 'mossback', x: 604, y: 146 }, { id: 'wickertail-bed-1', for: 'wickertail', x: 254, y: 64 }, { id: 'wickertail-bed-2', for: 'wickertail', x: 222, y: -98 }]; // where the creatures of this habitat curl up, just behind the ways
   return { beds, after, events, mystery, ground: p, things, deep, nodes: n, links, spots: [
     ['sunbell', 124, 405], ['moonpetal', 124, 470], ['sunbell', 284, 408], ['moonpetal', 234, 424], ['sunbell', 60, 480], ['moonpetal', 398, 440], ['sunbell', ...pt(L, 44, .15)], ['moonpetal', ...pt(C, 58, .15)], ['sunbell', ...pt(C, 100, .15)], ['moonpetal', 214, 338], ['sunbell', ...pt(E, 384, .7)], ['moonpetal', ...pt(F, 380, .8)],
     ['sunbell', ...pt(A, 84, .8)], ['moonpetal', ...pt(gard, 84, .8)], ['sunbell', 232, -192], ['moonpetal', 404, -92], ['sunbell', ...pt(E, 600, .8)], ['moonpetal', ...pt(F, 676, .8)], ['sunbell', ...pt(N, 560, .1)], ['moonpetal', 480, 470], ['sunbell', 640, 476],

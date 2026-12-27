@@ -14,6 +14,7 @@ const CONFIG = {
   startHabitat: 'forest',
   endlessLight: true,    // while we test: flower light never runs out. The clock panel can turn it off. Set to false for release.
   openWorld: true,       // while we test: no mist, and one grown friend of every kind. The clock panel can turn it off. Set to false for release.
+  quietMs: 5,            // how long one small piece of painting may take in a quiet moment
   firstPaint: 0.25,      // seconds before the first creature is painted, so that the land is there at once
   homeY: 385,            // the height a visit starts at, when the habitat names no start of its own
   highest: -350,         // how far up and down a habitat reaches
@@ -107,9 +108,12 @@ Object.assign(CONFIG, {
 // Moving a creature by hand, and how its walk starts, ends and turns.
 Object.assign(CONFIG, {
   put: { minutes: 6, near: 46, high: 0.5, hintAfter: 25 }, // it stays this near where you set it down, for so long; high: where a friend in your hand hangs in the view, as a share of its height; hintAfter: seconds before the one hint about it
-  walk: { easeIn: 0.45, slowFrom: 9, slowest: 0.3, turn: 0.26, thin: 0.35 }, // seconds to full pace; it slows down over this many pixels, to this share of its pace; seconds to turn round, and how thin it gets half way
+  walk: { easeIn: 0.45, slowFrom: 9, slowest: 0.3, turn: 0.26, thin: 0.35, sideways: 0.02 }, // seconds to full pace; it slows down over this many pixels, to this share of its pace; seconds to turn round, and how thin it gets half way; sideways: on a way steeper than this it keeps looking where it looked
   testRoom: { sizes: [1, 1.5, 2, 3, 4], size: 1, slow: 0.25, rest: 0.9, budget: 14 }, // sizes on the screen for one art pixel; slow: speed of slow; rest: seconds between two goes of what plays once; budget: milliseconds of painting per picture
-  burrow: { clear: 64, flower: 26, find: 26, steepest: 0.45, every: 4 }, // how far a burrow keeps from doors, ruins, landmarks, events and the start; from flowers; from other finds
+  apart: { egg: 24, beast: 30, above: 16, level: 2.5, sure: 350 }, // an egg or a friend set down keeps this far from the others, side by side or one above the other; level: how much rather it stays at the same height; sure: milliseconds before the naming card takes a tap
+  // how far a burrow keeps from ruins, landmarks, events and the start; from a door and its stepping stones; view: half of what a phone shows between its buttons, so that no burrow is in sight when a door is in the middle; from flowers; from other finds, clues and nests, sideways and up and down.
+  // half, tall: the size of its picture; ground: this much solid earth under it; edge: a little air around its picture
+  burrow: { clear: 64, door: 80, view: [114, 138], flower: 26, find: [36, 28], steepest: 0.45, every: 4, half: 16, tall: 24, ground: 26, edge: 0 },
 });
 
 // Calling eggs at the Well of Lights, and the beds creatures sleep in.
@@ -123,7 +127,7 @@ Object.assign(CONFIG, {
     quickSeconds: 25,       // while we test (CONFIG.openWorld): any egg is ready this soon, wherever it lies
     glow: { forest: '#a4e07a', coastal: '#62d6ee', alpine: '#c3c0ff', mesa: '#ffa552' },
   },
-  bed: { nap: 420, night: 1400, step: 15, reach: 60 }, // how far a creature walks to its bed for a nap and for the night; its pace on the last bit, off the path; a bed further from every path than reach is not used
+  bed: { nap: 420, night: 1400, step: 15, reach: 60, back: 40 }, // how far a creature walks to its bed for a nap and for the night; its pace on the last bit, off the path; a bed further from every path than reach is not used; back: seconds it sleeps on after you put it back
 });
 
 // Exploring.

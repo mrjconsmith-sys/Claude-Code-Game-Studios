@@ -3,19 +3,21 @@ const DEEP_TOP = 496, DEEP_H = CONFIG.lowest - DEEP_TOP;
 const crown = (z, x, y, rx, ry, r, leaf) => ({ ...thing(x, y + ry * 1.5, rx * 2.7, ry * 3.1, (p, c, b) => { const cy = b - ry * 1.4; p.foliage(c, cy + ry * .15, rx * .95, ry * .75, r, { lift: -.08, clump: 7 }); p.foliage(c - rx * .5, cy - ry * .1, rx * .55, ry * .6, r, { clump: 7 }); p.foliage(c + rx * .5, cy, rx * .52, ry * .55, r, { clump: 7, lift: -.08 }); p.foliage(c, cy - ry * .45, rx * .62, ry * .55, r, { clump: 7, lift: .07 }); }, { sway: 1, tap: 'leaves', leaf }), z, noShade: true });
 
 // The world under the ground: a crust with a mouth at o.gap, a back wall with its own light, then whatever o.build shapes in it.
-function deepPaint(o) {
+// Painted in steps, so that it can be done in quiet moments: see World. A step may start with any seed.
+function* deepSteps(o) {
   const p = new Paint(W, DEEP_H, 0, DEEP_TOP); reseed(o.seed);
   const gap = o.gap, gw = o.gapW || 30, line = via(o.roof, 10), edge = x => CRUST + noise(x / 22, o.seed) * 9 + noise(x / 5, 2) * 3, m = MAT[o.mat || 'earth'];
   const roof = x => Math.max(edge(x) + 9, line(x) + (fbm(x / 26, o.seed) - .5) * 22 + Math.pow(noise(x / 7, o.seed + 3), 3) * (o.drips ?? 34) - Math.max(0, 1 - Math.abs(x - gap) / (gw + 26)) * 60);
   const [lx, ly, lrx, lry] = o.glow;
   for (let x = 0; x < W; x++) {
+    if (x % 24 === 23) yield;
     const e = edge(x), r = roof(x), open = Math.abs(x - gap) < gw + (noise(x, 6) - .5) * 5;
     for (let y = e | 0; y < CONFIG.lowest; y++) {
       if (!open && y < r) { const k = y - e; p.put(x, y, k < 3 ? o.lip : o.crust, k < 3 ? .8 - k * .12 : m(x, y, o.seed) + .1 - k / 260 - (r - y < 6 ? .22 : 0), .4); }
       else { const d = Math.hypot((x - lx) / lrx, (y - ly) / lry), shaft = Math.max(0, 1 - Math.abs(x - gap) / 70) * .22 * (1 - (y - 510) / 330); p.put(x, y, o.wall, .7 - d * .5 + shaft + (fbm(x / 40, y / 24) - .5) * .5 + (m(x * .7, y * .7, o.seed + 9) - .5) * .4 - (y - r < 14 && !open ? .18 : 0), .7); }
     }
   }
-  o.build(p, roof); return p;
+  yield; o.build(p, roof); return p;
 }
 // Things that stand in the depths.
 const under = (...ts) => ts.map(t => ({ ...t, deep: true }));
