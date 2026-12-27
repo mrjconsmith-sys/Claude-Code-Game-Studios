@@ -119,6 +119,7 @@ Object.assign(CONFIG, {
     dark: .54, flash: .22, shake: 1.6, // how dark a storm gets, how bright its one flash, how far the view trembles in a quake
     shade: .34, shadeSteps: 4,        // new ground shadows
   },
+  mystery: { hush: 1.6, pause: .8, twinkle: 5 }, // seconds: from the last card to a friend looking up, from the secret place to its card, between twinkles
   event: { every: 6, lasts: 1.6, chance: .75 },       // minutes: rain, falling stars, a bloom
   away: { from: 10, most: 720, giftEvery: 45, gifts: 3, workLight: 4, aside: 26 }, // minutes
   startBag: { berry: 2 },

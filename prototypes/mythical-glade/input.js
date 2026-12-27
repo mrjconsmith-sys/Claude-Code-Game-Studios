@@ -25,6 +25,7 @@
     }
     for (const e of Eggs.here(h.id)) add('egg', e, e.x, e.y - 9, reach, 0.25);
     for (const f of Finds.shown(h)) add('find', f, f.x, f.y - 8, reach, 0.1);
+    for (const c of h.clues || []) add('clue', c, c.x, c.y - c.up / 2, Math.max(reach, c.up * 0.6), 0.15);
     const F = G.save.forage[h.id];
     if (F) for (const f of F.list) add('food', f, f.x, f.y - 7, reach);
     for (const t of Finds.totemsOf(h.id)) add('totem', t, t.x, t.y - 9, reach);
@@ -55,17 +56,21 @@
     UI.closeSheet();
     let t = targets(wx, wy)[0];
     if (twice && first && first.kind === 'flower') t = first;
+    // straight on a shut door: flowers and food in front of it do not get in the way
+    if (t && !['beast', 'clue'].includes(t.kind) && !World.mistAt(h, wx, wy) && Mysteries.doorAt(h, wx, wy)) return Mysteries.knock(h);
     lastTap.on = t;
     if (t) {
       if (t.kind === 'beast') return Critters.greet(t.q);
       if (t.kind === 'egg') return Eggs.tap(t.q);
       if (t.kind === 'food') return Finds.pickFood(h, t.q);
+      if (t.kind === 'clue') return Mysteries.take(h, t.q);
       if (t.kind === 'find') return Finds.take(h, t.q);
       if (t.kind === 'totem') return UI.totemSheet(t.q);
       return flower(t.q, twice);
     }
     const r = World.mistAt(h, wx, wy);
-    if (r) return UI.mistSheet(r);
+    if (r) return UI.mistSheet(r, wx, wy);
+    if (Mysteries.doorAt(h, wx, wy, CONFIG.touch.reach * px())) return Mysteries.knock(h);
     const q = thingAt(wx, wy);
     if (!q) {
       if (h.isWater(wx, wy)) {
@@ -271,7 +276,7 @@
     const f = CONFIG.drag,
       limX = W - G.VW,
       lo = CONFIG.highest,
-      hi = CONFIG.lowest - G.VH;
+      hi = CONFIG.lowest - G.VH + UI.lift(); // a panel may push the view past the lower edge, which lies behind it
     if (G.held && G.held.cx !== undefined) {
       const r = cv.getBoundingClientRect(),
         t = CONFIG.touch,

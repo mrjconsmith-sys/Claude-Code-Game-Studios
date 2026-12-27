@@ -178,7 +178,34 @@ LAND.alpine = () => {
       spots: [['snowcup', 98, 292]],
       nodes: { sb1: [52, 284] }, links: [Q('l2', 'sb1', []), Q('sb1', 'l1', [[76, 288]])] },
   ].map(paintedLate);
-  return { after, events, ground: p, things, deep, nodes: n, links, spots: [
+  // ---- the old keeper's window: a round pane frozen over, with a light behind it (see h.mystery) ----
+  things.push(prop(320, 226, 54, 54, S => {
+    S.area(-21, -42, 21, -1, (x, y) => { const d = Math.hypot(x, y + 21); if (d > 21) return null; if (d > 16.5) return [KEEP.wood, .62 - x / 80 - (y + 21) / 70]; if (d > 15.4) return [KEEP.iron, 0]; if (Math.abs(x) < 1.4 || Math.abs(y + 21) < 1.4) return [KEEP.wood, .3]; return noise((x + 60) / 4, (y + 60) / 4) + d / 40 > .86 ? [I, .78 + noise(x / 2, y / 2) * .2] : [KEEP.glass, .92 - d / 28]; });
+    S.limb([[-19, -36], [-10, -43], [0, -45], [10, -43], [19, -36]], 3.4, 3.4, N, { v: .1 }); for (const [x, l] of [[-14, 7], [-8, 5], [5, 6], [13, 8]]) S.limb([[x, -40], [x, -40 + l]], 1.5, .5, I, { v: .16 }); S.ball(0, -1, 19, 3, N, { v: .1 });
+  }, { id: 'keeper-door', z: -2000 }), lamp(320, 204, 34, '#ffc06a', { id: 'keeper-door', z: -1999 }));
+  const mystery = {
+    clues: [
+      clue('mitten', 244, 490, 20, 20, S => { S.ball(-4.8, -7.4, 2.4, 3.6, KEEP.cloth, { rot: -.6 }); S.ball(.6, -9, 5, 6, KEEP.cloth, { v: .06, tex: (u, w) => Math.abs(w + .05) < .16 ? [KEEP.cream, .1] : null }); S.limb([[-3.4, -2.4], [4.4, -2.4]], 2, 2, KEEP.cream, { v: .12 }); }),
+      clue('sled', 358, -89, 30, 20, S => { S.limb([[-11, -1.4], [6, -1.4], [11, -4], [11, -8]], 1, 1, KEEP.iron, { v: .1 }); for (const x of [-7, 4]) S.limb([[x, -2], [x, -6]], .9, .9, KEEP.wood); S.limb([[-10, -7.4], [8, -7.4]], 1.9, 1.9, KEEP.cloth, { v: .1 }); S.limb([[9, -8], [12, -12], [6, -14]], .6, .6, KEEP.cream); }),
+      clue('lens', 189, -212, 22, 22, S => { S.limb([[2.6, -7], [8, -1.4]], 1.6, 1.6, KEEP.wood, { v: .1 }); S.ball(-2, -11, 6.6, 6.6, KEEP.brass, { v: .06 }); S.ball(-2, -11, 4.6, 4.6, KEEP.blue, { v: .3, line: 0 }); S.limb([[-4.6, -11.4], [-2.4, -13.8]], .7, .7, KEEP.cream, { v: .5, line: 0 }); }),
+      clue('thermos', 600, 468, 18, 24, S => { S.limb([[0, -3], [0, -12]], 4, 4, KEEP.can, { tex: t => t > .35 && t < .6 ? [KEEP.cream, .1] : null }); S.limb([[0, -16], [0, -18]], 3, 2.8, KEEP.iron, { v: .16 }); S.limb([[4, -12], [6.6, -9], [4, -5]], .8, .8, KEEP.iron); }),
+    ],
+    door: { x: 320, y: 225, w: 40, h: 40 },
+    secret: paintedLate({ removes: ['keeper-door'], id: 'keeper-lookout', name: 'The Keeper\'s Lookout', says: 'The ice lets go of the window. Inside, a telescope still points at the brightest star.', x: 322, y: 204,
+      overlay: { x: 260, y: 164, w: 136, h: 78, z: -3000, paint: () => {
+        const q = new Paint(136, 78, 260, 164), wall = ramp('1c1c54 2c3280 4a58b0 7c8cd4 b8c2f0 eef0ff'); reseed(6303);
+        hollow(q, { roof: [[266, 220], [278, 190], [304, 174], [344, 174], [374, 190], [390, 222]], floor: [[266, 230], [328, 236], [390, 230]], d: 16, wall, floorR: KEEP.wood, floorV: .78, mat: 'ice', rim: N, light: [350, 206, 56] });
+        for (let j = -5; j <= 5; j++) for (let i = -30; i <= 30; i++) { const d = Math.hypot(i / 30, j / 4.6); if (d < 1) q.put(326 + i, 231 + j, d > .75 ? KEEP.cream : KEEP.blue, .7 - (Math.floor(d * 8) % 2) * .18, .2); }
+        return q;
+      } },
+      paintThings: () => [prop(312, 206, 56, 34, S => { const l = [[-22, -6], [-13, -17], [-2, -12], [8, -22], [21, -17]]; for (let i = 1; i < 5; i++) S.limb([l[i - 1], l[i]], .5, .5, KEEP.blue, { v: .2 }); for (const [x, y] of l) S.ball(x, y, 2.3, 2.3, KEEP.glass, { v: .3 }); }, { z: 200 }), // a map of stars, pinned to the wall
+        prop(298, 231, 44, 42, S => { for (const x of [-9, 0, 9]) S.limb([[0, -17], [x, 0]], 1.1, .9, KEEP.wood, { v: x ? .1 : -.1 }); S.limb([[-11, -13], [2, -20]], 2.6, 3, KEEP.brass, { v: .04 }); S.limb([[2, -20], [13, -26]], 3.6, 4.4, KEEP.brass, { v: .12 }); S.ball(14.4, -26.8, 2, 4.4, KEEP.blue, { rot: -.5, v: .3 }); }),
+        prop(330, 232, 26, 26, S => { S.limb([[-6, -9], [-7, -19]], 2, 2.2, KEEP.cloth); S.ball(0, -7, 8, 4.4, KEEP.cloth, { v: .1 }); S.ball(7, -9, 2.4, 3.6, KEEP.cloth, { v: .04 }); for (const x of [-6, 6]) S.limb([[x, -3], [x, 0]], 1, 1, KEEP.wood); }),
+        potted(377, 229, KEEP.blue, S => { S.limb([[0, -7], [1, -14], [4, -17]], .8, .7, RAMP.leafB); S.ball(5, -14, 3, 3, KEEP.cream, { v: .24 }); }), wateringCan(358, 234), ...keeperLantern(350, 204, 10, 204), motes(326, 230, 40, 44, '226,230,255', { n: 7, z: 236 })],
+      nodes: { ks1: [326, 234] }, links: [Q('i1', 'ks1', [])] }),
+  };
+  HABITATS.alpine.mystery = mystery;
+  return { after, events, mystery, ground: p, things, deep, nodes: n, links, spots: [
     ['snowcup', 112, 430], ['frostlily', 164, 440], ['snowcup', 250, 448], ['frostlily', 98, 478], ['snowcup', 340, 452], ['frostlily', 376, 484], ['snowcup', ...pt(S4, 50, .8)], ['frostlily', ...pt(S3, 80, .85)], ['snowcup', ...pt(I3, 300, .7)], ['frostlily', ...pt(I2, 236, .7)], ['snowcup', ...pt(S3, 10, .8)], ['snowcup', 218, 452], ['frostlily', ...pt(S4, 124, .8)],
     ['frostlily', ...pt(S2, 62, .8)], ['snowcup', ...pt(S1, 70, .8)], ['frostlily', ...pt(S1, 256, .7)], ['snowcup', ...pt(I1, 330, .7)], ['frostlily', 190, -232], ['frostlily', ...pt(G, 530, .85)], ['snowcup', ...pt(P1, 610, .95)], ['frostlily', ...pt(P2, 580, .9)], ['snowcup', ...pt(P3, 510, .95)], ['snowcup', 510, 456], ['frostlily', 670, 460],
     ['frostlily', 90, 670, 670, 1], ['frostlily', 180, 786, 786, 1], ['frostlily', 560, 594, 594, 1], ['frostlily', 550, 768, 768, 1], ['frostlily', 640, 792, 792, 1]],

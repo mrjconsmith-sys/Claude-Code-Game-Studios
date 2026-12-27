@@ -21,6 +21,8 @@ const Save = {
       changed: {}, // habitat -> 1: the player has been shown what the ruin opened
       pairs: {}, // stones that work together, once found
       land: {}, // events that change the land: id -> 1 earned and waiting, 2 happened
+      clues: {}, // habitat -> { clue id: 1 }: old things that were looked at
+      secrets: {}, // habitat -> 1: its secret place is open
       landAt: 0, // when the last one happened
       played: 0, // seconds spent in the glade
       sky: {}, // habitat -> { rain: 1, stars: 1, bloom: 1 }: the weather seen there

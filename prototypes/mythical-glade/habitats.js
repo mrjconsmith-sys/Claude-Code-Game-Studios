@@ -176,6 +176,17 @@ const lily = (x, y, s, rmp, col) => thing(x, y, 46 * s, 34 * s, (p, c, b) => {
 
 // Shared by the marks of permanent events (h.events).
 // The things of a mark are only painted when somebody asks for them, so that marks not yet earned cost nothing at load.
+// ---- the old keeper of the glade: four clues, a shut door and what lies behind it, in every habitat (h.mystery) ----
+const KEEP = { can: ramp('123a34 1f6a50 35985f 63c481 a8e6a4 e8fbd2'), brass: ramp('5a3428 8f5a34 c98c44 f0c266 ffe9a4'), wood: ramp('3d2630 66412f 946244 c08c5c e2ba86'), cloth: ramp('7c2f45 b04c58 dc7a6c f5b092 ffe0c4'), cream: ramp('8f7258 bf9f78 e2c79c f7e6c2 fffaea'), blue: ramp('24406c 3a6a9c 5e9cc4 98cbe0 dcf3f4'), iron: ramp('232236 3f4058 65687e 9599a8 ced0d2'), glass: ramp('d8803a f4ac4c ffd27a ffeeb4 fffbe6') };
+// Something small standing in the land: draw(S) as in smallPaint.
+const prop = (x, y, w, h, draw, o = {}) => { const p = smallPaint(w, h, h - 4, draw); return { x, y: y + 4, z: y, w, h, p, glowPaint: null, sway: 0, tap: null, noShade: true, ...o }; };
+const clue = (id, x, y, w, h, draw) => ({ id, x, y, z: y + .2, deep: y > CRUST || undefined, foot: h - 3, paint: () => smallPaint(w, h, h - 3, draw) });
+const dots = (S, c, ...l) => { for (const [x, y, w, h] of l) S.spot(x, y, c, w || 1, h || 1); };
+// The green watering can: the one thing that all four places share.
+const wateringCan = (x, y, z) => prop(x, y, 32, 24, S => { const c = KEEP.can; S.limb([[-3, -11], [-10, -14], [-12, -6], [-6, -2]], 1.1, 1.1, c, { v: .05 }); S.limb([[4, -4], [9, -8], [12, -14]], 1.8, 1.1, c, { v: .12 }); S.ball(12.6, -14.6, 2.8, 1.5, c, { rot: .7, v: .28 }); S.ball(-1, -6, 6.6, 6, c, { tex: (u, w) => w > .86 ? 0 : [null, Math.abs(w - .3) < .1 ? -.22 : .06] }); S.ball(-1, -11.4, 4.6, 1.5, c, { v: -.24 }); S.limb([[-4, -12], [-1, -16], [3, -12]], .9, .9, c, { v: .2 }); }, z === undefined ? {} : { z });
+// Its lantern, still lit: hanging (len > 0) or standing.
+const keeperLantern = (x, y, len = 0, z = y) => [prop(x, y, 18, 26 + len, S => { if (len) S.limb([[0, -17 - len], [0, -17]], .6, .6, KEEP.iron); S.limb([[-3, -14], [0, -18], [3, -14]], .7, .7, KEEP.brass); S.ball(0, -7, 4.8, 6, KEEP.glass, { v: -.06, tex: (u, w) => [null, Math.abs(Math.abs(u) - .5) < .1 ? -.5 : 0] }); S.ball(0, -13, 4, 1.6, KEEP.brass); S.ball(0, -1.4, 4.6, 1.5, KEEP.brass); S.spot(-.5, -8, [255, 252, 232], 2, 3); }, { z }), lamp(x, y - 8, 64, '#ffc06a', { z })];
+const potted = (x, y, r, draw) => prop(x, y, 20, 28, S => { draw(S); S.ball(0, -4, 5, 4.6, r, { tex: (u, w) => w < -.7 || w > .85 ? 0 : [null, w < -.4 ? .16 : 0] }); });
 const paintedLate = e => { let made = null; return Object.defineProperty(e, 'things', { enumerable: true, get: () => made || (made = e.paintThings()) }); };
 // Specks of light that rise and drift from a place. c: colour as 'r,g,b'. down: they fall instead.
 const motes = (x, y, w, h, c, o = {}) => alive(x, y, w * 2 + 20, h + 10, (a, q, t, gx, oy, L) => { const n = o.n || 12; for (let i = 0; i < n; i++) { const k = (t * (.06 + hash(i, 1) * .06) + hash(i, 2)) % 1, r = 1.1 + hash(i, 5) * 1.5, X = x + (hash(i, 3) - .5) * w * 2 + Math.sin(t * .8 + i * 2 + k * 5) * 5 + gx, Y = y - (o.down ? 1 - k : k) * h + oy; for (const [m, v] of [[2.6, .22], [1, .9]]) { a.fillStyle = `rgba(${c},${v * Math.sin(k * 3.14)})`; if (Style.now.smooth) { a.beginPath(); a.arc(X, Y, r * m, 0, 6.3); a.fill(); } else a.fillRect(X - r * m | 0, Y - r * m | 0, Math.ceil(r * m * 2), Math.ceil(r * m * 2)); } } }, { z: o.z ?? y });

@@ -23,6 +23,7 @@
   }
   function enter(id) {
     LandEvents.leave();
+    Mysteries.leave();
     if (G.cur) {
       Critters.finishAll(G.cur.id);
       Finds.tidy(G.cur);
@@ -214,6 +215,13 @@
       World.trialEvents[id] = World.build(id).events = list;
     },
     landEvent: id => LandEvents.force(id), // plays one now, if its habitat has it
+    clue: id => Mysteries.find(id), // looks at one old thing, by its name
+    secret: id => Mysteries.secret(id), // opens the shut place of a habitat
+    mystery(id, m) {
+      // tries out a mystery: the same shape as h.mystery in a habitat
+      Mysteries.trial[id] = m;
+      Mysteries.place(World.build(id), m);
+    },
     finds: () => Finds.shown(G.cur),
     goal: () => Goals.now(),
     beast,

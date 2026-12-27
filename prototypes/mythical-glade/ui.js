@@ -79,16 +79,31 @@
   function closeSheet() {
     $('sheet').classList.remove('on');
     open = null;
+    raised = 0;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   }
-  // Moves the view just enough that a place is not behind the panel.
-  function reveal(x, y) {
-    const s = $('sheet').getBoundingClientRect(),
-      [, py] = G.toPage(x, y);
-    if (py > s.top - 30) {
-      G.goalX = G.cam;
-      G.goalY = clamp(G.top + ((py - s.top + 90) * G.VH) / $('view').getBoundingClientRect().height, CONFIG.highest, CONFIG.lowest - G.VH);
-      G.vel = G.velY = 0;
+  // Moves the view just enough that a thing is in sight above the panel. x, y: the middle of its foot; h: its height.
+  let raised = 0;
+  function reveal(x, y, h = 24) {
+    const view = $('view').getBoundingClientRect(),
+      k = G.VH / view.height, // art pixels per screen pixel
+      from = ($('under').getBoundingClientRect().bottom - view.top + 8) * k,
+      to = ($('sheet').offsetTop + $('dock').offsetTop - 16) * k, // where it comes to rest, not where it is while it slides in
+      top = G.goalY ?? G.top,
+      cam = G.goalX ?? G.cam;
+    let t = top;
+    if (y - h < t + from) t = y - h - from;
+    if (y + 4 > t + to) t = y + 4 - to; // the foot matters most when there is no room for all of it
+    const c = clamp(x < cam + 24 || x > cam + G.VW - 24 ? x - G.VW / 2 : cam, 0, W - G.VW);
+    if (Math.abs(t - top) < 1 && Math.abs(c - cam) < 1) return;
+    raised = Math.max(0, t - (CONFIG.lowest - G.VH));
+    G.follow = null;
+    G.goalX = c;
+    G.goalY = Math.max(t, CONFIG.highest);
+    G.vel = G.velY = 0;
+    if (G.calm) {
+      G.cam = G.goalX;
+      G.top = G.goalY;
     }
   }
   const row = (...b) => {
@@ -189,6 +204,7 @@
       'wild',
       b,
     );
+    reveal(b.x, b.y);
   }
   function nameSheet(b, text) {
     const i = el('input');
@@ -262,7 +278,7 @@
     }
     reveal(e.x, e.y);
   }
-  function mistSheet(r) {
+  function mistSheet(r, x, y) {
     const h = G.cur,
       a = Finds.asks(h, r),
       guide = r.lift.by === 'lead' ? Finds.leader(h) : null;
@@ -297,6 +313,7 @@
       'mist',
       r,
     );
+    if (y !== undefined) reveal(x, y);
   }
   function secretSheet(f) {
     const h = G.cur,
@@ -335,6 +352,7 @@
       'secret',
       f,
     );
+    reveal(f.x, f.y);
   }
   function ruinSheet() {
     const r = G.cur.ruin,
@@ -374,6 +392,7 @@
       ],
       'ruin',
     );
+    reveal(G.cur.ruin.x, G.cur.ruin.y, 100);
   }
   function totemSheet(t) {
     const s = STORY[t.id].totem;
@@ -398,12 +417,22 @@
       'totem',
       t,
     );
+    reveal(t.x, t.y);
   }
   function note(hab, i) {
     sheet(
       [head(Sprites.item('note'), 'A page from a field book'), el('p', 'hand', STORY[hab].notes[i] || STORY[hab].notes[0]), row(close('Keep it'))],
       'note',
     );
+  }
+  // An old thing lying on the land, and the place that a habitat's four of them lead to.
+  function clueSheet(c, art, title, text) {
+    sheet([head(art, title), el('p', '', text), row(close('Leave it here'))], 'clue', c);
+    reveal(c.x, c.y, c.up + 4);
+  }
+  function secretPlace(a, end, door) {
+    sheet([head(null, a.name), el('p', '', a.says), el('p', 'hand', end), row(close('Look around'))], 'secretPlace', a);
+    reveal(a.x, Math.max(a.y, door.y + door.h) + 14, 80);
   }
   // Looks at a place, in this habitat or another one.
   function show({ hab, x, y }) {
@@ -628,6 +657,9 @@
     mistSheet,
     secretSheet,
     ruinSheet,
+    clueSheet,
+    secretPlace,
+    lift: () => (open ? raised : 0),
     totemSheet,
     note,
     awaySheet,

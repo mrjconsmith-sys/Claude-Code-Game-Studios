@@ -208,7 +208,35 @@ LAND.forest = () => {
       spots: [['moonpetal', 184, -192], ['sunbell', 294, -194]],
       nodes: { eb1: [212, -196] }, links: [W0('t4', 'eb1', [])] },
   ].map(paintedLate);
-  return { after, events, ground: p, things, deep, nodes: n, links, spots: [
+  // ---- the old keeper's burrow: a small round door between two roots, shut (see h.mystery) ----
+  things.push(prop(44, 380, 54, 54, S => {
+    S.area(-21, -42, 21, -1, (x, y) => { const d = Math.hypot(x, y + 21); return d > 21 ? null : d > 16.4 ? [RAMP.stone, .74 - x / 70 - (y + 21) / 60 - (Math.floor(Math.atan2(y + 21, x) * 3.2 + 20) % 2 ? .18 : 0)] : d > 15 ? [KEEP.iron, 0] : [KEEP.wood, .7 - ((x + 40) % 7 < 1 ? .4 : 0) - (y + 21) / 80 - x / 90]; });
+    S.ball(0, -27, 4.6, 4.6, KEEP.brass); S.ball(0, -27, 3, 3, KEEP.glass, { v: .1, line: 0 }); S.limb([[0, -30], [0, -24]], .6, .6, KEEP.wood, { line: 0 }); S.ball(10, -19, 2, 2, KEEP.brass, { v: .1 });
+    for (const y of [-30, -12]) S.limb([[-14, y], [-6, y]], 1.1, .8, KEEP.iron, { v: .1 });
+    for (const k of [-1, 1]) S.limb([[k * 5, -44], [k * 17, -39], [k * 23, -26], [k * 21, -10], [k * 24, -1]], 2.2, 3, B, { v: k * -.08 }); S.ball(-14, -39, 8, 3.2, M, { rot: -.5, v: .06 }); S.ball(12, -40, 9, 3, M, { rot: .5, v: .1 });
+  }, { id: 'keeper-door', z: -2000 }));
+  const mystery = {
+    clues: [
+      clue('cup', 309, 476, 20, 18, S => { S.limb([[4, -9], [8, -8], [7, -4], [4, -3]], 1, 1, KEEP.cloth); S.ball(0, -6, 5.4, 6, KEEP.cream, { tex: (u, w) => w < -.6 ? 0 : w > -.1 && w < .3 ? [KEEP.cloth, .1] : null }); S.ball(0, -10, 4.8, 1.4, KEEP.wood, { v: -.1 }); }),
+      clue('ribbon', 281, -140, 22, 20, S => { const c = KEEP.cloth; S.limb([[0, -9], [-3, -4], [-6, 0]], 1.7, 1.2, c); S.limb([[0, -9], [4, -5], [5, 0]], 1.7, 1.2, c, { v: -.08 }); S.ball(-4.6, -11, 4.6, 3, c, { rot: .4, v: .08 }); S.ball(4.6, -11, 4.6, 3, c, { rot: -.4, v: .02 }); S.ball(0, -10, 2, 2.2, c, { v: .2 }); }),
+      clue('bootprint', 571, 430, 24, 16, S => { const m = ramp('241a24 38282c 543c38 785848 a08060'); S.ball(0, -5, 10, 5.4, m, { v: .16 }); S.ball(2.6, -5.4, 5.2, 3.2, m, { v: -.36, line: 0 }); S.ball(-5.6, -4.6, 2.4, 2.4, m, { v: -.36, line: 0 }); dots(S, m[3], [0, -7, 1, 3], [2.4, -7, 1, 3], [4.8, -7, 1, 3], [-6, -5, 1, 2]); }),
+      clue('songbook', 406, 778, 24, 18, S => { S.ball(-4.6, -5.6, 5.4, 4.2, KEEP.can, { v: -.1, rot: .16 }); S.ball(4.8, -5.6, 5.4, 4.2, KEEP.can, { v: -.1, rot: -.16 }); S.ball(-4.2, -6.6, 4.6, 3.4, KEEP.cream, { rot: .16, v: .16 }); S.ball(4.4, -6.6, 4.6, 3.4, KEEP.cream, { rot: -.16, v: .16 }); dots(S, [70, 50, 70], [-7, -7, 5, .6], [-6.4, -5, 4, .6], [2, -7, 5, .6], [2.4, -5, 4, .6], [-5, -8.4], [4, -8.6], [6, -6.4]); S.limb([[0, -3], [1.4, 0]], .7, .7, KEEP.cloth); }),
+    ],
+    door: { x: 44, y: 377, w: 38, h: 34 },
+    secret: paintedLate({ removes: ['keeper-door'], id: 'keeper-burrow', name: 'The Keeper\'s Burrow', says: 'The little door swings in. Someone slept here, and left the lantern lit for you.', x: 48, y: 350,
+      overlay: { x: 0, y: 302, w: 112, h: 92, z: -3000, paint: () => {
+        const q = new Paint(112, 92, 0, 302), wall = ramp('2c1a26 4a2c30 74483a a87048 d8a468 f4d49a'); reseed(6101);
+        hollow(q, { roof: [[0, 336], [16, 316], [46, 308], [76, 316], [96, 344]], floor: [[0, 384], [44, 383], [70, 375], [96, 350]], d: 16, wall, floorR: KEEP.wood, floorV: .66, mat: 'earth', rim: M, light: [50, 338, 62] });
+        for (let j = -7; j <= 7; j++) for (let i = -28; i <= 28; i++) { const d = Math.hypot(i / 28, j / 4.4); if (d < 1) q.put(46 + i, 379 + j, d > .72 ? KEEP.cream : KEEP.cloth, .72 - (Math.floor(d * 7) % 2) * .16, .2); }
+        return q;
+      } },
+      paintThings: () => [prop(24, 377, 44, 30, S => { S.limb([[-17, -2], [-17, -17]], 1.6, 1.6, KEEP.wood, { v: .1 }); S.limb([[17, -2], [17, -10]], 1.6, 1.6, KEEP.wood); S.limb([[-16, -5], [16, -5]], 2.6, 2.6, KEEP.wood); S.ball(-10, -11, 6, 3.6, KEEP.cream, { v: .1 }); S.ball(4, -9.4, 12.6, 5, KEEP.blue, { tex: (u, w) => [[KEEP.cloth, KEEP.blue, KEEP.brass, KEEP.can][(Math.floor(u * 4 + 8) + Math.floor(w * 2 + 4)) & 3], .08] }); }),
+        prop(74, 346, 34, 22, S => { [KEEP.cloth, KEEP.blue, KEEP.brass, KEEP.can, KEEP.cloth].forEach((r, i) => S.limb([[-9 + i * 4.4, -4], [-9 + i * 4.4, -[11, 13, 10, 12, 9][i]]], 1.7, 1.7, r, { v: .06 })); S.limb([[-13, -2], [13, -2]], 1.4, 1.4, KEEP.wood, { v: .1 }); }, { z: 340 }), // a shelf of books
+        potted(77, 367, KEEP.cloth, S => { S.limb([[0, -7], [0, -15]], .8, .6, RAMP.leafB); S.ball(-3, -16, 3, 1.7, RAMP.leafB, { rot: .5, v: .2 }); S.ball(3, -18, 3, 1.7, RAMP.leafB, { rot: -.5, v: .25 }); }), wateringCan(58, 381), ...keeperLantern(46, 338, 12, 330), motes(50, 376, 34, 50, '255,226,170', { n: 7, z: 384 })],
+      nodes: { ks1: [44, 382] }, links: [W0('g2', 'ks1', [[62, 414], [40, 402]])] }),
+  };
+  HABITATS.forest.mystery = mystery;
+  return { after, events, mystery, ground: p, things, deep, nodes: n, links, spots: [
     ['sunbell', 150, 424], ['moonpetal', 124, 470], ['sunbell', 284, 408], ['moonpetal', 214, 420], ['sunbell', 60, 480], ['moonpetal', 398, 440], ['sunbell', ...pt(L, 44, .8)], ['moonpetal', ...pt(C, 58, .8)], ['sunbell', ...pt(C, 100, .85)], ['moonpetal', 214, 338], ['sunbell', ...pt(E, 384, .7)], ['moonpetal', ...pt(F, 380, .8)],
     ['sunbell', ...pt(A, 84, .8)], ['moonpetal', ...pt(gard, 84, .8)], ['sunbell', 232, -192], ['moonpetal', 404, -92], ['sunbell', ...pt(E, 600, .8)], ['moonpetal', ...pt(F, 676, .8)], ['sunbell', ...pt(N, 560, .8)], ['moonpetal', 480, 470], ['sunbell', 640, 476],
     ['moonpetal', 372, 624, 624, 1], ['moonpetal', 86, 622, 622, 1], ['moonpetal', 646, 712, 712, 1], ['moonpetal', 230, 786, 786, 1], ['moonpetal', 580, 790, 790, 1]],

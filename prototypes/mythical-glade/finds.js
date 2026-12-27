@@ -528,6 +528,7 @@
     World.fade(h, dt);
     for (const f of h.drops || []) f.fall *= 0.8;
     LandEvents.update(h, dt);
+    Mysteries.update(h, dt);
     if ((clock += dt) < 1) return;
     clock = 0;
     grow(h);
@@ -563,6 +564,11 @@
       c.fillStyle = '#fff3c0';
       c.fillRect(X - 1, Y - 5, 3, 3);
       return;
+    }
+    if (f.kind === 'gift') {
+      // what is inside lies there to be seen
+      const [k] = f.prize.split(':');
+      return small(k === 'seed' ? 'flower:' + f.prize.slice(5) : k, Math.sin(t * 2 + f.x) * 1.5 + 1);
     }
     small(f.kind, Math.sin(t * 2 + f.x) * 1.5 + 1);
   }

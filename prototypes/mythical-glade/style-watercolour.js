@@ -285,6 +285,60 @@
       t = f - i;
     return [0, 1, 2].map(k => lerp(r[i][k], r[i + 1][k], t));
   };
+  // How far friends stand out: strength of the careful layer, contrast, richness, and the line and bare paper around them.
+  const FRIEND = { over: 0.74, contrast: 1.3, rich: 1.22, tone: 0.96, rim: 0.62, line: 0.6, reach: 4.5, paper: 0.9, ink: [44, 26, 46] };
+  // The true colours with stronger light and dark, darker towards the edge where the pigment dried.
+  function careful(p) {
+    const n = p.w * p.h,
+      a = new Float32Array(n);
+    for (let i = 0; i < n; i++) a[i] = p.d[i * 4 + 3] ? 1 : 0;
+    const near = blur(a, p.w, p.h, Math.max(1, Math.round(Q * 0.8))),
+      out = new Paint(p.w, p.h);
+    for (let i = 0; i < n; i++) {
+      if (!a[i]) continue;
+      const k = i * 4,
+        r = p.d[k],
+        g = p.d[k + 1],
+        b = p.d[k + 2],
+        m = r * 0.32 + g * 0.52 + b * 0.16,
+        v = 128 + (m - 128) * FRIEND.contrast,
+        t = lerp(FRIEND.rim, 1, smooth(0.55, 0.95, near[i])) * FRIEND.tone * (1 - Math.max(0, tooth[((((i / p.w) | 0) & 511) << 9) | (i % p.w & 511)]) * 0.18);
+      out.d[k] = (v + (r - m) * FRIEND.rich) * t;
+      out.d[k + 1] = (v + (g - m) * FRIEND.rich) * t;
+      out.d[k + 2] = (v + (b - m) * FRIEND.rich) * t + (1 - t) * 14;
+      out.d[k + 3] = 255 * smooth(0.2, 0.6, near[i]);
+    }
+    return out.canvas();
+  }
+  // The picture in the journal: the face, large, on a light wash of one colour.
+  function portrait(id, stage, tint) {
+    const b = stage === 'baby',
+      size = b ? BABY : GROWN,
+      S = new Brush(size),
+      o = Style.sheet(40, 40, Q),
+      g = o.getContext('2d');
+    KIN[id](S, motion('idle', 0, POSES.idle[0]), b);
+    const c = S.paint(G.word(id) * 400),
+      [ex, ey] = S.face || [size.w * 0.6, size.foot - 20],
+      z = b ? 1.12 : 0.92;
+    g.scale(Q, Q);
+    g.beginPath();
+    g.arc(20, 20, 19, 0, 7);
+    g.save();
+    g.clip();
+    const s = g.createRadialGradient(17, 14, 3, 20, 20, 21);
+    s.addColorStop(0, G.css(PAPER));
+    s.addColorStop(0.5, G.css(G.mix(PAPER, tint, 0.3)));
+    s.addColorStop(1, G.css(G.mix(PAPER, tint, 0.85)));
+    g.fillStyle = s;
+    g.fillRect(0, 0, 40, 40);
+    g.drawImage(c, 23 - ex * z, 21 - ey * z, size.w * z, size.h * z);
+    g.restore();
+    g.strokeStyle = G.css(tint.map(v => v * 0.55), 0.9);
+    g.lineWidth = 1;
+    g.stroke();
+    return o;
+  }
   class Brush extends Rig {
     constructor(size) {
       super({ w: size.w, h: size.h, foot: size.foot });
@@ -294,6 +348,15 @@
     }
     shade(X, Y, r, v, glow) {
       this.dot(X, Y, shadeAt(r, v + 0.06), glow);
+    }
+    area(x0, y0, x1, y1, f) {
+      super.area(x0, y0, x1, y1, f, Q);
+    }
+    touch(X, Y, c, glow) {
+      for (let j = 0; j <= Q; j++) for (let i = 0; i <= Q; i++) this.dot(X * Q + i, Y * Q + j, c, glow);
+    }
+    wash(X, Y, r, v, glow) {
+      for (let j = 0; j <= Q; j++) for (let i = 0; i <= Q; i++) this.shade(X * Q + i, Y * Q + j, r, v, glow);
     }
     ball(x, y, rx, ry, r, o = {}) {
       let [cx, cy] = this.at(x, y);
@@ -396,6 +459,7 @@
     }
     eye(x, y, w, h, mood, iris) {
       const [X, Y] = this.at(x, y);
+      this.face = this.face || [X, Y];
       this.late.push(g => {
         g.lineCap = 'round';
         g.strokeStyle = g.fillStyle = INK;
@@ -427,14 +491,39 @@
       });
       return this;
     }
-    // Washes first, then the small touches of the brush.
+    // Washes first, then a careful layer of the true colour, then the small touches of the brush.
+    // Under it all: a dark line of dried pigment, and a patch of paper left bare, so that a friend never sinks into the ground.
     paint(seed, kind = 'beast') {
       const c = washes(this.p.d, this.p.w, this.p.h, 1, kind, seed),
-        g = c.getContext('2d');
-      g.setTransform(Q, 0, 0, Q, 0, 0);
-      for (const f of this.late) f(g);
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      return c;
+        g = c.getContext('2d'),
+        own = careful(this.p);
+      g.globalCompositeOperation = 'source-atop';
+      g.globalAlpha = FRIEND.over;
+      g.drawImage(own, 0, 0);
+      const o = document.createElement('canvas'),
+        k = o.getContext('2d');
+      o.width = c.width;
+      o.height = c.height;
+      o.q = c.q;
+      const line = document.createElement('canvas'),
+        l = line.getContext('2d'),
+        r = FRIEND.line * Q;
+      line.width = c.width;
+      line.height = c.height;
+      for (let i = 0; i < 12; i++) l.drawImage(own, Math.cos(i * 0.5236) * r, Math.sin(i * 0.5236) * r);
+      l.globalCompositeOperation = 'source-atop';
+      l.fillStyle = G.css(FRIEND.ink, 0.66);
+      l.fillRect(0, 0, line.width, line.height);
+      k.shadowColor = G.css(PAPER, FRIEND.paper);
+      k.shadowBlur = FRIEND.reach * Q;
+      k.drawImage(line, 0, 0);
+      k.drawImage(line, 0, 0);
+      k.shadowColor = 'transparent';
+      k.drawImage(c, 0, 0);
+      k.setTransform(Q, 0, 0, Q, 0, 0);
+      for (const f of this.late) f(k);
+      k.setTransform(1, 0, 0, 1, 0, 0);
+      return o;
     }
     shine(seed) {
       const c = washes(this.g.d, this.g.w, this.g.h, 1, 'lamp', seed);
@@ -488,13 +577,15 @@
 
   // Foods and finds: smooth forms and small brush touches, so that they can be named at the size of a thumbnail.
   function item(id) {
-    const [what, mark, hab] = id.split(':'),
-      S = new Brush(what === 'mark' ? { w: 32, h: 26, foot: 24 } : { w: 16, h: 16, foot: 15 });
-    if (what === 'mark') drawMark(S, mark, hab);
+    const small = typeof id === 'object',
+      [what, mark, hab] = small ? [] : id.split(':'),
+      S = small ? new Brush(id) : new Brush(what === 'mark' ? { w: 32, h: 26, foot: 24 } : { w: 16, h: 16, foot: 15 });
+    if (small) id.draw(S);
+    else if (what === 'mark') drawMark(S, mark, hab);
     else drawItem(S, id);
     const late = S.late;
     S.late = [];
-    const c = S.paint(G.word(id) * 300, 'food'),
+    const c = washes(S.p.d, S.p.w, S.p.h, 1, 'food', small ? id.w * 9 : G.word(id) * 300),
       g = c.getContext('2d'),
       p = S.p;
     // over the washes, a second careful layer of the true colour, with a darker line where it dried at the edge
@@ -890,6 +981,8 @@
     washes,
     picture(p, what, habitat) {
       if (p.item) return item(p.item);
+      if (p.small) return item(p.small);
+      if (p.portrait) return portrait(...p.portrait);
       const kind = KINDS[what] ? what : 'thing',
         q = Math.min(Q, KINDS[kind].res || Q); // the distance is soft anyway, so it needs fewer pixels
       const c = washes(p.part ? relief(p, habitat) : p.d, p.w, p.h, q, kind, p.w * 7 + p.h, q);

@@ -204,7 +204,33 @@ LAND.coastal = () => {
       spots: [['tidestar', 116, 700, 700, 1]],
       nodes: { cs1: [96, 697] }, links: [Q('d7', 'cs1', [[76, 698]])] },
   ].map(paintedLate);
-  return { after, events, ground: p, things, deep, wetDeep: 1, water: true, nodes: n, links, spots: [
+  // ---- the old keeper's sea cave: a carved stone rolled across its mouth (see h.mystery) ----
+  things.push(prop(296, 364, 54, 50, S => {
+    S.ball(0, -20, 24, 21, KEEP.iron, { v: -.4 }); S.ball(1, -20, 20, 19, ramp('6a5870 947e88 bfa89c e0cbb0 f6e6c8 fff8e4'), { v: .02, tex: (u, w) => { const d = Math.hypot(u, w), t = (d * 2.6 - Math.atan2(w, u) / 6.283 + 4) % 1; return [null, d < .86 && t < .2 ? -.42 : 0]; } });
+    S.limb([[-21, -22], [-8, -15], [8, -15], [21, -22]], 1.7, 1.7, KEEP.cloth, { tex: t => [Math.floor(t * 16) % 2 ? KEEP.cream : null, 0] }); S.ball(0, -13, 3.6, 3, KEEP.cloth, { v: .1 }); S.ball(-17, -2, 6, 3.4, RAMP.stone); S.ball(16, -2, 7, 4, RAMP.stone, { v: .06 });
+  }, { id: 'keeper-door', z: -2000 }));
+  const mystery = {
+    clues: [
+      clue('bottle', 220, 498, 26, 16, S => { const g = ramp('1c5a5c 2f8f86 62c4b0 a8ecd8 effff8'); S.ball(-2, -5, 7.6, 4.4, g, { rot: -.12, v: .04 }); S.limb([[4, -5.6], [9, -6.4]], 1.8, 1.6, g, { v: .1 }); S.ball(10, -6.6, 1.6, 1.9, KEEP.wood, { v: .2 }); S.limb([[-6, -4.6], [2, -5.4]], 1.7, 1.7, KEEP.cream, { v: .14 }); S.spot(-2.5, -6.4, [190, 60, 70], 1.4, 3); S.spot(-6, -8, [255, 255, 255], 3, 1); }),
+      clue('oar', 568, 173, 30, 22, S => { S.limb([[-12, -2], [5, -12]], 1.2, 1.2, KEEP.wood, { v: .16 }); S.ball(9, -14.4, 5.6, 2.9, KEEP.cloth, { rot: -.55, tex: u => Math.abs(u) < .25 ? [KEEP.cream, .1] : null }); S.ball(-12.4, -1.8, 1.8, 1.4, KEEP.wood); }),
+      clue('bellrope', 582, -163, 22, 24, S => { S.limb([[-7, -2], [-2, -1], [5, -2.4], [6, -7], [0, -9], [0, -14]], 1.5, 1.3, KEEP.cloth, { tex: t => [Math.floor(t * 12) % 2 ? KEEP.cream : null, 0] }); S.ball(0, -16, 3.6, 3.2, KEEP.brass, { v: .1 }); S.ball(0, -18.6, 1.4, 1.3, KEEP.brass); }),
+      clue('chart', 508, 755, 26, 18, S => { S.ball(0, -6.4, 9, 5, KEEP.cream, { v: .08, line: 0 }); S.limb([[-9, -10], [-9, -3]], 1.8, 1.8, KEEP.cream, { v: -.12 }); S.limb([[9, -10], [9, -3]], 1.8, 1.8, KEEP.cream, { v: -.16 }); S.ball(-3, -7, 3, 2, KEEP.blue, { v: .1, line: 0 }); dots(S, [176, 52, 58], [1, -5], [3, -6], [5, -7.4], [5.6, -9, 2, 2]); }),
+    ],
+    door: { x: 296, y: 361, w: 40, h: 38 },
+    secret: paintedLate({ removes: ['keeper-door'], id: 'keeper-cave', name: 'The Keeper\'s Harbour', says: 'The stone rolls away. A hammock, a tide pool, and a lantern that never went out.', x: 316, y: 340,
+      overlay: { x: 256, y: 294, w: 130, h: 80, z: -3000, paint: () => {
+        const q = new Paint(130, 80, 256, 294), wall = ramp('142a54 1f4a78 2f789a 56aeb4 9cdcc8 e6f8dc'); reseed(6202);
+        hollow(q, { roof: [[262, 356], [274, 318], [300, 302], [340, 302], [368, 316], [382, 350]], floor: [[262, 362], [320, 367], [382, 358]], d: 18, wall, floorR: RAMP.sand, floorV: .7, mat: 'sand', rim: RAMP.sand, light: [356, 336, 50] });
+        for (let i = 0; i <= 60; i++) for (let j = 0; j < 4; j++) { const t = i / 60; if ((i + j * 3) % 6 < 2) q.put(284 + i * 1.3, 309 + Math.sin(t * 3.14) * 9 + j * 3, KEEP.cream, .6, 0); } // a net along the roof
+        for (let y = 355; y < 367; y++) for (let x = 338; x < 376; x++) { const d = Math.hypot((x - 357) / 17, (y - 361) / 4.4); if (d < 1) q.put(x, y, d > .8 ? KEEP.cream : ramp('1b8a98 3cc0bc 96ecd8 e8fff4'), .8 - d * .4, .3); }
+        return q;
+      } },
+      paintThings: () => [prop(312, 352, 64, 34, S => { for (const s of [-1, 1]) S.limb([[s * 28, -27], [s * 19, -15]], .8, 1, KEEP.cream); S.limb([[-20, -15], [-10, -8], [0, -6], [10, -8], [20, -15]], 2.4, 2.4, KEEP.blue, { tex: t => [Math.floor(t * 14) % 2 ? KEEP.cream : null, 0] }); S.ball(-10, -12, 5, 2.8, KEEP.cloth, { rot: .4, v: .12 }); }),
+        prop(340, 364, 18, 14, S => { S.ball(0, -4, 6, 4.4, RAMP.shell, { tex: u => [null, Math.abs((u * 3 + 9) % 1 - .5) < .14 ? -.24 : .06] }); }), wateringCan(286, 366), ...keeperLantern(366, 336, 8, 342), twinkle(357, 360, 13, 3, { n: 6 })],
+      nodes: { ks1: [306, 366] }, links: [Q('g3', 'ks1', [[276, 404], [292, 380]])] }),
+  };
+  HABITATS.coastal.mystery = mystery;
+  return { after, events, mystery, ground: p, things, deep, wetDeep: 1, water: true, nodes: n, links, spots: [
     ['seapink', 128, 428], ['tidestar', 92, 470], ['seapink', 246, 456], ['tidestar', 188, 450], ['seapink', 52, 486], ['tidestar', 300, 440], ['seapink', ...pt(H5, 250, .7)], ['tidestar', ...pt(H4, 290, .92)], ['seapink', ...pt(H4, 220, .7)], ['tidestar', ...pt(H3, 120, .8)], ['seapink', ...pt(H3, 60, .85)], ['tidestar', ...pt(H3, 240, .7)], ['seapink', 330, 484],
     ['seapink', ...pt(H4, 440, .8)], ['tidestar', ...pt(H4, 600, .8)], ['tidestar', ...pt(H5, 470, .85)], ['seapink', ...pt(H5, 640, .8)], ['tidestar', 500, 450], ['seapink', 540, 480], ['tidestar', ...pt(H3, 520, .8)], ['seapink', ...pt(H2, 510, .7)], ['tidestar', ...pt(H2, 650, .75)], ['seapink', ...pt(H1, 672, .85)], ['seapink', ...pt(dune, 700, .8)],
     ['tidestar', 90, 690, 690, 1], ['tidestar', 344, 632, 632, 1], ['tidestar', 640, 742, 742, 1], ['tidestar', 180, 792, 792, 1], ['tidestar', 420, 796, 796, 1]],

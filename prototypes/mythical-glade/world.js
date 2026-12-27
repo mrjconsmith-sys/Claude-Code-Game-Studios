@@ -127,6 +127,8 @@
     out.waiting = [];
     if (G.save.ruin[id] && out.after) change(out);
     for (const e of past) join(out, e, { fade: 1 });
+    Mysteries.place(out, v.mystery || h.mystery, t => contactShadow(t, r.ground, deep));
+    Mysteries.joined(out);
     dress(out); // last, so that the shadows of new things are in the picture
     return out;
   }
@@ -521,17 +523,21 @@
     // some place on an open, gentle path; prefers a level
     const ps = h.paths.filter(p => p.kind !== 'burrow' && p.kind !== 'climb' && usable(h, p));
     if (!ps.length) return null;
-    let best = null;
+    let best = null,
+      steep = null; // better than nowhere, when every try was on a steep way
     for (let i = 0; i < 6; i++) {
       const p = G.any(ps),
         s = Math.random() * p.len,
         q = at(p, s),
         o = { li: p.i, s, x: q[0], y: q[1] };
-      if (Math.abs(q[3]) > 0.8) continue;
+      if (Math.abs(q[3]) > 0.8) {
+        steep = steep || o;
+        continue;
+      }
       if (levelOf(q[1]) === level) return o;
       best = best || o;
     }
-    return best;
+    return best || steep;
   }
   // Standing places inside a region, always in the same order for the same land.
   function spots(h, r) {

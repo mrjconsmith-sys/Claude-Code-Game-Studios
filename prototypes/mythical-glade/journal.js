@@ -146,6 +146,24 @@
           .map(id => own(World.ready[id].after.name, World.ready[id].after.says, HABITATS[id].name))
           .concat(LandEvents.pages().map(e => own(e.name, e.says, HABITATS[e.hab].name)))
           .concat(Object.keys(PAIRS).filter(k => s.pairs[k]).map(k => own(PAIRS[k].name, PAIRS[k].says, 'Two stones, close together')));
+      // what the old things tell, in the order of the story, with a quiet gap wherever something is missing
+      const tales = Mysteries.pages().map(t => {
+        const c = el('article', 'friend tale');
+        c.append(el('h3', '', t.title));
+        let gap = false;
+        for (const q of t.parts) {
+          if (q) {
+            const d = el('div', 'scrap');
+            d.append(UI.pic(q.pic, 40), el('p', '', q.text));
+            c.append(d);
+          } else if (!gap) c.append(el('p', 'gap'));
+          gap = !q;
+        }
+        if (t.end) c.append(el('p', 'hand', t.end));
+        c.append(el('p', 'small', HABITATS[t.hab].name));
+        return c;
+      });
+      mine.unshift(...tales);
       if (!s.notes.length && !mine.length) return [el('p', 'empty', 'No pages yet. Someone kept a field book here once, and the wind took it into the mist.')];
       return mine.concat(s.notes.map(([id, i]) => {
         const c = el('article', 'friend');

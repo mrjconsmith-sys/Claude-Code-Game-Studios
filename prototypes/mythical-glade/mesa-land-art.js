@@ -187,7 +187,34 @@ LAND.mesa = () => {
       spots: [['emberpoppy', 664, 306]],
       nodes: { ff1: [590, 306] }, links: [Q('w5', 'ff1', [[556, 306]]), Q('ff1', 'w6', [[620, 306], [654, 302]])] },
   ].map(paintedLate);
-  return { after, events, ground: p, things, deep, nodes: n, links, spots: [
+  // ---- the old keeper's kiln: an arch of brick, sealed with clay and a hand print (see h.mystery) ----
+  things.push(prop(92, 393, 58, 52, S => {
+    S.area(-25, -46, 25, -1, (x, y) => { const out = Math.hypot(x / 25, Math.min(0, y + 23) / 23), inn = Math.hypot(x / 17, Math.min(0, y + 21) / 16); if (out > 1) return null; if (inn > 1) { const row = Math.floor((y + 60) / 6); return [KEEP.cloth, (y + 60) % 6 < 1 || (x + 60 + (row % 2) * 5) % 10 < 1 ? .05 : .5 - x / 90 + (row % 3) * .06]; } return inn > .9 ? [KEEP.cloth, 0] : [KEEP.cream, .74 - x / 70 - (y + 21) / 90 + (noise(x / 5, y / 5) - .5) * .3]; });
+    const h = KEEP.blue, o = { line: 0, v: -.12 }; S.ball(0, -14, 4.6, 5, h, o); for (const [x, y] of [[-4.6, -23], [-1.6, -25.4], [1.8, -25], [4.8, -22.4]]) S.limb([[x * .7, -16], [x, y]], 1.4, 1.2, h, o); S.limb([[3, -12], [8, -16]], 1.5, 1.2, h, o);
+  }, { id: 'keeper-door', z: -2000 }));
+  const mystery = {
+    clues: [
+      clue('sandal', 362, 486, 28, 18, S => { S.limb([[-9, -3], [0, -2.6], [9, -3.4]], 2.4, 3, KEEP.wood, { v: -.05 }); S.limb([[-9, -4.6], [0, -4.2], [9, -5]], 1.6, 2, KEEP.cream, { line: 0, v: .1 }); S.limb([[1, -4], [4, -10], [8.6, -9.4], [10, -4.6]], 1.7, 1.7, KEEP.blue, { v: .08 }); S.limb([[-10, -4.4], [-9.4, -11], [-5, -9.6], [-3.6, -4]], 1.2, 1.2, KEEP.blue); }),
+      clue('brush', 487, 171, 26, 22, S => { S.limb([[-10, -2], [3, -11]], 1.3, 1.5, KEEP.wood, { v: .16 }); S.limb([[3, -11], [6, -13]], 2.2, 2.4, KEEP.iron, { v: .14 }); S.limb([[7, -14], [11, -17.4]], 2.6, .7, KEEP.blue, { v: .1 }); }),
+      clue('tile', 240, 728, 22, 20, S => { S.limb([[-5, -4], [5, -4]], 3.4, 3.4, KEEP.blue); S.limb([[-5, -11], [5, -11]], 3.4, 3.4, KEEP.blue, { line: 0 }); S.limb([[-5, -7.5], [5, -7.5]], 3.4, 3.4, KEEP.blue, { line: 0 }); S.ball(0, -7.6, 4.8, 4.8, KEEP.cream, { v: .14, line: 0 }); S.ball(0, -7.6, 2.2, 2.2, KEEP.cloth, { line: 0 }); }),
+      clue('sundial', 252, 62, 26, 24, S => { S.limb([[-5, -2], [5, -2]], 2, 2, RAMP.stone); S.ball(0, -9, 10, 6.4, RAMP.stone, { v: .12 }); S.ball(0, -9.6, 7.6, 4.6, KEEP.cream, { line: 0, v: .06 }); for (let i = 0; i < 8; i++) { const a = i * .785; S.spot(Math.cos(a) * 6 - .5, -10 + Math.sin(a) * 3.5, [90, 50, 60], 1.2, 1.2); } S.limb([[0, -9], [-4, -16], [-2.4, -8.6]], 1.1, 1.1, KEEP.brass, { v: .1 }); }),
+    ],
+    door: { x: 92, y: 390, w: 46, h: 40 },
+    secret: paintedLate({ removes: ['keeper-door'], id: 'keeper-kiln', name: 'The Keeper\'s Pot Garden', says: 'The clay cracks and falls. Seedlings are still growing here, one in every painted pot.', x: 92, y: 364,
+      overlay: { x: 32, y: 320, w: 122, h: 82, z: -3000, paint: () => {
+        const q = new Paint(122, 82, 32, 320), wall = ramp('5a2038 8c3a40 c0603f e89a58 f8cc88 fff0c4'); reseed(6404);
+        hollow(q, { roof: [[38, 388], [44, 348], [66, 330], [116, 330], [140, 350], [146, 388]], floor: [[38, 390], [92, 395], [146, 391]], d: 14, wall, floorR: RAMP.dune, floorV: .62, mat: 'strata', rim: RAMP.dune, light: [92, 352, 44] });
+        return q;
+      } },
+      paintThings: () => [prop(92, 352, 78, 22, S => S.area(-34, -16, 34, -1, (x, y) => { const i = Math.floor((x + 34) / 8.6), j = Math.floor((y + 16) / 8), u = (x + 34) % 8.6 - 4.3, v = (y + 16) % 8 - 4, b = (i + j) % 2; return Math.abs(u) > 3.7 || Math.abs(v) > 3.5 ? [KEEP.cloth, .3] : Math.hypot(u, v) < 2 ? [b ? KEEP.cream : KEEP.cloth, .6] : [b ? KEEP.blue : KEEP.cream, .55]; }), { z: 340 }), // painted tiles
+        prop(92, 374, 82, 10, S => S.limb([[-37, -2], [37, -2]], 1.6, 1.6, KEEP.wood, { v: .12 }), { z: 368 }),
+        ...[[64, KEEP.blue, 0], [80, KEEP.cream, 1], [104, KEEP.cloth, 2], [120, KEEP.blue, 3]].map(([x, r, n]) => potted(x, 370, r, S => { S.limb([[0, -7], [n % 2 ? 1 : -1, -12 - n]], .8, .6, RAMP.leaf); if (n % 2) { S.ball(-3, -13 - n, 3, 1.6, RAMP.leaf, { rot: .5, v: .16 }); S.ball(4, -14 - n, 3, 1.6, RAMP.leaf, { rot: -.5, v: .2 }); } else S.ball(-1, -14 - n, 3.2, 3, n ? KEEP.brass : KEEP.cloth, { v: .16 }); })),
+        prop(120, 393, 26, 26, S => { S.ball(0, -7, 7, 7.4, KEEP.cloth, { tex: (u, w) => w < -.84 || w > .9 ? 0 : Math.abs(w + .1) < .2 ? [Math.sin(u * 14) > 0 ? KEEP.cream : KEEP.blue, .1] : null }); S.ball(0, -13.4, 4.4, 1.6, KEEP.cloth, { v: -.24 }); }),
+        prop(62, 393, 30, 18, S => { S.limb([[-9, -8], [9, -8]], 1.8, 1.8, KEEP.wood, { v: .14 }); for (const x of [-7, 7]) S.limb([[x, -7], [x, 0]], 1.2, 1.2, KEEP.wood); S.ball(1, -10.6, 5, 2.4, KEEP.can, { v: -.05 }); }), wateringCan(94, 395), ...keeperLantern(92, 352, 6, 368)],
+      nodes: { ks1: [92, 394] }, links: [Q('g2', 'ks1', [])] }),
+  };
+  HABITATS.mesa.mystery = mystery;
+  return { after, events, mystery, ground: p, things, deep, nodes: n, links, spots: [
     ['emberpoppy', 146, 430], ['dusklamp', 128, 474], ['emberpoppy', 214, 462], ['dusklamp', 196, 422], ['emberpoppy', 330, 474], ['dusklamp', 262, 482], ['emberpoppy', ...pt(L5, 60, .85)], ['dusklamp', ...pt(L5, 124, .8)], ['emberpoppy', ...pt(LR, 104, .85)], ['dusklamp', ...pt(LR, 180, .8)], ['emberpoppy', 90, 482], ['dusklamp', 360, 430], ['emberpoppy', ...pt(LR, 290, .85)],
     ['dusklamp', ...pt(OA, 140, .8)], ['emberpoppy', ...pt(OA, 40, .9)], ['dusklamp', ...pt(NL, 110, .8)], ['emberpoppy', ...pt(RM, 130, .7)], ['dusklamp', ...pt(RM, 268, .8)], ['emberpoppy', ...pt(LS, 400, .8)], ['dusklamp', ...pt(LS, 312, .8)], ['emberpoppy', ...pt(W2, 600, .85)], ['dusklamp', ...pt(W3, 630, .85)], ['emberpoppy', ...pt(W1, 690, .85)], ['emberpoppy', 510, 480], ['dusklamp', 690, 456],
     ['dusklamp', 100, 634, 634, 1], ['dusklamp', 44, 738, 738, 1], ['dusklamp', 180, 800, 800, 1], ['dusklamp', 662, 682, 682, 1], ['dusklamp', 600, 792, 792, 1]],

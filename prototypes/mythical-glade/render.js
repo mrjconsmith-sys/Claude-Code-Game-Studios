@@ -987,6 +987,14 @@
           draw: (c, gx, oy) => Finds.draw(c, f, gx, oy),
           glow: (c, gx, oy) => Finds.glow(c, f, gx, oy, halo),
         });
+    for (const q of Mysteries.seen(h))
+      if (seen(q.y))
+        l.push({
+          z: q.z ?? zOf(h, q) + 0.05,
+          deep: World.isDeep(q.y),
+          draw: (c, gx, oy) => Mysteries.draw(c, q, gx, oy),
+          glow: (c, gx, oy) => Mysteries.glow(c, q, gx, oy),
+        });
     return l.sort((p, q) => p.z - q.z);
   }
   function standAll(c, things, crowd, deep, t, gx, oy, L) {
