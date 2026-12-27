@@ -36,10 +36,11 @@ const R = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>
 const rr = (a, b) => a + R() * (b - a);
 const pick = a => a[R() * a.length | 0];
 const hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+const NOISE = new Float32Array(65536); for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) NOISE[j << 8 | i] = hash(i, j); // looked up millions of times while painting
 const noise = (x, y = 0) => {
-  const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j;
-  u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
-  return lerp(lerp(hash(i, j), hash(i + 1, j), u), lerp(hash(i, j + 1), hash(i + 1, j + 1), u), v);
+  const i = Math.floor(x), j = Math.floor(y), a = i & 255, b = i + 1 & 255, r = (j & 255) << 8, q = (j + 1 & 255) << 8; let u = x - i, v = y - j;
+  u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const m = NOISE[r | a], n = NOISE[q | a], t = m + (NOISE[r | b] - m) * u;
+  return t + (n + (NOISE[q | b] - n) * u - t) * v;
 };
 const fbm = (x, y = 0) => noise(x, y) * .55 + noise(x * 2.1 + 9, y * 2.1 + 5) * .3 + noise(x * 4.3 + 3, y * 4.3 + 7) * .15;
 // Rock facets: a tone for the nearest cell, darker along the cracks between cells.
@@ -52,18 +53,22 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v 
 
 class Paint {
   // ox, oy: where the painting's top left corner sits in the habitat
-  constructor(w, h, ox = 0, oy = 0) { this.w = w |= 0; this.h = h |= 0; this.ox = ox; this.oy = oy; this.d = new Uint8ClampedArray(w * h * 4); }
+  constructor(w, h, ox = 0, oy = 0) { this.w = w |= 0; this.h = h |= 0; this.ox = ox; this.oy = oy; this.d = new Uint8ClampedArray(w * h * 4); this.q = new Uint32Array(this.d.buffer); }
   rgb(x, y, c) {
     x = Math.floor(x) - this.ox; y = Math.floor(y) - this.oy; if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
     const i = (y * this.w + x) * 4; this.d[i] = c[0]; this.d[i + 1] = c[1]; this.d[i + 2] = c[2]; this.d[i + 3] = 255;
   }
   // Shade 0..1 along a colour ramp, with ordered dithering between steps.
   put(x, y, r, v, dither = .5) {
-    x = Math.floor(x); y = Math.floor(y);
-    this.rgb(x, y, r[clamp(Math.floor(v * r.length + BAYER[(y & 3) * 4 + (x & 3)] * dither), 0, r.length - 1)]);
+    x = Math.floor(x); y = Math.floor(y); const i = x - this.ox, j = y - this.oy; if (i < 0 || j < 0 || i >= this.w || j >= this.h) return;
+    const k = r.packed || (r.packed = r.map(c => (255 << 24 | Math.round(c[2]) << 16 | Math.round(c[1]) << 8 | Math.round(c[0])) >>> 0)), n = Math.floor(v * r.length + BAYER[(y & 3) * 4 + (x & 3)] * dither);
+    this.q[j * this.w + i] = k[n < 0 ? 0 : n >= r.length ? r.length - 1 : n | 0];
   }
   has(x, y) { x = Math.floor(x) - this.ox; y = Math.floor(y) - this.oy; return x >= 0 && y >= 0 && x < this.w && y < this.h && this.d[(y * this.w + x) * 4 + 3] > 0; }
   clear(x, y) { x = Math.floor(x) - this.ox; y = Math.floor(y) - this.oy; if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.d[(y * this.w + x) * 4 + 3] = 0; }
+  copy(p, x, y) { const i = ((Math.floor(y) - this.oy) * this.w + Math.floor(x) - this.ox) * 4; for (let k = 0; k < 4; k++) this.d[i + k] = p.d[i + k]; } // the same pixel from another painting of the same size
+  // Darkens or warms what is already painted there.
+  dim(x, y, k, b = k) { x = Math.floor(x) - this.ox; y = Math.floor(y) - this.oy; if (x < 0 || y < 0 || x >= this.w || y >= this.h) return; const i = (y * this.w + x) * 4; this.d[i] *= k; this.d[i + 1] *= k; this.d[i + 2] *= Math.min(1, b + .04); }
   canvas() {
     const c = document.createElement('canvas'); c.width = this.w; c.height = this.h;
     c.getContext('2d').putImageData(new ImageData(this.d, this.w, this.h), 0, 0); return c;
@@ -72,8 +77,7 @@ class Paint {
   clump(cx, cy, r, rmp, base, gain = .5) {
     const a0 = R() * 9;
     for (let y = -r - 1; y <= r + 1; y++) for (let x = -r - 1; x <= r + 1; x++) {
-      const a = Math.atan2(y, x), e = r * (.78 + .32 * noise(a * 2.6 + a0 + 20, r));
-      const q = Math.hypot(x, y * 1.12); if (q > e) continue;
+      const q = Math.sqrt(x * x + y * y * 1.2544); if (q > r * 1.1 || q > r * .78 && q > r * (.78 + .32 * noise(Math.atan2(y, x) * 2.6 + a0 + 20, r))) continue;
       const l = (-y * .8 - x * .5) / r;
       this.put(cx + x, cy + y, rmp, base + l * gain * .5 + (hash(cx + x | 0, cy + y | 0) - .5) * .12, .35);
     }

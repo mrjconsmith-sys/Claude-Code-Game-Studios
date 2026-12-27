@@ -1,0 +1,554 @@
+'use strict';
+// The interface around the view: light, goal, clock, bag, and the one panel that opens at the bottom.
+{
+  const { $ } = G;
+  let sayT,
+    open = null; // open: { kind, q } while the panel shows something that changes
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const pic = (c, size, cls = '') => {
+    const o = el('canvas', 'pic ' + cls);
+    o.width = c.width;
+    o.height = c.height;
+    o.style.width = size + 'px';
+    o.style.height = (size * c.height) / c.width + 'px';
+    o.getContext('2d').drawImage(c, 0, 0);
+    return o;
+  };
+  const hearts = lv => {
+    const w = el('span', 'hearts');
+    w.setAttribute('aria-label', CONFIG.bond.names[lv]);
+    w.innerHTML = [1, 2, 3, 4]
+      .map(
+        i =>
+          `<svg width="18" height="16" viewBox="0 0 9 8" aria-hidden="true" class="${i <= lv ? 'full' : ''}"><path d="M1 0h2v1h1v1h1V1h1V0h2v1h1v3H8v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4H0V1h1z"/></svg>`,
+      )
+      .join('');
+    return w;
+  };
+  const button = (text, on, o = {}) => {
+    const b = el('button', o.quiet ? 'quiet' : 'main', text);
+    b.disabled = !!o.off;
+    b.onclick = on;
+    if (o.id) b.id = o.id;
+    return b;
+  };
+
+  function say(s, ms = 3600) {
+    $('hint').classList.remove('on');
+    $('say').textContent = s;
+    $('say').classList.add('on');
+    clearTimeout(sayT);
+    sayT = setTimeout(() => $('say').classList.remove('on'), ms);
+  }
+  function hint(on) {
+    if (!on) G.save.hinted = true;
+    $('hint').classList.toggle('on', on);
+  }
+  let nudges = 0;
+  function nudge() {
+    if (!G.save.light && ++nudges % 3 === 0) say('Tap a flower twice, quickly, to wake its light.');
+  }
+  function hud(pop) {
+    $('lightN').textContent = G.save.light;
+    const n = Object.values(G.save.bag).reduce((a, b) => a + b, 0);
+    $('bagN').textContent = n;
+    $('bagN').hidden = !n;
+    if (pop && !G.calm) $('light').animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], 260);
+    if ($('tray').classList.contains('on')) fillBag();
+    goal();
+  }
+
+  // ---- the panel ----
+  function sheet(parts, kind, q) {
+    const s = $('sheet');
+    s.replaceChildren(...parts.filter(Boolean));
+    s.classList.add('on');
+    hint(false);
+    $('say').classList.remove('on');
+    $('tray').classList.remove('on');
+    open = { kind, q };
+  }
+  function closeSheet() {
+    $('sheet').classList.remove('on');
+    open = null;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+  // Moves the view just enough that a place is not behind the panel.
+  function reveal(x, y) {
+    const s = $('sheet').getBoundingClientRect(),
+      [, py] = G.toPage(x, y);
+    if (py > s.top - 30) {
+      G.goalX = G.cam;
+      G.goalY = clamp(G.top + ((py - s.top + 90) * G.VH) / $('view').getBoundingClientRect().height, CONFIG.highest, CONFIG.lowest - G.VH);
+      G.vel = G.velY = 0;
+    }
+  }
+  const row = (...b) => {
+    const r = el('div', 'row');
+    r.append(...b.filter(Boolean));
+    return r;
+  };
+  const close = (t = 'Close') => button(t, closeSheet, { quiet: true, id: 'shNo' });
+  const head = (c, title, extra) => {
+    const h = el('div', 'head'),
+      t = el('div');
+    t.append(el('h2', '', title));
+    if (extra) t.append(extra);
+    if (c) h.append(pic(c, 64));
+    h.append(t);
+    return h;
+  };
+
+  function card(b) {
+    // a creature you know
+    const d = b.d,
+      lv = Critters.levelOf(d),
+      line = el('p', 'doing'),
+      top = el('div'),
+      h = head(Sprites.portrait(d.sp, Critters.stageOf(d)), d.name, top),
+      loves = [d.known.food && FOODS[d.love.food].name.toLowerCase(), d.known.flower && FLOWERS[d.love.flower].name.toLowerCase()]
+        .filter(Boolean)
+        .join(' and ');
+    top.append(hearts(lv), line);
+    line.textContent = `${d.known.trait ? b.tr.name + ' ' : ''}${d.known.trait ? b.sp.name.toLowerCase() : b.sp.name}. ${d.name} ${Critters.doing(b)}.`;
+    const wish = Critters.wishText(d);
+    sheet(
+      [
+        h,
+        wish ? el('p', '', wish) : null,
+        loves ? el('p', 'small', `Loves ${loves}.`) : null,
+        row(
+          button(
+            'Give food',
+            () => {
+              closeSheet();
+              bag(true, b);
+            },
+            { id: 'shGo' },
+          ),
+          button(
+            'Journal',
+            () => {
+              closeSheet();
+              Journal.show('friends', d.id);
+            },
+            { quiet: true },
+          ),
+          close(),
+        ),
+      ],
+      'card',
+      b,
+    );
+    reveal(b.x, b.y);
+  }
+  function wildCard(b) {
+    const n = G.save.wild[b.d.sp] || 0;
+    sheet(
+      [
+        head(Sprites.portrait(b.d.sp, 'baby'), 'A wild creature'),
+        el(
+          'p',
+          '',
+          n
+            ? 'It remembers your food. Put some more down and give it room.'
+            : 'It is wary of you. Drag food out of your bag, set it down nearby, and wait.',
+        ),
+        row(
+          button(
+            'Open the bag',
+            () => {
+              closeSheet();
+              bag(true);
+            },
+            { id: 'shGo' },
+          ),
+          close(),
+        ),
+      ],
+      'wild',
+      b,
+    );
+  }
+  function nameSheet(b, text) {
+    const i = el('input');
+    i.id = 'nameIn';
+    i.maxLength = 12;
+    i.value = b.d.name;
+    i.setAttribute('aria-label', 'Its name');
+    i.autocomplete = 'off';
+    const done = () => {
+      const n = i.value.trim().slice(0, 12);
+      if (n) b.d.name = n;
+      Save.keep();
+      closeSheet();
+      say(`Welcome, ${b.d.name}.`);
+      goal();
+    };
+    i.onkeydown = e => {
+      if (e.key === 'Enter') done();
+    };
+    sheet(
+      [head(Sprites.portrait(b.d.sp, Critters.stageOf(b.d)), text || `Rename ${b.d.name}`), i, row(button('Keep this name', done, { id: 'shGo' }))],
+      'name',
+      b,
+    );
+  }
+  function eggSheet(e, first) {
+    const h = World.build(e.hab),
+      text = el('p', 'mood', Eggs.mood(h, e)),
+      bar = el('div', 'bar'),
+      fill = el('i');
+    fill.style.width = e.grow * 100 + '%';
+    bar.append(fill);
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', 'How far it has grown');
+    if (Eggs.isReady(e)) return sheet([head(Sprites.egg(e.sp), 'It is ready'), text, row(close())], 'egg', e);
+    const care = way => {
+      Eggs.rub(e, way);
+      eggSheet(e);
+    };
+    sheet(
+      [
+        head(Sprites.egg(e.sp), first ? 'You found an egg' : 'The egg', bar),
+        text,
+        first ? el('p', 'small', 'Hold and drag it to move it.') : null,
+        row(
+          button('Warm it', () => care(1), { id: 'eggWarm' }),
+          button('Cool it', () => care(-1), { id: 'eggCool', quiet: true }),
+          close(),
+        ),
+      ],
+      'egg',
+      e,
+    );
+    reveal(e.x, e.y);
+  }
+  function mistSheet(r) {
+    const h = G.cur,
+      a = Finds.asks(h, r);
+    sheet(
+      [
+        head(null, r.name),
+        el('p', '', Finds.teaseOf(r)),
+        el('p', '', a.text),
+        row(
+          a.button
+            ? button(
+                a.button,
+                () => {
+                  closeSheet();
+                  Finds.lift(h, r);
+                },
+                { id: 'shGo', off: !a.ok },
+              )
+            : null,
+          close(),
+        ),
+      ],
+      'mist',
+      r,
+    );
+  }
+  function secretSheet(f) {
+    const h = G.cur,
+      a = ABLE[f.able],
+      b = Critters.helper(h, f.able),
+      who = Object.values(SPECIES).find(s => s.able === f.able),
+      known = G.save.beasts.some(d => SPECIES[d.sp] === who);
+    const text = b ? `${b.d.name} ${a.name}.` : known ? `Your ${who.name} could, once it trusts you.` : 'You do not know anyone who can. Not yet.';
+    sheet(
+      [
+        head(Sprites.mark(f.able), a.mark),
+        el('p', '', `${a.look} ${text}`),
+        row(
+          b
+            ? button(
+                `Ask ${b.d.name} to ${a.ask}`,
+                () => {
+                  closeSheet();
+                  const r = Finds.send(h, f);
+                  say(
+                    r === 'far'
+                      ? `${b.d.name} can not find a way there. Carry it closer.`
+                      : r === 'dark'
+                        ? 'The disc needs daylight.'
+                        : r === 'nobody'
+                          ? 'Nobody here can do that yet.'
+                          : `${b.d.name} is on its way.`,
+                  );
+                },
+                { id: 'shGo' },
+              )
+            : null,
+          close(),
+        ),
+      ],
+      'secret',
+      f,
+    );
+  }
+  function ruinSheet() {
+    const r = G.cur.ruin,
+      id = G.cur.id,
+      s = G.save,
+      whole = s.ruin[id],
+      cost = CONFIG.ruinCost,
+      enough = s.light >= cost;
+    const mend = () => {
+      s.light -= cost;
+      closeSheet();
+      s.ruin[id] = 1;
+      const h = G.cur,
+        q = h.things.find(q => q.ruin);
+      q.rise = 0.01;
+      G.burst(q.x, q.y - 40, '#fff2b8', 50, { w: 70, h: 90, up: 1.4, glow: true });
+      [0, 2, 3, 5].forEach((n, i) => setTimeout(() => Sound.chime(n), i * 190));
+      Finds.ruinEgg(h);
+      setTimeout(() => say(r.done, 5000), 2400);
+      Save.keep();
+      hud();
+    };
+    sheet(
+      [
+        head(null, r.name),
+        el('p', '', whole ? r.effect : `${r.broken} Restored: ${Finds.lower(r.effect)}`),
+        row(
+          whole
+            ? null
+            : button(enough ? `Restore it (${cost} light)` : `Needs ${cost} light. You have ${s.light}.`, mend, { id: 'shGo', off: !enough }),
+          close(),
+        ),
+      ],
+      'ruin',
+    );
+  }
+  function totemSheet(t) {
+    const s = STORY[t.id].totem;
+    sheet(
+      [
+        head(Sprites.mark('totem', t.id), s.name),
+        el('p', '', `${s.effect} Hold and drag to move it.`),
+        row(
+          button(
+            'Put it in the bag',
+            () => {
+              delete G.save.totems[t.id];
+              closeSheet();
+              Finds.give('totem:' + t.id);
+              Save.keep();
+            },
+            { id: 'shGo' },
+          ),
+          close(),
+        ),
+      ],
+      'totem',
+      t,
+    );
+  }
+  function note(hab, i) {
+    sheet(
+      [head(Sprites.item('note'), 'A page from a field book'), el('p', 'hand', STORY[hab].notes[i] || STORY[hab].notes[0]), row(close('Keep it'))],
+      'note',
+    );
+  }
+  function awaySheet(words, lines) {
+    const l = el('ul');
+    lines.forEach(t => l.append(el('li', '', t)));
+    hint(false);
+    sheet([head(null, `You were away ${words}`), l, row(button('Good to be back', closeSheet, { id: 'shGo' }))], 'away');
+  }
+
+  // ---- the bag ----
+  let feeding = null;
+  function bag(on, b = null) {
+    feeding = b;
+    $('tray').classList.toggle('on', on);
+    $('bag').setAttribute('aria-expanded', on);
+    if (on) {
+      closeSheet();
+      hint(false);
+      fillBag();
+    }
+  }
+  function fillBag() {
+    const l = $('items'),
+      all = Object.entries(G.save.bag).filter(([k]) => !feeding || FOODS[k]);
+    l.replaceChildren();
+    $('trayText').textContent = !all.length
+      ? feeding
+        ? 'No food yet. Look for it on the land.'
+        : 'Empty. Food grows on the land, and mist hides the rest.'
+      : feeding
+        ? `What will ${feeding.d.name} like?`
+        : 'Pull something up onto the land.';
+    for (const [k, n] of all) {
+      const c = el('button', 'item'),
+        name = Finds.itemName(k);
+      c.dataset.item = k;
+      const seed = k.startsWith('seed:');
+      c.append(
+        pic(seed ? Sprites.item('flower:' + k.slice(5)) : k.startsWith('totem:') ? Sprites.mark('totem', k.slice(6)) : Sprites.item(k), 40),
+        el('b', '', n),
+        el('span', '', name),
+      );
+      const d = feeding && feeding.d.tried[k];
+      if (d) c.classList.add('t' + d);
+      c.setAttribute('aria-label', `${name}, ${n}`);
+      Input.fromBag(c, k, () => {
+        if (feeding) {
+          const b = feeding;
+          if (Finds.feed(b, k)) bag(false);
+        } else if (FOODS[k]) {
+          Finds.putDown(G.cur, k, G.cam + G.VW / 2, G.top + G.VH * 0.55);
+          bag(false);
+        } else say('Pull it up onto the land to place it.');
+      });
+      l.append(c);
+    }
+  }
+  // Something small flies from the land to the bag or to the light.
+  function fly(x, y, item, then, c) {
+    const to = $(item === 'light' ? 'light' : 'bag').getBoundingClientRect(),
+      r = $('view').getBoundingClientRect(),
+      k = G.VW / r.width;
+    G.parts.push({
+      x,
+      y,
+      x0: x,
+      y0: y,
+      to: [(to.left + (item === 'light' ? 16 : to.width / 2) - r.left) * k, (to.top + 16 - r.top) * k],
+      t: 0,
+      life: item === 'light' ? 1 : 0.8,
+      c: c || (FOODS[item] ? FOODS[item].c : '#ffe48a'),
+      s: 2,
+      glow: true,
+      done: then,
+    });
+  }
+
+  // ---- goal, clock, habitats ----
+  function goal() {
+    if (!G.cur) return;
+    const g = Goals.now();
+    $('goalT').textContent = g.text;
+    $('goal').onclick = () => {
+      closeSheet();
+      bag(false);
+      if (g.hab && g.hab !== G.cur.id) return go(g.hab);
+      if (g.x !== undefined) G.look(g.x, g.y);
+    };
+  }
+  function timeText() {
+    const h = G.hour(),
+      m = Math.floor(h * 60) % 1440;
+    $('clock').textContent = String((m / 60) | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    if (G.cur) $('sub').textContent = `${HABITATS[G.next || G.cur.id].label}, ${G.part(h % 24).toLowerCase()}`;
+    if (G.hourSet === null) $('hour').value = h;
+    $('live').hidden = G.hourSet === null;
+  }
+  function go(id) {
+    if (G.next) return;
+    if (G.cur && id === G.cur.id) {
+      G.look(G.cur.start[0], 0);
+      G.goalY = G.home;
+      return;
+    }
+    G.next = id;
+    G.veilTo = 1;
+    closeSheet();
+    bag(false);
+    mark(id);
+  }
+  function mark(id) {
+    document.querySelectorAll('[data-h]').forEach(b => b.setAttribute('aria-pressed', b.dataset.h === id));
+    $('place').textContent = HABITATS[id].name;
+    timeText();
+  }
+  function tick() {
+    // once a second
+    timeText();
+    goal();
+    if (!open) return;
+    const k = open.kind,
+      q = open.q;
+    if (k === 'egg') {
+      if (!G.save.eggs.includes(q)) return;
+      const m = document.querySelector('.mood'),
+        f = document.querySelector('.bar i');
+      if (Eggs.isReady(q) && f) return eggSheet(q);
+      if (m) m.textContent = Eggs.mood(World.build(q.hab), q);
+      if (f) f.style.width = q.grow * 100 + '%';
+    }
+    if (k === 'card') {
+      const p = document.querySelector('.doing');
+      if (p) p.textContent = p.textContent.split('. ')[0] + `. ${q.d.name} ${Critters.doing(q)}.`;
+    }
+  }
+  function init() {
+    $('time').onclick = () => {
+      const o = $('dial').classList.toggle('on');
+      $('time').setAttribute('aria-expanded', o);
+    };
+    $('hour').oninput = e => {
+      G.hourSet = +e.target.value;
+      timeText();
+    };
+    $('live').onclick = () => {
+      G.hourSet = null;
+      timeText();
+    };
+    const sound = () => {
+      $('sound').setAttribute('aria-pressed', G.save.sound);
+      $('soundT').textContent = G.save.sound ? 'Sound is on' : 'Sound is off';
+    };
+    sound();
+    $('sound').onclick = () => {
+      G.save.sound = !G.save.sound;
+      sound();
+      Save.keep();
+      Sound.audio();
+      Sound.chime(3);
+    };
+    $('bag').onclick = () => bag(!$('tray').classList.contains('on'));
+    $('book').onclick = () => Journal.show();
+    document.querySelectorAll('[data-h]').forEach(b => (b.onclick = () => go(b.dataset.h)));
+    setInterval(tick, 1000);
+  }
+  window.UI = {
+    init,
+    say,
+    hint,
+    nudge,
+    hud,
+    closeSheet,
+    card,
+    wildCard,
+    nameSheet,
+    eggSheet,
+    mistSheet,
+    secretSheet,
+    ruinSheet,
+    totemSheet,
+    note,
+    awaySheet,
+    bag,
+    fly,
+    goal,
+    go,
+    mark,
+    timeText,
+    tick,
+    el,
+    pic,
+    hearts,
+    button,
+    open: () => open,
+  };
+}

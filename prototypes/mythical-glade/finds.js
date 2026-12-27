@@ -1,0 +1,596 @@
+'use strict';
+// Everything there is to find: what the mist hides and how it lifts, buried and frozen things, food on the land,
+// stones you can place, seeds you can plant, and the rain, stars and blooms that come by.
+{
+  const { any, burst } = G,
+    say = (...a) => UI.say(...a),
+    chime = (...a) => Sound.chime(...a);
+  const S = () => G.save,
+    story = id => STORY[id],
+    minutes = ms => ms / 60000;
+  const inWords = { food: f => FOODS[f].name, seed: f => FLOWERS[f].name + ' seed', totem: h => STORY[h].totem.name };
+  const itemName = id => {
+    const [k, w] = id.split(':');
+    return k === 'seed' || k === 'totem' ? inWords[k](w) : k === 'light' ? 'light' : inWords.food(k);
+  };
+  const lower = s => s[0].toLowerCase() + s.slice(1);
+
+  // ---- laying out a habitat's finds: the same land always hides them in the same places ----
+  function layout(h) {
+    const taken = [[h.ruin.x, h.ruin.y]],
+      count = {},
+      put = [];
+    h.finds = put;
+    h.finished = 0;
+    const add = (hold, r, o = {}) => {
+      const [kind, what] = hold.split(':'),
+        n = (count[hold] = (count[hold] || 0) + 1),
+        key = `${h.id}:${hold}:${n}`,
+        at = World.spot(h, r, key, taken);
+      if (!at) return null;
+      const f = { key, kind, what, n, x: at[0], y: at[1], r, ...o };
+      if (!S().found[key] || kind === 'burrow') put.push(f);
+      return f;
+    };
+    for (const r of h.regions)
+      if (!r.home)
+        for (const hold of r.holds) {
+          const f = add(hold, r);
+          if (f && f.kind === 'burrow') burrow(h, f, r);
+        }
+    for (const sp in SPECIES) {
+      const s = SPECIES[sp];
+      if (s.habitat !== h.id || !s.arrive.start || S().found[`${h.id}:heap`] || S().beasts.some(b => b.sp === sp) || S().eggs.some(e => e.sp === sp))
+        continue;
+      const l = World.spots(h, h.regions[0])
+          .filter(p => !World.isDeep(p[1]))
+          .sort((a, b) => Math.hypot(a[0] - h.start[0] + 34, a[1] - h.start[1]) - Math.hypot(b[0] - h.start[0] + 34, b[1] - h.start[1])),
+        p = l[0] || h.start;
+      taken.push(p);
+      put.push({ key: `${h.id}:heap`, kind: 'heap', what: sp, x: p[0], y: p[1], r: h.regions[0] });
+    }
+    if (S().ruin[h.id]) ruinEgg(h);
+    const homes = h.regions,
+      prizes = ['light:6', 'seed', 'glowcap', 'light:10'];
+    prizes.forEach((prize, i) => {
+      const able = story(h.id).ables[i % 2],
+        r = homes[i % homes.length],
+        key = `${h.id}:secret:${i}`;
+      let at = null;
+      if (able === 'dive') {
+        const wet = World.spots(h, r).filter(p => World.nearWater(h, p[0], p[1], 26) && !taken.some(t => G.dist(t, p) < 24));
+        if (wet.length) {
+          at = wet[(G.word(key) * wet.length) | 0];
+          taken.push(at);
+        }
+      }
+      at = at || World.spot(h, r, key, taken);
+      if (!at || S().found[key]) return;
+      put.push({ key, kind: 'secret', able, prize, r, x: at[0], y: at[1] - (able === 'glide' ? 42 : 0), foot: at });
+    });
+  }
+  function ruinEgg(h) {
+    for (const sp in SPECIES) {
+      const s = SPECIES[sp],
+        key = `${h.id}:ruinegg`;
+      if (s.habitat !== h.id || !s.arrive.ruin || S().found[key] || h.finds.some(f => f.key === key)) continue;
+      const q = World.nearest(h, h.ruin.x - 40, h.ruin.y + 6, { all: true });
+      if (q) h.finds.push({ key, kind: 'egg', what: sp, x: Math.round(q.x), y: Math.round(q.y), r: null });
+    }
+  }
+  function burrow(h, f, r) {
+    // one mouth in the mist, the other at the far side of the home ground
+    const names = Object.keys(h.nodes),
+      near = names.filter(n => World.inside(r, ...h.nodes[n])).sort((a, b) => G.dist(h.nodes[a], [f.x, f.y]) - G.dist(h.nodes[b], [f.x, f.y]))[0],
+      far = names
+        .filter(n => n !== near && World.inside(h.regions[0], ...h.nodes[n]))
+        .sort((a, b) => G.dist(h.nodes[b], [f.x, f.y]) - G.dist(h.nodes[a], [f.x, f.y]))[0];
+    if (!near || !far) {
+      h.finds.splice(h.finds.indexOf(f), 1);
+      return;
+    }
+    const a = h.nodes[near],
+      b = h.nodes[far];
+    f.x = a[0];
+    f.y = a[1];
+    f.ends = [near, far];
+    f.far = [b[0], b[1]];
+    if (S().found[f.key]) openBurrow(h, f);
+  }
+  function openBurrow(h, f) {
+    f.open = true;
+    const p = World.pathOf([f.ends[0], f.ends[1], 'burrow'], h.nodes, h);
+    p.i = h.paths.length;
+    h.paths.push(p);
+    h.finds.push({ ...f, x: f.far[0], y: f.far[1], far: [f.x, f.y], key: f.key + ':end', r: null });
+  }
+  const visible = (h, f) => !f.r || f.r.gone > 0.5 || h.mistGone >= 1;
+  const shown = h => h.finds.filter(f => visible(h, f)).concat(S().traces[h.id] ? S().traces[h.id].list : []);
+
+  // ---- picking up ----
+  function give(item, n = 1, quiet) {
+    if (item === 'light') S().light += n;
+    else S().bag[item] = (S().bag[item] || 0) + n;
+    if (!quiet) UI.hud(true);
+  }
+  function fly(x, y, item, n) {
+    give(item, n, true);
+    UI.fly(x, y, item, () => UI.hud(true));
+  } // yours at once, shown when it lands
+  function prize(f, x, y) {
+    // the reward of a secret or a trace
+    let [k, n] = (f.prize || any(['light:3', 'light:4', 'glowcap', 'food', 'seed'])).split(':');
+    n = +n || 1;
+    if (k === 'seed') k = 'seed:' + any(Object.keys(FLOWERS));
+    if (k === 'food') {
+      k = any(Object.keys(FOODS));
+      n = 2;
+    }
+    fly(x, y, k, n);
+    say(k === 'light' ? `${n} light was hidden here.` : `You found ${n > 1 ? n + ' x ' : 'a '}${lower(itemName(k))}.`);
+  }
+  function done(h, f) {
+    S().found[f.key] = 1;
+    h.finds = h.finds.filter(q => q !== f);
+  }
+  function take(h, f) {
+    chime(3);
+    burst(f.x, f.y - 8, '#ffe9a8', 14, { v: 2, up: 1.3, glow: true });
+    if (f.kind === 'heap') {
+      burst(f.x, f.y - 6, h.leaf, 26, { w: 26, v: 2.4, up: 1.6, g: 0.05 });
+      done(h, f);
+      const e = Eggs.add(f.what, h.id, f.x, f.y);
+      say('An egg, under the leaves! Hold and drag it to a place it likes.', 6000);
+      UI.eggSheet(e, true);
+    } else if (f.kind === 'egg') {
+      done(h, f);
+      const e = Eggs.add(f.what, h.id, f.x, f.y);
+      say('You found an egg.');
+      UI.eggSheet(e, true);
+    } else if (f.kind === 'relic') {
+      done(h, f);
+      const n = (S().relic[h.id] = (S().relic[h.id] || 0) + 1),
+        t = story(h.id).totem;
+      if (n >= CONFIG.relicPieces) {
+        give('totem:' + h.id);
+        say(`The pieces fit: a ${lower(t.name)}! Place it from your bag. ${t.effect}`, 7000);
+        chime(5);
+      } else say(`A piece of old carving. ${n} of ${CONFIG.relicPieces}.`);
+    } else if (f.kind === 'note') {
+      done(h, f);
+      const i = f.n - 1;
+      S().notes.push([h.id, i]);
+      UI.note(h.id, i);
+    } else if (f.kind === 'seed') {
+      done(h, f);
+      fly(f.x, f.y - 8, 'seed:' + f.what, 1);
+      say(`A ${lower(itemName('seed:' + f.what))}. Plant it from your bag.`);
+    } else if (f.kind === 'burrow') {
+      if (!f.open) {
+        S().found[f.key] = 1;
+        openBurrow(h, f);
+        say('An old burrow. It comes out by the home ground, and your creatures can use it.', 5200);
+      } else {
+        G.look(...f.far);
+      }
+    } else if (f.kind === 'glint') {
+      S().traces[h.id].list = S().traces[h.id].list.filter(q => q !== f);
+      prize(f, f.x, f.y - 8);
+    } else if (f.kind === 'secret') return UI.secretSheet(f);
+    Save.keep();
+  }
+  // Asks a friend to deal with a secret or a trace. Returns the friend, or a word for why not.
+  function send(h, f) {
+    const a = ABLE[f.able],
+      b = Critters.helper(h, f.able);
+    if (!b) return 'nobody';
+    if (a.day && (G.hour() < 7 || G.hour() > 19)) return 'dark';
+    const at = f.foot || [f.x, f.y],
+      ok = Critters.errand(b, h, at[0], at[1], () => {
+        if (h.finds.includes(f)) done(h, f);
+        else S().traces[h.id].list = S().traces[h.id].list.filter(q => q !== f);
+        chime(4);
+        burst(f.x, f.y - 8, '#ffe9a8', 20, { v: 2, up: 1.6, glow: true });
+        prize(f, f.x, f.y - 8);
+        Save.keep();
+      });
+    return ok ? b : 'far';
+  }
+
+  // ---- mist ----
+  const edge = (r, x, y) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.y0 - y, 0, y - r.y1));
+  const teaseOf = r => {
+    const kinds = r.holds.map(t => t.split(':')[0]),
+      k = r.ruin ? 'ruin' : ['egg', 'relic', 'burrow', 'note', 'seed'].find(k => kinds.includes(k));
+    return TEASE[k] || TEASE.seed;
+  };
+  // What a mist asks for right now: { text, ok, button }.
+  function asks(h, r) {
+    const l = r.lift,
+      s = S();
+    if (l.by === 'light')
+      return {
+        ok: s.light >= CONFIG.mistCost,
+        text: 'Flower light will clear the way.',
+        button: s.light >= CONFIG.mistCost ? `Lift the mist (${CONFIG.mistCost} light)` : `Needs ${CONFIG.mistCost} light. You have ${s.light}.`,
+      };
+    if (l.by === 'lead') return { ok: false, text: 'This mist gives way to someone who knows the land. Carry a friend to its edge and set it down.' };
+    if (l.by === 'bloom') {
+      const w = s.wakes[h.id] || {},
+        n = Math.min(l.n, l.when === 'any' ? (w.day || 0) + (w.night || 0) : w[l.when] || 0);
+      return {
+        ok: n >= l.n,
+        text: `This mist drinks ${l.when === 'night' ? 'moonlit' : l.when === 'day' ? 'sunlit' : ''} flowers. Wake ${l.n} ${l.when === 'any' ? '' : l.when + ' '}flowers here. ${n} so far.`,
+        button: n >= l.n ? 'Let the light through' : null,
+      };
+    }
+    if (l.by === 'hour') {
+      const ok = G.within(G.hour(), [l.from, l.to]);
+      return {
+        ok,
+        text: ok
+          ? 'It is thin enough to walk through now.'
+          : `This one only thins in the ${l.word}.`.replace('in the midday', 'at midday').replace('in the dusk', 'at dusk'),
+        button: ok ? 'Walk into it' : null,
+      };
+    }
+    if (l.by === 'ruin') {
+      const ok = !!s.ruin[h.id];
+      return {
+        ok,
+        text: ok ? `${h.ruin.name} pushes it back.` : `It hangs there as long as ${h.ruin.name.replace('The', 'the')} is broken.`,
+        button: ok ? 'Follow its light' : null,
+      };
+    }
+    const a = ABLE[l.able],
+      b = Critters.helper(h, l.able),
+      who = Object.values(SPECIES).find(p => p.able === l.able);
+    return {
+      ok: !!b,
+      text: b ? `${b.d.name} ${a.name}. This is a place for it.` : `Too thick for you. It takes a friend that ${a.name}, one that trusts you.`,
+      button: b ? `Ask ${b.d.name} to ${a.ask.replace(' here', '')}` : null,
+      who,
+    };
+  }
+  function lift(h, r) {
+    // the player said yes
+    const l = r.lift;
+    if (!asks(h, r).ok) return;
+    if (l.by === 'light') S().light -= CONFIG.mistCost;
+    if (l.by === 'help') {
+      const b = Critters.helper(h, l.able),
+        q = World.nearest(h, clamp(b.x, r.x0, r.x1), clamp(b.y, r.y0, r.y1));
+      if (!q || !Critters.errand(b, h, q.x, q.y, () => open(h, r))) say(`${b.d.name} can not find a way there. Carry it closer.`);
+      else say(`${b.d.name} is on its way.`);
+      return;
+    }
+    open(h, r);
+  }
+  function open(h, r) {
+    (S().open[h.id] = S().open[h.id] || {})[r.id] = 1;
+    if (r.ruin) S().mist[h.id] = 1;
+    r.gone = Math.max(r.gone, 0.01);
+    [0, 2, 3].forEach((n, i) => setTimeout(() => chime(n), i * 160));
+    UI.hud();
+    Save.keep();
+    setTimeout(() => {
+      if (G.cur === h)
+        say(
+          r.ruin ? `${r.name}. You found ${h.ruin.name.replace('The', 'the')}. Tap it to look closer.` : `${r.name}. Look around, something is here.`,
+          4600,
+        );
+    }, 2400);
+  }
+  // How near a friend must be set down. Where the open land ends further off, the nearest standing place counts.
+  function leadReach(h, r) {
+    let m = 1e9;
+    for (const p of h.paths) if (p.kind !== 'burrow' && World.usable(h, p)) for (const q of p.pts) m = Math.min(m, edge(r, q[0], q[1]));
+    return Math.max(CONFIG.leadDistance, m + 30);
+  }
+  function led(h, b) {
+    for (const r of h.regions)
+      if (r.gone < 0.01 && r.lift.by === 'lead' && edge(r, b.x, b.y) <= leadReach(h, r)) {
+        if (Critters.levelOf(b.d) < 1) {
+          say(`${b.d.name} does not know you well enough yet. Make friends first.`);
+          return;
+        }
+        const q = World.nearest(h, b.x, b.y);
+        Critters.bubble(b, 'light', 4);
+        say(`${b.d.name} knows the way. The mist follows it.`);
+        if (q) open(h, r);
+        return;
+      }
+  }
+
+  // ---- food on the land, traces ----
+  function grow(h, away = 0) {
+    // brings food and traces up to date
+    const s = S(),
+      t = G.now(),
+      F = (s.forage[h.id] = s.forage[h.id] || { at: 0, list: [] }),
+      bowl = Object.values(s.totems).some(q => q.hab === h.id && q.does === 'food'),
+      every = CONFIG.forage.minutes * (bowl ? 0.5 : 1);
+    if (!F.at) {
+      F.at = t - every * 60000 * 3;
+    }
+    let n = Math.floor(minutes(t - F.at) / every);
+    if (n > 0) F.at = t;
+    for (n = Math.min(n, CONFIG.forage.most - F.list.length); n > 0; n--) {
+      const p = World.anywhere(h, null);
+      if (!p || F.list.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 40)) continue;
+      const f = story(h.id).foods,
+        food = World.isDeep(p.y) || (G.L && G.L.night > 0.7 && Math.random() < 0.3) ? 'glowcap' : any(f);
+      F.list.push({ food, x: Math.round(p.x + (Math.random() - 0.5) * 8), y: Math.round(p.y + 2) });
+    }
+    const T = (s.traces[h.id] = s.traces[h.id] || { at: t, list: [] });
+    n = Math.floor(minutes(t - T.at) / CONFIG.traces.minutes);
+    if (n > 0) T.at = t;
+    for (n = Math.min(n, CONFIG.traces.most - T.list.length); n > 0; n--) addTrace(h);
+  }
+  function addTrace(h, o = {}) {
+    const T = (S().traces[h.id] = S().traces[h.id] || { at: G.now(), list: [] }),
+      p = World.anywhere(h, null);
+    if (!p || h.finds.concat(T.list).some(q => Math.hypot(q.x - p.x, q.y - p.y) < 30)) return;
+    const able = any(story(h.id).ables),
+      can = Critters.helper(h, able) && !['dive', 'glide'].includes(able) && Math.random() < 0.7;
+    T.list.push({
+      key: 't' + ++S().count,
+      kind: can ? 'secret' : 'glint',
+      able: can ? able : undefined,
+      x: Math.round(p.x),
+      y: Math.round(p.y),
+      ...o,
+    });
+  }
+  function pickFood(h, f) {
+    const F = S().forage[h.id];
+    F.list = F.list.filter(q => q !== f);
+    fly(f.x, f.y - 6, f.food, 1);
+    chime(1, 0.8);
+    Save.keep();
+  }
+
+  // ---- putting things down ----
+  function putDown(h, item, x, y) {
+    // from the bag onto the land. True when it was used.
+    const [k, w] = item.split(':'),
+      bag = S().bag;
+    if (!bag[item]) return false;
+    if (World.mistAt(h, x, y)) {
+      say('Not into the mist.');
+      return false;
+    }
+    const use = () => {
+      if (--bag[item] <= 0) delete bag[item];
+      UI.hud();
+      Save.keep();
+      return true;
+    };
+    if (FOODS[k]) {
+      const b = Critters.herd(h.id).filter(b => !b.wild && !b.gone && Math.hypot(b.x - x, b.y - 9 - y) < 20)[0];
+      if (b) return feed(b, item);
+      const q = World.nearest(h, x, y);
+      if (!q) return false;
+      (h.drops = h.drops || []).push({ food: k, x: q.x, y: q.y, fall: Math.min(60, Math.max(0, q.y - y)) });
+      return use();
+    }
+    const q = World.nearest(h, x, y);
+    if (!q) return false;
+    const X = Math.round(q.x),
+      Y = Math.round(q.y);
+    if (k === 'seed') {
+      const f = { k: w, x: clamp(X + (x > X ? 7 : -7), 12, W - 12), y: Y + 3, key: 'p' + ++S().count };
+      (S().planted[h.id] = S().planted[h.id] || []).push(f);
+      const t = World.plantedThing(h, f);
+      t.spin = 1;
+      h.things.push(t);
+      World.sortThings(h);
+      burst(f.x, f.y - 6, FLOWERS[w].spark, 16, { up: 1.4, glow: true });
+      chime(3);
+      say(`A ${lower(FLOWERS[w].name)} grows here now.`);
+      return use();
+    }
+    if (k === 'totem') {
+      const t = story(w).totem;
+      S().totems[w] = { hab: h.id, x: X, y: Y, does: t.does };
+      burst(X, Y - 10, t.c, 30, { w: 30, up: 1.6, glow: true });
+      chime(4);
+      say(`${t.name}. ${t.effect}`, 5200);
+      return use();
+    }
+    return false;
+  }
+  function feed(b, item) {
+    if (Critters.full(b.d)) {
+      say(`${b.d.name} is full for now.`);
+      return false;
+    }
+    const bag = S().bag;
+    if (!bag[item]) return false;
+    if (--bag[item] <= 0) delete bag[item];
+    UI.hud();
+    Critters.eat(b, item);
+    Save.keep();
+    return true;
+  }
+  // Food nobody ate goes back into the bag when you leave.
+  function tidy(h) {
+    for (const f of h.drops || []) give(f.food, 1, true);
+    h.drops = [];
+  }
+  function lure(h, b) {
+    // does this one smell something?
+    const l = h.drops;
+    if (!l || !l.length || b.act === 'work' || (!b.wild && Critters.full(b.d))) return false;
+    if ((b.smellIn = (b.smellIn || 0) - 1) > 0) return false;
+    b.smellIn = 12;
+    const near = l
+      .filter(f => !f.by || f.by === b)
+      .map(f => [f, Math.hypot(f.x - b.x, f.y - b.y)])
+      .sort((p, q) => p[1] - q[1])[0];
+    if (!near) return false;
+    const [f, d] = near;
+    if (b.act === 'sleep' && d > 60) return false;
+    const bite = () => {
+      if (!l.includes(f)) return;
+      l.splice(l.indexOf(f), 1);
+      Critters.eat(b, f.food);
+    };
+    if (d < 7) {
+      bite();
+      return true;
+    }
+    if (!Critters.go(b, h, f, 'food', bite, CONFIG.creature.smell * (b.wild ? 3 : 1))) return false;
+    f.by = b;
+    Critters.bubble(b, f.food, 2);
+    return true;
+  }
+  function hint(h, b) {
+    // something the player has not opened yet, for curious noses
+    const l = h.finds
+      .filter(f => visible(h, f) && f.kind !== 'burrow')
+      .concat((S().traces[h.id] || { list: [] }).list, (S().forage[h.id] || { list: [] }).list);
+    return l.length
+      ? l.sort((p, q) => (p.seen || 0) - (q.seen || 0) || Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0]
+      : null;
+  }
+  const totemNear = (hab, x, y, does) =>
+    Object.values(S().totems).some(t => t.hab === hab && t.does === does && Math.hypot(t.x - x, t.y - y) < CONFIG.totem.reach);
+  const flowerRest = (h, q) => CONFIG.flowerRestSeconds * (totemNear(h.id, q.x, q.y, 'bloom') ? CONFIG.totem.flowerRest : 1);
+
+  // ---- rain, falling stars, a sudden bloom ----
+  let forced = null;
+  const told = {};
+  function event(id) {
+    if (forced) return forced;
+    const c = CONFIG.event,
+      m = minutes(G.now()),
+      slot = Math.floor(m / c.every),
+      i = Object.keys(HABITATS).indexOf(id);
+    if (hash(slot, i + 40) > c.chance || ((m / c.every) % 1) * c.every > c.lasts) return null;
+    const night = G.hour() > 20.5 || G.hour() < 5;
+    return hash(slot, i + 80) < 0.5 ? 'rain' : night ? 'stars' : 'bloom';
+  }
+  function events(h) {
+    const e = event(h.id),
+      key = h.id;
+    if (e === told[key]) return;
+    const was = told[key];
+    told[key] = e;
+    if (e === 'rain')
+      say(h.snow ? 'Snow comes down thick. Watch who dances and who hides.' : 'Rain is coming in. Watch who dances and who hides.', 4600);
+    if (e === 'stars') {
+      say('Stars are falling. One landed close by.', 4600);
+      addTrace(h, { kind: 'glint', able: undefined, prize: 'light:5' });
+    }
+    if (e === 'bloom') say('Every flower opens at once. It will not last long.', 4600);
+    if (was === 'rain' && S().forage[h.id]) {
+      S().forage[h.id].at -= CONFIG.forage.minutes * 60000;
+    }
+  }
+  let clock = 0;
+  function update(h, dt) {
+    for (const r of h.regions) if (r.gone > 0 && r.gone < 1) r.gone = Math.min(1, r.gone + dt * 0.27);
+    for (const f of h.drops || []) f.fall *= 0.8;
+    if ((clock += dt) < 1) return;
+    clock = 0;
+    grow(h);
+    events(h);
+  }
+
+  // ---- pictures ----
+  function draw(c, f, gx, oy) {
+    const t = G.clock,
+      X = Math.round(f.x) + gx,
+      Y = Math.round(f.y) + oy,
+      spr = p => c.drawImage(p, Math.round(X - p.width / 2), Math.round(Y - p.height + 2)),
+      small = (id, up = 0) => c.drawImage(Sprites.item(id), X - 8, Math.round(Y - 15 - up));
+    if (f.food) return small(f.food, f.fall || 0);
+    if (f.does) return spr(Sprites.mark('totem', f.id));
+    if (f.kind === 'heap') {
+      const k = Math.sin(t * 24) * (t % 3 < 0.8 ? 1 : 0);
+      for (let i = 0; i < 46; i++) {
+        const a = hash(i, 5),
+          y = hash(i, 6) * hash(i, 7);
+        c.fillStyle = ['#a5c75e', '#f2c762', '#d99a48', '#6fa852', '#c96a48'][i % 5];
+        c.fillRect((X - 13 + a * 26 + k * ((i % 3) - 1)) | 0, (Y - y * (13 - Math.abs(a - 0.5) * 14) - 1) | 0, 3, 2);
+      }
+      return;
+    }
+    if (f.kind === 'egg') return spr(Sprites.egg(f.what));
+    if (f.kind === 'burrow') return spr(Sprites.mark('burrow'));
+    if (f.kind === 'secret') return spr(Sprites.mark(f.able));
+    if (f.kind === 'glint') {
+      c.fillStyle = '#fff3c0';
+      c.fillRect(X - 1, Y - 5, 3, 3);
+      return;
+    }
+    small(f.kind, Math.sin(t * 2 + f.x) * 1.5 + 1);
+  }
+  // Small stars over things worth a tap, so that they show at night too.
+  function glow(c, f, gx, oy, halo) {
+    const t = G.clock + f.x,
+      X = Math.round(f.x) + gx,
+      Y = Math.round(f.y) + oy;
+    if (f.kind === 'burrow' || f.food) return;
+    const col = f.does ? STORY[f.id].totem.c : f.kind === 'egg' ? '#ffc27a' : '#ffe9a8';
+    c.globalCompositeOperation = 'lighter';
+    halo(c, X, Y - 9, f.does ? 30 : 20, col, 0.3 + 0.14 * Math.sin(t * 2));
+    c.globalCompositeOperation = 'source-over';
+    if (f.does) return;
+    const k = (t * 0.8) % 2;
+    if (k < 1) {
+      const s = (Math.sin(k * 3.14) * 3) | 0;
+      c.fillStyle = '#fffbe0';
+      const x = X + Math.round(Math.sin(f.x + Math.floor(t * 0.4)) * 7),
+        y = Y - 14;
+      c.fillRect(x - s, y, s * 2 + 1, 1);
+      c.fillRect(x, y - s, 1, s * 2 + 1);
+    }
+  }
+  const teaser = r => {
+    const o = ['egg', 'relic', 'note', 'burrow', 'seed'];
+    return o.find(k => r.holds.some(q => q.startsWith(k)));
+  };
+  const totemsOf = id =>
+    Object.entries(S().totems)
+      .filter(([, t]) => t.hab === id)
+      .map(([k, t]) => Object.assign(t, { id: k }));
+
+  window.Finds = {
+    layout,
+    ruinEgg,
+    shown,
+    take,
+    give,
+    send,
+    itemName,
+    asks,
+    lift,
+    open,
+    led,
+    leadReach,
+    edge,
+    teaseOf,
+    teaser,
+    grow,
+    addTrace,
+    pickFood,
+    putDown,
+    tidy,
+    feed,
+    lure,
+    hint,
+    totemNear,
+    totemsOf,
+    flowerRest,
+    event,
+    update,
+    draw,
+    glow,
+    force: e => {
+      forced = e;
+    },
+    lower,
+  };
+}

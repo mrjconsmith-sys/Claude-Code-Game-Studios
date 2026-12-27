@@ -1,0 +1,9 @@
+// Stands a creature on every node of a habitat's map, to check footing and scale. node tools/stand.js forest out.png [hour]
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), dir = path.resolve(__dirname, '..');
+const [id, out, hr] = process.argv.slice(2);
+(async () => { const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 720, height: 1190 } }); p.on('pageerror', e => console.log('ERR', e.message)); await p.goto('file://' + dir + '/index.html'); await p.waitForFunction(() => window.glade); await p.waitForTimeout(2500);
+  const u = await p.evaluate(([id, hr]) => { const g = glade; g.stop(); g.save.mist[id] = 1; g.jump(id); g.info().cur.mistGone = 1; g.hour(+hr || 11); const cv = document.getElementById('view'), A = CONFIG.highest, B = CONFIG.lowest, WW = CONFIG.worldWidth, o = document.createElement('canvas'); o.width = WW; o.height = B - A; const x = o.getContext('2d'), i = g.info();
+    for (let y = A; ; y += i.VH) { const Y = Math.min(B - i.VH, y); for (let X = 0; X < WW; X += i.VW) { const q = Math.min(WW - i.VW, X); g.pan(q, Y); g.draw(); x.drawImage(cv, q, Y - A); } if (Y === B - i.VH) break; }
+    const K = { forest: ['mossback', 'wickertail'], coastal: ['shellop', 'skerrit'], alpine: ['frostram', 'glimmole'], mesa: ['emberlope', 'sailskink'] }[id], P = ['idle', 'walk', 'sleep', 'happy', 'eat'];
+    Object.entries(i.cur.nodes).forEach(([n, [a, c]], k) => { const f = creaturePaint(K[k % 2], k % 3 ? 'baby' : 'grown', P[k % 5]); x.drawImage(f.frames[2].canvas(), Math.round(a - f.w / 2), Math.round(c - f.foot - A)); x.fillStyle = '#fff'; x.font = '9px sans-serif'; x.fillText(n, a - 6, c - A + 10); }); return o.toDataURL(); }, [id, hr]);
+  fs.writeFileSync(out, Buffer.from(u.split(',')[1], 'base64')); await b.close(); })();

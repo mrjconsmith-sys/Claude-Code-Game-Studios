@@ -1,0 +1,467 @@
+'use strict';
+// Builds a habitat from the artist's data and answers questions about it:
+// where can one stand, how does one get there, what is under the mist.
+{
+  const { mk, dist } = G,
+    ready = {},
+    blooms = {};
+  const DEEP_AT = () => (typeof DEEP_TOP === 'number' ? DEEP_TOP : 496) + 12;
+  const bloomFrames = kind => blooms[kind] || (blooms[kind] = [0, 0.2, 0.4, 0.6, 0.8, 1].map(o => bloomFrame(FLOWERS[kind], o).canvas()));
+
+  // ---- building ----
+  function build(id) {
+    if (ready[id]) return ready[id];
+    const h = HABITATS[id],
+      r = h.paint(),
+      v = ((Paint.climbs = []), LEVELS[id]());
+    r.things = r.things.filter(t => !v.drop || !v.drop(t)).concat(v.things);
+    const deep = deepPaint(v.deep);
+    for (const t of r.things) contactShadow(t, r.ground, deep);
+    const ruinAt = v.ruin || h.ruin;
+    r.ground.shade(ruinAt.x + 3, ruinAt.y - 3, 46, 8);
+    const out = {
+      ...h,
+      ruin: { ...h.ruin, ...v.ruin },
+      id,
+      far: r.far.canvas(),
+      mid: r.mid.canvas(),
+      ground: r.ground.canvas(),
+      groundY: r.ground.oy || 0,
+      deepC: deep.canvas(),
+      pool: v.deep.pool,
+      gap: v.deep.gap,
+      wet: v.water,
+      nodes: { ...v.nodes },
+      links: v.links.slice(),
+    };
+    out.paths = v.links.filter(l => v.nodes[l[0]] && v.nodes[l[1]]).map(l => pathOf(l, v.nodes, out));
+    out.paths.forEach((p, i) => (p.i = i));
+    out.isWater = v.isWater || waterMap(r.ground, out);
+    out.things = r.things.map((t, i) => {
+      const base = t.p.canvas(),
+        frames = [base];
+      if (t.sway)
+        for (const s of [-2, -1, 1, 2]) {
+          const c = mk(t.w, t.h),
+            g = c.getContext('2d');
+          for (let y = 0; y < t.h; y++) g.drawImage(base, 0, y, t.w, 1, Math.round(s * Math.pow(1 - y / t.h, 1.4) * t.sway), y, t.w, 1);
+          frames.push(c);
+        }
+      const o = { ...t, frames, glowC: t.glowPaint && t.glowPaint.canvas(), px: t.p, ph: i * 1.7, shake: 0 };
+      delete o.p;
+      delete o.glowPaint;
+      return o;
+    });
+    out.masses = out.things.filter(t => t.mass && !t.deep);
+    (r.spots || []).concat(v.spots || []).forEach(([k, x, y, z, dp], i) => out.things.push(flowerThing(k, x, y, z, !!dp, id + i)));
+    for (const f of G.save.planted[id] || []) out.things.push(plantedThing(out, f));
+    const broken = ruinPaint(id, false)[0].canvas(),
+      [wp, wg] = ruinPaint(id, true);
+    out.things.push({
+      x: out.ruin.x,
+      y: out.ruin.y,
+      z: out.ruin.z,
+      w: 96,
+      h: 124,
+      ruin: true,
+      frames: [broken],
+      whole: wp.canvas(),
+      wholeGlow: wg.canvas(),
+      shake: 0,
+      ph: 0,
+      rise: G.save.ruin[id] ? 1 : 0,
+    });
+    sortThings(out);
+    out.regions = makeRegions(id, v, out);
+    out.mistGone = 0; // tools set this to 1 to look at the land without any mist
+    out.start = v.start || startOf(out);
+    out.wisps = [];
+    for (let i = 0; i < CONFIG.wisps; i++) out.wisps.push({ at: null, to: null, k: 0, trail: [] });
+    ready[id] = out;
+    Finds.layout(out);
+    return out;
+  }
+  function contactShadow(t, ground, deep) {
+    if (t.noShade || (t.z && !t.mass && !t.deep)) return;
+    if (t.mass) {
+      if (t.foot) ground.shade(t.foot[0] + 5, Math.round(t.z) + 4, t.foot[1] | 0, 7);
+      return;
+    }
+    let l = t.w,
+      m = 0;
+    for (let y = t.h - 14; y < t.h; y++)
+      for (let x = 0; x < t.w; x++)
+        if (t.p.has(x, y)) {
+          l = Math.min(l, x);
+          m = Math.max(m, x);
+        }
+    if (m > l) (t.deep ? deep : ground).shade(t.x - t.w / 2 + (l + m) / 2 + 3, t.y - 5, (m - l) / 2 + 5, Math.max(3, Math.min(10, (m - l) / 7)));
+  }
+  // A link as a line of points a creature can follow. A fourth entry {pts} gives the line itself.
+  function pathOf([from, to, kind, how], nodes, out) {
+    const a = nodes[from],
+      b = nodes[to];
+    let pts = [a.slice(0, 2)];
+    if (how && how.pts) pts = pts.concat(how.pts.map(p => p.slice(0, 2)));
+    else {
+      if (kind === 'climb' && Paint.climbs.length) {
+        let best = null,
+          bd = 1e9;
+        for (const c of Paint.climbs)
+          for (const q of [c, [c[1], c[0]]]) {
+            const d = dist(a, q[0]) + dist(b, q[1]);
+            if (d < bd) {
+              bd = d;
+              best = q;
+            }
+          }
+        if (bd < 90) pts.push(...best);
+        out.worst = Math.max(out.worst || 0, bd);
+      }
+      const sag = typeof how === 'number' ? how : how && how.sag;
+      if (sag)
+        for (let i = 1; i < 12; i++) {
+          const t = i / 12;
+          pts.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t) + Math.sin(t * Math.PI) * sag]);
+        }
+    }
+    pts.push(b.slice(0, 2));
+    pts = pts.filter((p, i) => !i || dist(p, pts[i - 1]) > 0.5);
+    if (pts.length < 2) pts.push(b.slice(0, 2));
+    const at = [0];
+    for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + dist(pts[i - 1], pts[i]));
+    return { from, to, kind, pts, at, len: Math.max(1, at[at.length - 1]) };
+  }
+  const flowerThing = (kind, x, y, z, deep, key) => ({
+    x,
+    y,
+    z,
+    deep,
+    w: 34,
+    h: 40,
+    flower: kind,
+    key,
+    frames: bloomFrames(kind),
+    shake: 0,
+    spin: 0,
+    ph: (x * 7 + y) % 9,
+  });
+  const plantedThing = (h, f) => ({ ...flowerThing(f.k, f.x, f.y, standZ(h, f.x, f.y) + 0.1, isDeep(f.y), f.key), planted: true });
+  const sortThings = h => h.things.sort((a, b) => (a.z ?? a.y) - (b.z ?? b.y));
+  function startOf(h) {
+    const r = h.regions[0],
+      n = Object.values(h.nodes).filter(([x, y]) => inside(r, x, y) && !isDeep(y));
+    if (!n.length) return [190, 380];
+    const mid = [n.reduce((s, p) => s + p[0], 0) / n.length, CONFIG.homeY];
+    return n.sort((a, b) => dist(a, mid) - dist(b, mid))[0].slice(0, 2);
+  }
+  // Remembers roughly where the ground has water, in squares of eight pixels.
+  function waterMap(ground, h) {
+    const set = new Set(),
+      y0 = Math.max(h.waterY[0], HZ + 24),
+      y1 = Math.min(h.waterY[1], DEEP_AT() - 12);
+    for (let y = y0; y < y1; y += 8) for (let x = 0; x < W; x += 8) if (!ground.has(x, y)) set.add((x >> 3) + ',' + (y >> 3));
+    const [px, py, rx, ry] = h.pool;
+    return (x, y) => set.has((x >> 3) + ',' + (y >> 3)) || Math.hypot((x - px) / rx, (y - py) / ry) < 1;
+  }
+
+  // ---- regions and mist ----
+  function makeRegions(id, v, h) {
+    let list = v.regions;
+    if (!list || !list.length) {
+      // no regions yet: cut the habitat up by height and side
+      const m = CONFIG.mistStartsAt,
+        a = CONFIG.highest,
+        b = CONFIG.lowest,
+        d = DEEP_AT();
+      list = [
+        { x0: 0, y0: -40, x1: m, y1: d },
+        { x0: m, y0: 236, x1: W + 40, y1: d },
+        { x0: 262, y0: -40, x1: W + 40, y1: 236 },
+        { x0: -40, y0: d, x1: 285, y1: b },
+        { x0: -40, y0: a + 60, x1: 270, y1: -40 },
+        { x0: 285, y0: d, x1: W + 40, y1: b },
+        { x0: 270, y0: a + 60, x1: W + 40, y1: -40 },
+      ].map((r, i) => ({ id: 'r' + i, ...r }));
+    }
+    list = list.flatMap((r, i) => {
+      // a very wide mist becomes two, the side nearer the way in first
+      const most = CONFIG.mistWidest;
+      if (!i || r.open || r.x1 - r.x0 <= most) return [r];
+      const m = (r.x0 + r.x1) / 2,
+        a = { ...r, x1: m },
+        b = { ...r, x0: m },
+        two = h.gap === undefined || h.gap < m ? [a, b] : [b, a];
+      return [
+        two[0],
+        {
+          ...two[1],
+          id: (r.id || 'r' + i) + '-far',
+          name: r.name && r.name.replace(/^The /, 'Beyond the ') + (/^The /.test(r.name) ? '' : ', the far side'),
+        },
+      ];
+    });
+    const S = STORY[id],
+      entries = S.mists.map((m, i) => ({ ...m, holds: m.holds.slice(), n: i + 1 })),
+      first = r => inside(r, h.ruin.x, h.ruin.y - 6);
+    list = list.map((r, i) => ({ ...r, id: r.id || 'r' + i, name: r.name || S.names[i] || 'The far mist', i, home: i === 0 || !!r.open, gone: 0 }));
+    const fogs = list.filter(r => !r.home),
+      ruined = fogs.find(first);
+    if (ruined) {
+      ruined.ruin = true;
+      fogs.splice(fogs.indexOf(ruined), 1);
+      fogs.unshift(ruined);
+    }
+    fogs.forEach((r, i) => {
+      const e = entries[i];
+      r.n = i + 1;
+      r.lift = e ? { ...e.lift } : { by: ['light', 'lead'][i % 2] };
+      r.holds = e ? e.holds : ['seed:' + h.day];
+      if (r.ruin && r.lift.by === 'ruin') r.lift = { by: 'light' };
+    });
+    if (fogs.length) for (const e of entries.slice(fogs.length)) fogs[fogs.length - 1].holds.push(...e.holds); // fewer regions than planned: nothing is lost
+    for (const r of list) if (isOpen(id, r)) r.gone = 1;
+    return list;
+  }
+  const inside = (r, x, y) => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1;
+  const isOpen = (id, r) => r.home || !!(G.save.open[id] || {})[r.id] || !!(r.ruin && G.save.mist[id]);
+  // The closed region that covers a place, or null.
+  function mistAt(h, x, y) {
+    if (h.mistGone >= 1) return null;
+    let shut = null;
+    for (const r of h.regions)
+      if (inside(r, x, y)) {
+        if (r.gone > 0.5) return null;
+        shut = shut || r;
+      }
+    return shut;
+  }
+  const isDeep = y => y > DEEP_AT();
+  const levelOf = y => (isDeep(y) ? 'deep' : y < HZ - 14 ? 'high' : 'ground');
+
+  // ---- finding the way ----
+  function at(p, s) {
+    // a place along a path: [x, y, slope x, slope y]
+    s = clamp(s, 0, p.len);
+    let i = 1;
+    while (i < p.at.length - 1 && p.at[i] < s) i++;
+    const a = p.pts[i - 1],
+      b = p.pts[i],
+      L = Math.max(0.01, p.at[i] - p.at[i - 1]),
+      u = clamp((s - p.at[i - 1]) / L);
+    return [lerp(a[0], b[0], u), lerp(a[1], b[1], u), (b[0] - a[0]) / L, (b[1] - a[1]) / L];
+  }
+  function usable(h, p) {
+    const a = p.pts[0],
+      b = p.pts[p.pts.length - 1],
+      m = at(p, p.len / 2);
+    return !mistAt(h, a[0], a[1]) && !mistAt(h, b[0], b[1]) && (p.kind === 'burrow' || !mistAt(h, m[0], m[1]));
+  }
+  // The nearest place on any open path. Steep parts are no place to be set down.
+  function nearest(h, x, y, o = {}) {
+    let best = null,
+      bd = 1e9;
+    for (const p of h.paths) {
+      if (p.kind === 'burrow' || (!o.all && !usable(h, p))) continue;
+      for (let i = 1; i < p.pts.length; i++) {
+        const a = p.pts[i - 1],
+          b = p.pts[i],
+          dx = b[0] - a[0],
+          dy = b[1] - a[1],
+          L2 = dx * dx + dy * dy || 1,
+          steep = Math.abs(dy) > Math.abs(dx) * 1.6;
+        let u = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / L2);
+        if (steep && !o.steep) u = u < 0.5 ? 0 : 1;
+        const X = a[0] + dx * u,
+          Y = a[1] + dy * u,
+          d = Math.hypot(X - x, (Y - y) * 1.15);
+        if (d < bd) {
+          bd = d;
+          best = { li: p.i, s: p.at[i - 1] + (p.at[i] - p.at[i - 1]) * u, x: X, y: Y, d };
+        }
+      }
+    }
+    return best;
+  }
+  // The way between two places on paths: a list of { li, a, b }, or null. from and to are { li, s }.
+  function route(h, from, to) {
+    if (from.li === to.li) return [{ li: from.li, a: from.s, b: to.s }];
+    const A = h.paths[from.li],
+      B = h.paths[to.li],
+      cost = {},
+      via = {},
+      open = new Set();
+    const reach = (n, c, v) => {
+      if (cost[n] === undefined || c < cost[n]) {
+        cost[n] = c;
+        via[n] = v;
+        open.add(n);
+      }
+    };
+    reach(A.from, from.s, { li: A.i, a: from.s, b: 0 });
+    reach(A.to, A.len - from.s, { li: A.i, a: from.s, b: A.len });
+    while (open.size) {
+      let n = null;
+      for (const k of open) if (n === null || cost[k] < cost[n]) n = k;
+      open.delete(n);
+      for (const p of h.paths) {
+        if ((p.from !== n && p.to !== n) || !usable(h, p)) continue;
+        const fwd = p.from === n;
+        reach(fwd ? p.to : p.from, cost[n] + (p.kind === 'burrow' ? 30 : p.len), { li: p.i, a: fwd ? 0 : p.len, b: fwd ? p.len : 0, prev: n });
+      }
+    }
+    const a = cost[B.from] === undefined ? 1e9 : cost[B.from] + to.s,
+      b = cost[B.to] === undefined ? 1e9 : cost[B.to] + B.len - to.s;
+    if (Math.min(a, b) >= 1e9) return null;
+    const out = [{ li: B.i, a: a <= b ? 0 : B.len, b: to.s }];
+    let n = a <= b ? B.from : B.to;
+    while (n) {
+      const v = via[n];
+      out.unshift({ li: v.li, a: v.a, b: v.b });
+      n = v.prev;
+    }
+    return out.filter(l => Math.abs(l.a - l.b) > 0.2);
+  }
+  const routeLength = r => r.reduce((s, l) => s + Math.abs(l.a - l.b), 0);
+  function anywhere(h, level) {
+    // some place on an open, gentle path; prefers a level
+    const ps = h.paths.filter(p => p.kind !== 'burrow' && p.kind !== 'climb' && usable(h, p));
+    if (!ps.length) return null;
+    let best = null;
+    for (let i = 0; i < 6; i++) {
+      const p = G.any(ps),
+        s = Math.random() * p.len,
+        q = at(p, s),
+        o = { li: p.i, s, x: q[0], y: q[1] };
+      if (Math.abs(q[3]) > 0.8) continue;
+      if (levelOf(q[1]) === level) return o;
+      best = best || o;
+    }
+    return best;
+  }
+  // Standing places inside a region, always in the same order for the same land.
+  function spots(h, r) {
+    const list = [];
+    for (const p of h.paths) {
+      if (p.kind === 'burrow' || p.kind === 'climb') continue;
+      for (let s = Math.min(14, p.len / 2); s <= p.len; s += 22) {
+        const q = at(p, s);
+        if (
+          Math.abs(q[3]) < 0.75 &&
+          q[0] > 16 &&
+          q[0] < W - 16 &&
+          inside(r, q[0], q[1]) &&
+          !h.regions.some(o => o !== r && o.i < r.i && inside(o, q[0], q[1]))
+        )
+          list.push([Math.round(q[0]), Math.round(q[1])]);
+      }
+    }
+    if (!list.length) for (const n of Object.values(h.nodes)) if (inside(r, n[0], n[1])) list.push(n.slice(0, 2));
+    if (!list.length) {
+      const q = nearest(h, clamp((r.x0 + r.x1) / 2, 20, W - 20), (r.y0 + r.y1) / 2, { all: true });
+      if (q) list.push([Math.round(q.x), Math.round(q.y)]);
+    }
+    return list;
+  }
+  // Takes the free spot that a word points at, keeping clear of those already taken.
+  function spot(h, r, word, taken, gap = 34) {
+    const l = spots(h, r);
+    if (!l.length) return null;
+    const from = (G.word(h.id + word) * l.length) | 0;
+    let best = l[from],
+      far = -1;
+    for (let i = 0; i < l.length; i++) {
+      const p = l[(from + i * 7) % l.length],
+        d = taken.reduce((m, t) => Math.min(m, dist(t, p)), 1e9);
+      if (d > gap) {
+        best = p;
+        break;
+      }
+      if (d > far) {
+        far = d;
+        best = p;
+      }
+    }
+    taken.push(best);
+    return best;
+  }
+  // How far forward something standing here is drawn: in front of the crag that carries it.
+  function standZ(h, x, y) {
+    let z = y;
+    for (const m of h.masses) {
+      const X = x - m.x + m.w / 2,
+        Y = y - m.y + m.h;
+      if (X < 0 || Y < -2 || X >= m.w || Y >= m.h) continue;
+      for (let k = 0; k < 7; k += 3)
+        if (m.px.has(X + m.px.ox, Y + k + m.px.oy)) {
+          z = Math.max(z, m.z + 0.35);
+          break;
+        }
+    }
+    return z;
+  }
+  const nearWater = (h, x, y, r = 34) => {
+    for (const [i, j] of [
+      [0, 0],
+      [r, 0],
+      [-r, 0],
+      [0, r],
+      [0, -r],
+      [r * 0.7, -r * 0.7],
+      [-r * 0.7, -r * 0.7],
+    ])
+      if (h.isWater(x + i, y + j)) return true;
+    return false;
+  };
+  const flowersNear = (h, x, y, r = 46) => h.things.filter(t => t.flower && Math.abs(t.x - x) < r && Math.abs(t.y - y) < r * 0.8);
+
+  function thumb(id) {
+    const h = ready[id],
+      c = document.querySelector(`[data-h=${id}] canvas`),
+      g = c.getContext('2d'),
+      x0 = { forest: 130, coastal: 240, alpine: 170, mesa: 175 }[id],
+      y0 = 170;
+    c.width = 132;
+    c.height = 96;
+    const k = 0.62;
+    g.scale(k, k);
+    g.imageSmoothingEnabled = true;
+    const s = g.createLinearGradient(0, 0, 0, 110);
+    s.addColorStop(0, h.sky.top);
+    s.addColorStop(0.7, h.sky.mid);
+    s.addColorStop(1, h.sky.hor);
+    g.fillStyle = s;
+    g.fillRect(0, 0, 300, 300);
+    g.drawImage(h.far, -x0 * 0.3, -y0);
+    g.drawImage(h.mid, -x0 * 0.5, -y0);
+    g.fillStyle = h.water;
+    g.fillRect(0, h.waterY[0] - y0, 300, 200);
+    g.drawImage(h.ground, -x0, h.groundY - y0);
+    for (const t of h.things) if (!t.flower && !t.ruin && !t.deep) g.drawImage(t.frames[0], t.x - t.w / 2 - x0, t.y - t.h - y0);
+  }
+
+  window.World = {
+    build,
+    thumb,
+    ready,
+    at,
+    nearest,
+    route,
+    routeLength,
+    anywhere,
+    usable,
+    spots,
+    spot,
+    standZ,
+    mistAt,
+    inside,
+    isOpen,
+    isDeep,
+    levelOf,
+    nearWater,
+    flowersNear,
+    plantedThing,
+    sortThings,
+    pathOf,
+  };
+}

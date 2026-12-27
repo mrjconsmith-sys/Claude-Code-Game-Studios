@@ -1,0 +1,175 @@
+'use strict';
+// Eggs: each wants a certain warmth and a certain kind of place. It shows you how it feels; you find it a spot.
+{
+  const E = () => CONFIG.egg;
+  // How warm a place is, 0 cold to 1 hot. Height, hour, water, flowers, a hearth stone and a warm friend all count.
+  function warmthAt(h, x, y, hour = G.hour()) {
+    const w = CONFIG.warmth,
+      lv = World.levelOf(y),
+      day = hour > 8 && hour < 18;
+    let v = w.habitat[h.id] || 0.5;
+    if (lv === 'high') v += w.high;
+    if (lv === 'deep') v += w.deep;
+    else v += day ? w.day : hour > 20 || hour < 6 ? w.night : 0;
+    if (World.nearWater(h, x, y)) v += w.water;
+    if (World.flowersNear(h, x, y).length) v += w.flowers;
+    if (Finds.totemNear(h.id, x, y, 'warm')) v += w.hearth;
+    if ((Critters.herds[h.id] || []).some(b => !b.wild && b.sp.able === 'warm' && Math.hypot(b.x - x, b.y - y) < 60)) v += w.ember;
+    return clamp(v, 0.05, 0.98);
+  }
+  function likes(h, e) {
+    // 0, 1 or 2 wishes met
+    const want = SPECIES[e.sp].egg;
+    let n = World.levelOf(e.y) === want.level ? 1 : 0;
+    if (!want.near) n += n;
+    else if (want.near === 'water' ? World.nearWater(h, e.x, e.y) : World.flowersNear(h, e.x, e.y).length > 0) n++;
+    return n;
+  }
+  const feels = e => {
+    const d = e.warm - SPECIES[e.sp].egg.warm;
+    return Math.abs(d) <= E().band ? 'right' : d < 0 ? 'cold' : 'hot';
+  };
+  const isReady = e => e.grow >= 1;
+  function speed(h, e) {
+    return (feels(e) === 'right' ? 1 : E().poor) * lerp(1, E().likedPlace, likes(h, e) / 2);
+  }
+
+  function grow(h, e, seconds, away) {
+    const at = warmthAt(h, e.x, e.y),
+      k = 1 - Math.exp(-E().drift * seconds);
+    e.warm = lerp(e.warm, at, k);
+    let v = speed(h, e);
+    if (away) v = Math.max(v, CONFIG.creature.awayCaredFor); // kind to eggs left alone
+    const was = isReady(e);
+    e.grow = Math.min(1, e.grow + (v * seconds) / (E().minutes * 60));
+    if (!was && isReady(e)) {
+      e.told = 0;
+      Save.keep();
+      return true;
+    }
+    return false;
+  }
+  let clock = 0;
+  function update(dt) {
+    if ((clock += dt) < 0.5) return;
+    const s = clock;
+    clock = 0;
+    for (const e of G.save.eggs) {
+      const h = World.ready[e.hab];
+      if (!h || (G.held && G.held.egg === e)) continue;
+      if (grow(h, e, s)) UI.say(`The egg in ${G.placeName(h.id)} is ready. Tap it.`, 5200);
+    }
+  }
+  // The words an egg gives you. First how it feels, then where it leans.
+  function mood(h, e) {
+    const f = feels(e),
+      want = SPECIES[e.sp].egg,
+      lv = World.levelOf(e.y),
+      n = likes(h, e),
+      warm = { cold: 'It shivers. Too cold here.', hot: 'It rocks and steams. Too warm here.', right: 'It hums. The warmth is just right.' }[f];
+    const lean =
+      lv !== want.level
+        ? {
+            high: 'It leans toward the heights.',
+            deep: 'It leans down, toward the dark.',
+            ground: lv === 'high' ? 'It leans down, toward the open ground.' : 'It leans up, toward daylight.',
+          }[want.level]
+        : n < 2
+          ? want.near === 'water'
+            ? 'It turns to the sound of water.'
+            : 'It turns toward the scent of flowers.'
+          : 'It loves this spot.';
+    return isReady(e) ? 'Cracks run over the shell. Tap it gently.' : warm + ' ' + lean;
+  }
+  const leanOf = (h, e) => {
+    const want = SPECIES[e.sp].egg.level,
+      lv = World.levelOf(e.y);
+    if (lv === want) return 0;
+    return want === 'high' || (lv === 'deep' && want === 'ground') ? -1 : 1;
+  };
+  function rub(e, way) {
+    e.warm = clamp(e.warm + way * E().touch, 0.02, 0.98);
+    e.shake = 1;
+    Sound.chime(way > 0 ? 2 : 0, 0.6);
+    G.burst(e.x, e.y - 12, way > 0 ? '#ffb066' : '#cfeaff', 7, { up: way > 0 ? 1 : 0.3, w: 14, glow: way > 0 });
+    Save.keep();
+  }
+  function tap(e) {
+    if (!isReady(e)) {
+      e.shake = 1;
+      Sound.chime(1, 0.5);
+      return UI.eggSheet(e);
+    }
+    e.taps = (e.taps || 0) + 1;
+    e.shake = 1.6;
+    Sound.chime(e.taps);
+    G.burst(e.x, e.y - 10, '#fff2cc', 10, { v: 2, up: 1.4 });
+    if (e.taps >= E().taps) hatch(e);
+  }
+  function hatch(e) {
+    const h = World.build(e.hab);
+    G.save.eggs.splice(G.save.eggs.indexOf(e), 1);
+    const n = likes(h, e),
+      d = Critters.newData(e.sp, e.x, e.y, { hab: e.hab, trait: null });
+    d.bond = n; // a well kept egg starts out fonder of you
+    const b = Critters.join(d, h);
+    b.act = 'happy';
+    b.pose = 'happy';
+    b.t = 6;
+    b.nextMoment = 9;
+    b.stir = 240; // too much to see to go straight to bed, even at the wrong hour
+    G.burst(e.x, e.y - 10, '#fff2cc', 40, { w: 20, v: 3, up: 2.2, glow: true });
+    [0, 2, 3, 5].forEach((c, i) => setTimeout(() => Sound.chime(c), i * 140));
+    UI.nameSheet(b, `${/^[AEIOU]/.test(b.sp.name) ? 'An' : 'A'} ${b.sp.name} has hatched.`);
+    Save.keep();
+  }
+  function add(sp, hab, x, y) {
+    const h = World.build(hab),
+      q = World.nearest(h, x, y, { all: true }) || { x, y };
+    const e = {
+      id: 'e' + ++G.save.count,
+      sp,
+      hab,
+      x: Math.round(q.x),
+      y: Math.round(q.y),
+      warm: SPECIES[sp].egg.warm + (SPECIES[sp].egg.warm > 0.4 ? -1 : 1) * E().found,
+      grow: 0,
+      taps: 0,
+    };
+    G.save.eggs.push(e);
+    G.save.met[sp] = G.save.met[sp] || 0;
+    Save.keep();
+    return e;
+  }
+  const here = id => G.save.eggs.filter(e => e.hab === id);
+
+  function draw(c, e, gx, oy) {
+    const p = Sprites.egg(e.sp),
+      h = G.cur,
+      t = G.clock;
+    e.shake = (e.shake || 0) * 0.9;
+    const f = feels(e),
+      ready = isReady(e);
+    const wob =
+        Math.sin(t * 38) * e.shake * 2 +
+        (ready
+          ? Math.sin(t * 20) * (t % 2 < 0.5 ? 1.4 : 0)
+          : f === 'cold'
+            ? Math.sin(t * 34) * (t % 3 < 0.6 ? 0.8 : 0)
+            : f === 'hot'
+              ? Math.sin(t * 3) * 2
+              : 0),
+      lean = leanOf(h, e) * (t % 4 < 1.4 ? 1 : 0);
+    const x = Math.round(e.x - p.width / 2 + wob + gx),
+      y = Math.round(e.y - p.height + 2 + oy + (lean < 0 ? -2 : lean > 0 ? 1 : 0));
+    c.fillStyle = 'rgba(60,40,40,.35)';
+    c.fillRect(Math.round(e.x) - 8 + gx, Math.round(e.y) - 1 + oy, 16, 3);
+    c.drawImage(p, x, y);
+    if (ready) {
+      c.fillStyle = '#4b3340';
+      const n = 3 + (e.taps || 0) * 3;
+      for (let i = 0; i < n; i++) c.fillRect(x + 3 + i, (y + p.height * 0.45 + (i % 2) * 2) | 0, 1, 2);
+    }
+  }
+  window.Eggs = { warmthAt, likes, feels, isReady, grow, update, mood, rub, tap, hatch, add, here, draw, leanOf };
+}

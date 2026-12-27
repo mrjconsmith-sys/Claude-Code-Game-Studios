@@ -1,0 +1,316 @@
+'use strict';
+// Touch and keys. A quick swipe looks around, a tap says hello, holding something for a moment picks it up.
+{
+  const cv = G.$('view'),
+    px = () => G.VW / cv.getBoundingClientRect().width; // art pixels per screen pixel
+  let ptr = null,
+    holding = 0,
+    lastTap = { t: 0, x: 0, y: 0 };
+
+  // ---- what is under a finger ----
+  function targets(wx, wy) {
+    // everything small that can be tapped, nearest first
+    const h = G.cur,
+      reach = Math.max(12, CONFIG.touch.reach * px()),
+      l = [],
+      add = (kind, q, x, y, r, bonus = 0) => {
+        const d = Math.hypot(x - wx, y - wy) / r;
+        if (d < 1) l.push({ kind, q, d: d - bonus });
+      };
+    for (const b of Critters.herd(h.id)) {
+      if (b.gone && !b.moment) continue;
+      const s = Sprites.creature(b.d.sp, Critters.stageOf(b.d), b.pose);
+      add('beast', b, b.x, b.y - b.hop - s.foot * 0.42, Math.max(reach, s.foot * 0.6), 0.25);
+      if (b.moment) add('beast', b, b.x, Critters.headOf(b) - 14, reach, 0.5);
+    }
+    for (const e of Eggs.here(h.id)) add('egg', e, e.x, e.y - 9, reach, 0.25);
+    for (const f of Finds.shown(h)) add('find', f, f.x, f.y - 8, reach, 0.1);
+    const F = G.save.forage[h.id];
+    if (F) for (const f of F.list) add('food', f, f.x, f.y - 7, reach);
+    for (const t of Finds.totemsOf(h.id)) add('totem', t, t.x, t.y - 9, reach);
+    for (const q of h.things) if (q.flower && !World.mistAt(h, q.x, q.y)) add('flower', q, q.x, q.y - FLOWERS[q.flower].h + 2, Math.max(17, reach));
+    return l.filter(t => t.kind === 'beast' || !World.mistAt(h, t.q.x, t.q.y - 4)).sort((a, b) => a.d - b.d);
+  }
+  function thingAt(wx, wy) {
+    const h = G.cur;
+    for (let i = h.things.length; i--;) {
+      const q = h.things[i];
+      if (q.flower || (!q.tap && !q.ruin) || (q.deep !== undefined && q.deep !== World.isDeep(wy))) continue;
+      const lx = (wx - q.x + q.w / 2) | 0,
+        ly = (wy - q.y + q.h) | 0;
+      if (lx < 0 || ly < 0 || lx >= q.w || ly >= q.h) continue;
+      if (q.ruin ? Math.abs(wx - q.x) < 36 && ly > 26 : q.px.has(lx + q.px.ox, ly + q.px.oy)) return q;
+    }
+    return null;
+  }
+
+  // ---- tapping ----
+  function tap(cx, cy) {
+    const [wx, wy] = G.toWorld(cx, cy),
+      h = G.cur,
+      now = performance.now(),
+      twice = now - lastTap.t < CONFIG.doubleTapMs && Math.hypot(cx - lastTap.x, cy - lastTap.y) < 34,
+      first = lastTap.on;
+    lastTap = { t: twice ? 0 : now, x: cx, y: cy };
+    UI.closeSheet();
+    let t = targets(wx, wy)[0];
+    if (twice && first && first.kind === 'flower') t = first;
+    lastTap.on = t;
+    if (t) {
+      if (t.kind === 'beast') return Critters.greet(t.q);
+      if (t.kind === 'egg') return Eggs.tap(t.q);
+      if (t.kind === 'food') return Finds.pickFood(h, t.q);
+      if (t.kind === 'find') return Finds.take(h, t.q);
+      if (t.kind === 'totem') return UI.totemSheet(t.q);
+      return flower(t.q, twice);
+    }
+    const r = World.mistAt(h, wx, wy);
+    if (r) return UI.mistSheet(r);
+    const q = thingAt(wx, wy);
+    if (!q) {
+      if (h.isWater(wx, wy)) {
+        G.burst(wx, wy, '#dffcff', 9, { v: 1.8, up: 1.1, g: 0.06 });
+        Sound.chime(0, 0.5);
+      }
+      return;
+    }
+    if (q.ruin) return UI.ruinSheet();
+    touch(q, wx, wy);
+  }
+  function flower(q, twice) {
+    const F = FLOWERS[q.flower],
+      s = G.save;
+    q.shake = 0.6;
+    if (!twice) return UI.nudge();
+    if (Render.resting(q)) return UI.say(`This ${F.name.toLowerCase()} is resting. Its light comes back soon.`);
+    if (q.open < 0.7) return UI.say(F.by === 'day' ? `${F.name} is asleep. It opens with the sun.` : `${F.name} is asleep. It opens after dark.`);
+    q.spin = 1.05;
+    s.rest[q.key] = G.now() + Finds.flowerRest(G.cur, q) * 1000 + 1000;
+    s.light++;
+    const w = (s.wakes[G.cur.id] = s.wakes[G.cur.id] || {});
+    w[F.by] = (w[F.by] || 0) + 1;
+    UI.hint(false);
+    G.burst(q.x, q.y - F.h, F.spark, 22, { v: 2.4, up: 1.7, glow: true });
+    Sound.chime(s.light % 6);
+    UI.fly(q.x, q.y - F.h, 'light', () => UI.hud(true), F.spark);
+    Critters.flowerWoken(G.cur, q);
+    Save.keep();
+  }
+  function touch(q, wx, wy) {
+    // leaves fall, crystals ring
+    q.shake = 1;
+    const b = G.burst,
+      c = Sound.chime;
+    if (q.tap === 'leaves') b(wx, wy, q.leaf || G.cur.leaf, 9, { w: 26, h: 14, up: 0.1, g: 0.012, v: 0.8 });
+    else if (q.tap === 'snow') b(wx, wy, '#ffffff', 18, { w: 24, up: 0.1, g: 0.04 });
+    else if (q.tap === 'spores') {
+      b(q.x, q.y - 18, q.halo ? q.halo[3] : '#9cf0dc', 20, { w: 22, up: 1, g: -0.004, glow: true });
+      c(3, 0.7);
+    } else if (q.tap === 'crystal') {
+      b(q.x, q.y - 22, q.halo ? q.halo[3] : '#d8f4ff', 12, { w: 16, glow: true });
+      c(5, 0.9);
+      setTimeout(() => c(2, 0.6), 120);
+    } else b(wx, wy, '#cbb8a4', 5, { up: 0.3, g: 0.06 });
+  }
+
+  // ---- carrying ----
+  function pick(what) {
+    G.held = { ...what, cx: 0, cy: 0 };
+    if (navigator.vibrate)
+      try {
+        navigator.vibrate(12);
+      } catch (e) {}
+    UI.closeSheet();
+    Sound.chime(1, 0.5);
+  }
+  function carry(cx, cy) {
+    const q = G.held;
+    q.cx = cx;
+    q.cy = cy;
+    [q.x, q.y] = G.toWorld(cx, cy - 24);
+    q.to = World.nearest(G.cur, q.x, q.y + 10);
+  }
+  function drop(ok) {
+    const q = G.held,
+      h = G.cur;
+    G.held = null;
+    if (!q || !ok) return;
+    const p = q.to;
+    if (q.beast) {
+      Critters.setDown(q.beast, h, q.x, q.y + 10);
+      Finds.led(h, q.beast);
+    } else if (q.egg && p) {
+      q.egg.x = Math.round(p.x);
+      q.egg.y = Math.round(p.y);
+      q.egg.shake = 1;
+      UI.eggSheet(q.egg);
+      Save.keep();
+    } else if (q.totem && p) {
+      q.totem.x = Math.round(p.x);
+      q.totem.y = Math.round(p.y);
+      Save.keep();
+    } else if (q.item) Finds.putDown(h, q.item, q.x, q.y + 8);
+  }
+  function begin(e) {
+    const t = targets(...G.toWorld(e.clientX, e.clientY)).find(
+      t => (t.kind === 'beast' && !t.q.wild && !t.q.work && !t.q.gone) || (t.kind === 'egg' && !Eggs.isReady(t.q)) || t.kind === 'totem',
+    );
+    clearTimeout(holding);
+    if (t)
+      holding = setTimeout(() => {
+        if (!ptr || ptr.moved > CONFIG.touch.slop) return;
+        pick({ [t.kind]: t.q });
+        carry(ptr.last, ptr.lastY);
+        ptr.moved = 99;
+      }, CONFIG.touch.holdMs);
+  }
+  cv.addEventListener('pointerdown', e => {
+    if (ptr) return;
+    ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientX, lastY: e.clientY, moved: 0 };
+    G.vel = G.velY = 0;
+    G.goalX = G.goalY = null;
+    try {
+      cv.setPointerCapture(e.pointerId);
+    } catch (x) {}
+    if (G.save.sound) Sound.audio();
+    begin(e);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!ptr || e.pointerId !== ptr.id) return;
+    const k = px(),
+      dx = (e.clientX - ptr.last) * k,
+      dy = (e.clientY - ptr.lastY) * k;
+    ptr.last = e.clientX;
+    ptr.lastY = e.clientY;
+    ptr.moved = Math.max(ptr.moved, Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y));
+    if (G.held) return carry(e.clientX, e.clientY);
+    if (ptr.moved <= CONFIG.touch.slop) return;
+    clearTimeout(holding);
+    const outX = G.cam < 0 || G.cam > W - G.VW,
+      outY = G.top < CONFIG.highest || G.top > CONFIG.lowest - G.VH;
+    G.cam -= dx * (outX ? 0.35 : 1);
+    G.vel = -dx;
+    G.top -= dy * (outY ? 0.35 : 1);
+    G.velY = -dy;
+    ptr.at = performance.now();
+  });
+  const up = e => {
+    if (!ptr || e.pointerId !== ptr.id) return;
+    clearTimeout(holding);
+    const p = ptr;
+    ptr = null;
+    if (G.held) return drop(e.type === 'pointerup');
+    if (p.moved <= CONFIG.touch.slop && e.type === 'pointerup' && G.veil < 0.4) tap(e.clientX, e.clientY);
+    else if (performance.now() - (p.at || 0) > 90) G.vel = G.velY = 0;
+  };
+  cv.addEventListener('pointerup', up);
+  cv.addEventListener('pointercancel', up);
+  cv.addEventListener('dblclick', e => e.preventDefault());
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  // Something dragged out of the bag. Swiping sideways scrolls the bag, pulling up takes the item out.
+  function fromBag(el, item, tapped) {
+    let s = null;
+    el.addEventListener('pointerdown', e => {
+      s = { x: e.clientX, y: e.clientY };
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch (x) {}
+    });
+    el.addEventListener('pointermove', e => {
+      if (!s) return;
+      if (!G.held && s.y - e.clientY > 14) {
+        pick({ item });
+        UI.bag(false);
+      }
+      if (G.held) carry(e.clientX, e.clientY);
+    });
+    const end = e => {
+      if (!s) return;
+      const was = G.held,
+        still = Math.hypot(e.clientX - s.x, e.clientY - s.y) < 10;
+      s = null;
+      if (was) return drop(e.type === 'pointerup');
+      if (still && e.type === 'pointerup') tapped();
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+  addEventListener('keydown', e => {
+    if (e.target.matches('input')) return;
+    const k = e.key;
+    if (k === 'Escape') {
+      UI.closeSheet();
+      UI.bag(false);
+      Journal.close();
+    }
+    if (k === 'ArrowLeft') G.vel = -6;
+    if (k === 'ArrowRight') G.vel = 6;
+    if (k === 'ArrowUp' || k === 'ArrowDown') {
+      G.goalY = null;
+      G.velY = k === 'ArrowUp' ? -8 : 8;
+    }
+    const i = '1234'.indexOf(k);
+    if (i >= 0) UI.go(Object.keys(HABITATS)[i]);
+  });
+  cv.addEventListener(
+    'wheel',
+    e => {
+      G.goalX = G.goalY = null;
+      G.velY = clamp(e.deltaY * 0.12, -14, 14);
+      G.vel = clamp(e.deltaX * 0.12, -14, 14);
+    },
+    { passive: true },
+  );
+
+  // Moves the view each step: glides after a swipe, springs back at the edges, follows a carried thing.
+  function step() {
+    const f = CONFIG.drag,
+      limX = W - G.VW,
+      lo = CONFIG.highest,
+      hi = CONFIG.lowest - G.VH;
+    if (G.held && G.held.cx !== undefined) {
+      const r = cv.getBoundingClientRect(),
+        t = CONFIG.touch,
+        q = G.held;
+      let mx = 0,
+        my = 0;
+      if (q.cx < r.left + t.edge) mx = -1;
+      if (q.cx > r.right - t.edge) mx = 1;
+      if (q.cy < r.top + t.edge * 3.6) my = -1;
+      if (q.cy > r.bottom - t.edge * 3.4) my = 1;
+      if (mx || my) {
+        G.cam = clamp(G.cam + mx * t.edgeSpeed, 0, limX);
+        G.top = clamp(G.top + my * t.edgeSpeed, lo, hi);
+        carry(q.cx, q.cy);
+      }
+      return;
+    }
+    if (ptr) return;
+    if (G.goalX !== null) {
+      G.cam += (G.goalX - G.cam) * 0.12;
+      if (Math.abs(G.goalX - G.cam) < 0.6) {
+        G.cam = G.goalX;
+        G.goalX = null;
+      }
+    } else {
+      G.cam += G.vel;
+      G.vel *= f.friction;
+      if (G.cam < 0) G.cam -= G.cam * f.edgeSpring;
+      else if (G.cam > limX) G.cam += (limX - G.cam) * f.edgeSpring;
+      if (G.cam > -0.4 && G.cam < 0) G.cam = 0;
+    }
+    if (G.goalY !== null) {
+      G.top += (G.goalY - G.top) * 0.12;
+      if (Math.abs(G.goalY - G.top) < 0.6) {
+        G.top = G.goalY;
+        G.goalY = null;
+      }
+    } else {
+      G.top += G.velY;
+      G.velY *= f.friction;
+      if (G.top < lo) G.top += (lo - G.top) * f.edgeSpring;
+      else if (G.top > hi) G.top += (hi - G.top) * f.edgeSpring;
+    }
+  }
+  window.Input = { step, targets, fromBag, tap };
+}

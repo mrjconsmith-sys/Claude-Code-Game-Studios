@@ -2,7 +2,7 @@
 const CONFIG = {
   artHeight: 420,        // how many art pixels fit the screen's height, roughly
   maxAspect: 1.05,       // widest view on tablets and computers (width / height)
-  worldWidth: 560,       // length of a habitat; a phone shows about a third at once
+  worldWidth: 720,       // length of a habitat; a phone shows about a quarter at once
   worldHeight: 560,
   horizon: 250,
   fps: 30,
@@ -12,9 +12,9 @@ const CONFIG = {
   windSpeed: 0.9,
   nightLights: 1.0,      // strength of mushrooms, crystals and lanterns after dark
   startHabitat: 'forest',
+  homeY: 385,            // the height a visit starts at, when the habitat names no start of its own
   highest: -350,         // how far up and down a habitat reaches
   lowest: 840,
-  levels: { high: -210, deep: 500 }, // where the High and Deep buttons take you
   wisps: 3,              // little lights that wander the paths between levels
   wispSpeed: 15,
 };
@@ -36,10 +36,59 @@ const DAY = [
 // The first small loop: wake flowers, lift the mist, restore what you find.
 Object.assign(CONFIG, {
   flowerRestSeconds: 60,  // how long a flower rests after giving its light (short, for this first version)
-  mistCost: 5,            // lights needed to lift a habitat's mist
+  mistVeil: [0.52, 0.36], // how thick the two sheets of mist are: thin enough to guess at the land behind
+  mistCost: 5,            // lights needed where a mist asks for light
   ruinCost: 10,           // lights needed to restore a ruin
-  mistStartsAt: 402,      // everything right of this is hidden at first
+  mistWidest: 520,        // a mist wider than this is split in two
+  mistStartsAt: 402,      // only used when a habitat brings no regions of its own
   dayFlowers: { open: [5.8, 7.6], close: [18.2, 19.8] },
   fireflies: 38,
   doubleTapMs: 400,
+});
+
+// Touch. Reach is in screen pixels, so it feels the same on every phone.
+Object.assign(CONFIG, {
+  touch: { reach: 26, slop: 8, holdMs: 170, edge: 34, edgeSpeed: 3.2 }, // hold a creature this long to lift it; near the edge the view follows
+});
+
+// Creatures. Seconds unless it says minutes. This version runs fast so that it can be tried in one sitting.
+Object.assign(CONFIG, {
+  bond: {
+    levels: [0, 6, 16, 34, 60],                       // points for: new here, friend, trusted, dear, kindred
+    names: ['New here', 'Friend', 'Trusted', 'Dear', 'Kindred'],
+    helpAt: 2, giftsAt: 3, soloAt: 4,                 // helps you, brings gifts, finds things alone
+    greet: 1, food: 1, likes: 2, loves: 5, notice: 3, errand: 2, home: 1,
+    greetEvery: 45, hungryAfter: 40,
+  },
+  creature: {
+    pause: [1.4, 4.5], sniff: 3.6, greet: 2.6, eat: 2.8, happy: 1.5, nap: [16, 34], stir: [14, 26], sleepBout: [50, 90],
+    smell: 260,             // how far off dropped food is noticed, along the path
+    shyDistance: 70, momentEvery: [16, 34], momentLasts: 11, firstMoment: 7,
+    errandSeconds: 3.2, flowerReach: 46, awayCaredFor: .5,
+  },
+  wish: { minutes: 3, lasts: 60, bond: 6, light: 2 },            // now and then one friend wishes for something
+  wild: { trust: 2, lookEvery: 6 },    // meals before a wild creature stays
+  egg: {
+    minutes: 1.5,           // comfortable minutes until it is ready
+    band: .13,              // how near the wanted warmth counts as right
+    drift: .012,            // how fast an egg takes on the warmth of its place, per second
+    touch: .09,             // what one rub or one breath changes
+    likedPlace: 1.6,        // speed when it lies where it likes to lie
+    poor: .25,              // speed when it is not comfortable: slow, never zero
+    taps: 3,
+    found: .26,             // how far from comfortable an egg is when you find it
+  },
+  warmth: { habitat: { forest: .5, coastal: .5, alpine: .34, mesa: .62 }, high: -.12, deep: -.04, day: .1, night: -.1, water: -.1, flowers: .05, ember: .2, hearth: .2 },
+});
+
+// Exploring.
+Object.assign(CONFIG, {
+  forage: { most: 4, minutes: 1.2 },
+  traces: { most: 2, minutes: 2.5 },
+  relicPieces: 3,
+  leadDistance: 90,         // how close to a mist you must set a friend down for it to lead the way
+  totem: { reach: 95, flowerRest: .4 },
+  event: { every: 6, lasts: 1.6, chance: .75 },       // minutes: rain, falling stars, a bloom
+  away: { from: 10, most: 720, giftEvery: 45, gifts: 3 }, // minutes
+  startBag: { berry: 2 },
 });

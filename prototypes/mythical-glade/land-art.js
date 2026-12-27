@@ -1,0 +1,146 @@
+// The land builder: the tools that carve hillsides, hollows, trails and roots into one continuous mass.
+// Each *-land-art.js file uses these to shape one habitat. Coordinates are world pixels.
+const LAND_TOP = CONFIG.highest, CRUST = 508, LAND = { made: {} };
+
+// A line through points, with its corners rounded off. Read it with line(x).
+function via(pts, soft = 6) {
+  const a = -80, n = W + 160, raw = new Float32Array(n), out = new Float32Array(n); let k = 0;
+  for (let i = 0; i < n; i++) { const x = a + i; while (k < pts.length - 2 && pts[k + 1][0] <= x) k++; const [x0, y0] = pts[k], [x1, y1] = pts[Math.min(k + 1, pts.length - 1)]; raw[i] = x <= x0 ? y0 : x >= x1 ? y1 : lerp(y0, y1, (x - x0) / (x1 - x0)); }
+  for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let j = Math.max(0, i - soft); j <= Math.min(n - 1, i + soft); j++) { s += raw[j]; c++; } out[i] = s / c; }
+  const f = x => out[clamp(Math.round(x) - a, 0, n - 1)]; f.x0 = pts[0][0]; f.x1 = pts[pts.length - 1][0]; return f;
+}
+const asLine = v => typeof v === 'number' ? () => v : Array.isArray(v) ? via(v) : v;
+// A ramp seen through haze: things further back are paler and closer to one colour.
+const hazed = (r, h, k) => { const c = hex(h); return r.map(q => q.map((v, i) => lerp(v, c[i], k))); };
+
+// What the side of the land is made of. Each gives a shade 0..1 for a point; k = pixels below the lip.
+const swell = (x, y, s, w) => { const u = x / w + noise(y / 80, s) * 1.5, a = noise(u - .16, s + y / 230), b = noise(u + .16, s + y / 230); return (b - a) * 1.5; }; // buttresses, lit from the left
+const MAT = {
+  bark: (x, y, s) => { const w = x + (noise(y / 26, s) - .5) * 9, f = Math.abs(noise(w / 5.5, y / 75 + s) - .5); return .5 + swell(x, y, s, 24) * .9 + (fbm(w * .5, y * .05) - .5) * .5 - (f < .045 ? .22 : 0); },
+  earth: (x, y, s) => { const m = clamp((fbm(x / 46 + s, y / 34) - .36) * 5); return .47 + swell(x, y, s, 34) * .9 + cell(x / 19, y / 14, s) * .95 * m + (fbm(x / 9, y / 5) - .5) * .5 * (1 - m) + (noise(x / 50, y / 11 + s) - .5) * .28; },
+  strata: (x, y, s) => { const t = y + (noise(x / 60, s) - .5) * 10 - x * .03; const b = noise(t / 7, 3), e = noise(t / 7 - .3, 3) - b; return .52 + swell(x, y, s, 34) * .5 + cell(x / 25 + Math.floor(t / 26) * .37, t / 9, 2) * .62 + (b - .5) * .3 + e * .5 + (noise(t / 1.7, 7) - .5) * .1 + (fbm(x / 5 + noise(y / 30, s) * 3, y / 60) - .5) * .24; },
+  crag: (x, y, s) => .5 + swell(x, y, s, 40) * .7 + cell(x / 24 + noise(y / 30, 1), y / 28, s) * 1.15 + cell(x / 9, y / 11, s + 1) * .35,
+  ice: (x, y, s) => .56 + swell(x, y, s, 22) * .7 + cell(x / 13, y / 40, s) * .8 + (noise(x / 3, y / 30) - .5) * .2,
+  sand: (x, y, s) => .55 + swell(x, y, s, 46) * .5 + (noise(x / 26 + y / 9, y / 5) - .5) * .28,
+};
+
+// A stretch of land: a broad top to stand on, seen a little from above, and the face below it.
+// f: points along the front edge. Gentle stretches become walkable, steep ones become cliff. d: how deep the top is.
+// foot: where the face ends (a line or a number). under: the face curls back in below, like an overhang.
+function terrace(p, o) {
+  const f = via(o.f, o.soft ?? 6), D = asLine(o.d ?? 28), foot = asLine(o.foot ?? CRUST + 3), s = o.seed ?? (o.f[0][1] * .37 + o.f[0][0] * .11 + 50), mat = MAT[o.mat || 'earth'], x0 = Math.max(p.ox, f.x0), x1 = Math.min(p.ox + p.w - 1, f.x1), drip = o.drip ?? 7;
+  const dep = new Float32Array(W + 160), edge = new Float32Array(W + 160), rough = o.rough ?? 3;
+  for (let x = x0; x <= x1; x++) {
+    const sl = Math.abs(f(x + 5) - f(x - 5)) / 10, e = Math.min(1, Math.min(x - f.x0 + (f.x0 <= p.ox ? 99 : 0), f.x1 - x + (f.x1 >= p.ox + p.w - 1 ? 99 : 0)) / 16);
+    const d = D(x) * Math.sqrt(Math.max(0, e)) * clamp(1.75 - sl * 1.1), y1 = f(x) + (fbm(x / 8, s) - .5) * (rough + sl * 7), y0 = y1 - d * (.94 + noise(x / 13, s + 3) * .12); dep[x + 80] = d; edge[x + 80] = y1;
+    const end = o.under ? y1 + 4 + o.under * Math.pow(Math.max(0, Math.sin(Math.PI * clamp((x - x0) / (x1 - x0 + 1)))), .55) * (.55 + .75 * noise(x / 9, s + 4)) : foot(x);
+    const cap = o.cap ? noise(x / 5, s + 11) * o.cap : 0;
+    for (let y = Math.floor(y1); y <= end; y++) {
+      if (y > y1 + 2 && (x - f.x0 < (noise(y / 9, s) * 8 + noise(y / 3, s) * 3) * (f.x0 > p.ox) || f.x1 - x < (noise(y / 9, s + 5) * 8 + noise(y / 3, s) * 3) * (f.x1 < p.ox + p.w - 1))) continue; // ends that stop inside the picture are ragged
+      const k = y - y1; let r = o.face, v = mat(x, y, s) + (o.lift || 0) - clamp(k / 190) * .2;
+      if (o.bands) { const b = o.bands(x, y); if (b) r = b; }
+      if (k < 7) v -= .26 * (1 - k / 7); if (o.under) v -= k / (end - y1 + 1) * .28;
+      if (o.patch && fbm(x / 13 + s, y / 8) > (o.patchAt ?? .66)) { r = o.patch; v += .1; }
+      if (k < noise(x / 2.7, s + 8) * noise(x / 17, s + 2) * 2.4 * drip) { r = o.top; v = .5 - k * .025; } else if (k < cap) { r = o.top; v = .82 - k * .03; }
+      p.put(x, y, r, v, .4);
+    }
+    const behind = d > 3 && p.has(x, y0 - 3), tilt = clamp((f(x + 4) - f(x - 4)) / 8, -1, 1) * .13; // light comes from the left
+    if (d > 1) for (let y = Math.floor(y0); y <= y1; y++) {
+      const q = (y - y0) / d; let r = o.top, v = .6 - tilt + (fbm(x / 26, y / 7) - .5) * .62 + (fbm(x / 5, y / 2) - .5) * .14 + q * .06;
+      if (o.path) { const w = .5 + (noise(x / 11, s + 6) - .5) * .3, g = .17 - Math.abs(q - w) + (noise(x / 4, y / 3) - .5) * .17; if (g > 0) { r = o.path; v = .58 + (fbm(x / 8, y / 2.5) - .5) * .5; } }
+      if (behind && y - y0 < 8) v -= .3 * (1 - (y - y0) / 8);
+      if (y > y1 - 1.6) v += .2;
+      p.put(x, y, r, v, .6);
+    }
+  }
+  if (o.grass) { const a = [], n = (x1 - x0) * o.grass; for (let i = 0; i < n; i++) { const x = rr(x0, x1) | 0, d = dep[x + 80]; if (d > 4) a.push([x, edge[x + 80] - d * R()]); } a.sort((q, w) => q[1] - w[1]); for (const [x, y] of a) { const m = fbm(x / 26, y / 7); if (o.path && Math.abs((y - edge[x + 80]) / dep[x + 80] + .5) < .22) continue; p.blade(x, y, rr(2, 5), o.blade || o.top, .28 + (m - .5) * .8 + rr(-.06, .16), rr(-2, 2)); } }
+  const T = { f, x0: f.x0, x1: f.x1, y: (x, q = .5) => f(x) - dep[clamp(Math.round(x) + 80, 0, W + 159)] * (1 - q) }; return T;
+}
+// Points along a terrace between two places, without the ends.
+const along = (T, a, b, q = .5) => { const n = Math.max(1, Math.round(Math.abs(b - a) / 14)), out = []; for (let i = 1; i < n; i++) { const x = lerp(a, b, i / n); out.push([Math.round(x), Math.round(T.y(x, q))]); } return out; };
+const at = (T, x, q = .5) => [Math.round(x), Math.round(T.y(x, q))];
+
+// A room cut into the land, open to the view. roof and floor are lines that meet at both ends.
+function hollow(p, o) {
+  const roof = via(o.roof, 4), floor = via(o.floor, 4), x0 = roof.x0, x1 = roof.x1, s = x0 * .3 + 7, d = o.d ?? 12, L = o.light, inside = (x, y) => y > roof(x) + (noise(x / 5, s) - .5) * 5 && y < floor(x);
+  if (o.lit) { let a = 1e9, b = -1e9; for (let x = x0; x <= x1; x++) { a = Math.min(a, roof(x)); b = Math.max(b, floor(x)); } o.lit.rects.push([Math.max(0, x0), Math.floor(a) - 4, Math.min(W, x1 + 1), Math.ceil(b) + 4]); }
+  for (let x = x0; x <= x1; x++) {
+    const a = roof(x) + (noise(x / 5, s) - .5) * 5, b = floor(x) + (noise(x / 9, s + 2) - .5) * 2; if (b - a < 2) continue;
+    const e = Math.min(x - x0, x1 - x), dd = Math.min(d, (b - a) * .6);
+    for (let y = Math.floor(a); y <= b; y++) {
+      const g = L ? Math.max(0, 1 - Math.hypot((x - L[0]) * .8, y - L[1]) / L[2]) : 0, k = y - a, t = b - y;
+      if (o.through && t > 2) { const th = o.through; if (k > th * .5 && x < x1 - th * (.6 + .4 * noise(y / 9, s))) { p.clear(x, y); continue; } p.put(x, y, o.wall, .3 + (fbm(x / 6, y / 9) - .5) * .4, .4); continue; }
+      if (t < dd) { p.put(x, y, o.floorR || o.wall, (o.floorV ?? .5) + g * .42 + (fbm(x / 14, y / 4) - .5) * .45 - clamp(1 - (dd - t) / 5) * .22 - clamp(1 - e / 14) * .16 + (t < 1.5 ? .22 : 0), .6); if (o.lit && g > .35) o.lit.copy(p, x, y); continue; }
+      let v = .16 + g * .72 + (MAT[o.mat || 'earth'](x * 1.3, y * 1.3, s + 5) - .5) * (.42 + g * .35) + (t < 26 ? .06 : 0);
+      v -= clamp(1 - k / 12) * .22 + clamp(1 - e / 9) * .14; p.put(x, y, o.wall, v, .6); if (o.lit && v > .42) o.lit.copy(p, x, y);
+    }
+    for (let i = 1; i < 3; i++) if (o.rim) { p.put(x, a - i, o.rim, .72 - i * .13 + (x < (x0 + x1) / 2 ? -.12 : .12), .3); p.put(x, b + i, o.rim, 1 - i * .2, .3); }
+  }
+  return { x0, x1, inside, y: (x, q = .5) => floor(x) - Math.min(d, (floor(x) - roof(x)) * .6) * (1 - q) };
+}
+
+// A trail worn, carved or grown across a face: a bright tread with a lip under it and shade above.
+function trail(p, pts, o) {
+  const [a, b] = [pts[0], pts[pts.length - 1]], rev = a[0] > b[0], g = via(rev ? [...pts].reverse() : pts, 9), x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), w = (o.w ?? 8) * 1.15, h = o.h ?? 6, s = x0 + a[1], mat = MAT[o.mat || 'earth'];
+  const f = x => g(x) + ((noise(x / 21, s) - .5) * 13 + (noise(x / 8, s) - .5) * 4) * Math.min(1, Math.min(x - x0, x1 - x) / 18);
+  for (let x = x0; x <= x1; x++) {
+    const e = Math.sqrt(clamp(Math.min(x - x0, x1 - x) / 9 + .1)), y = f(x), t = w * e * (.38 + .3 * noise(x / 13, s + 9)), sl = clamp((f(x + 3) - f(x - 3)) / 6, -1, 1);
+    for (let k = 1; k < 9; k++) p.dim(x, y - t - k, 1 - .34 * (1 - k / 9));
+    const L = (h + 11 + 9 * noise(x / 11, s + 3)) * e; for (let k = 1; k < L; k++) { const q = k / L; if (q > .55 && hash(x, k) < (q - .55) * 1.6) continue; p.put(x, y + t + k + .6, o.face, .62 - sl * .1 + (mat(x, y + t + k, s) - .5) * .7 - q * .36 - (k < 3 ? .14 : 0), .35); }
+    for (let k = -t; k <= t; k++) { let v = .62 - sl * .1 + (fbm(x / 7, k / 2 + s) - .5) * .5 + k / w * .12; if (o.steps && (x + (k * .4 | 0)) % o.steps < 1.2) v -= .2; p.put(x, y + k, o.top, v, .4); }
+    p.put(x, y + t + .6, o.top, 1, .1);
+    if (o.grass && R() < o.grass) p.blade(x, y - t + 1, rr(2, 5), o.blade || o.top, rr(.3, .6), rr(-2, 2));
+    if (hash(x, s | 0) < .05) p.rock(x, y + t + 1, rr(4, 8), rr(3, 5), o.face);
+  }
+  const out = []; const n = Math.max(2, Math.round((x1 - x0) / 12)); for (let i = 0; i <= n; i++) { const x = lerp(a[0], b[0], i / n); out.push([Math.round(x), Math.round(f(x) + 1)]); }
+  return out;
+}
+
+// A round limb, root or arch through points. Its upper side can carry moss. Returns the line along its top.
+function tube(p, pts, w0, w1, rmp, o = {}) {
+  const P = i => pts[clamp(i, 0, pts.length - 1)], line = [], s = pts[0][0] * .7 + pts[0][1] + 40; let len = 0, last = null; const all = [];
+  for (let i = 0; i < pts.length - 1; i++) { const [a, b, c, d] = [P(i - 1), P(i), P(i + 1), P(i + 2)], n = Math.hypot(c[0] - b[0], c[1] - b[1]) * 1.6 | 0; for (let j = 0; j < n; j++) { const t = j / n, g = k => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t); all.push([g(0), g(1)]); } }
+  all.push(P(pts.length - 1));
+  for (let i = 0; i < all.length; i++) {
+    const [x, y] = all[i], n = all[Math.min(i + 3, all.length - 1)], m = all[Math.max(0, i - 3)], q = Math.hypot(n[0] - m[0], n[1] - m[1]) || 1; let nx = -(n[1] - m[1]) / q, ny = (n[0] - m[0]) / q; if (ny < 0 || ny < .02 && nx > 0) { nx = -nx; ny = -ny; }
+    if (last) len += Math.hypot(x - last[0], y - last[1]); last = [x, y]; const t = i / all.length, w = lerp(w0, w1, Math.pow(t, o.pow || 1)) * (.9 + .22 * noise(len / 13, s)) * (o.tip ? Math.sqrt(clamp(.12 + i / o.tip / 1.6)) : 1) * (o.tail ? Math.sqrt(clamp(.12 + (all.length - i) / o.tail / 1.6)) : 1);
+    for (let k = -w; k <= w; k += .6) {
+      const u = k / w, X = x + nx * k, Y = y + ny * k; let v = .6 - u * .42 * Math.max(.35, ny) - nx * u * .3 + (fbm(len * .09 + s, u * w * .42 + 60) - .5) * .55 - (u > .8 ? .1 : 0), r = rmp;
+      if (o.moss && ny > .3 && u < -.45 + (fbm(len / 9, s + 5) - .5) * 1.5) { r = o.moss; v = .62 - (u + 1) * .24 + (hash(X | 0, Y | 0) - .5) * .2; }
+      if (!o.over || p.has(X, Y)) p.put(X, Y, r, v, .35);
+    }
+    if (o.moss && ny > .5 && R() < .12) p.blade(x - nx * w, y - ny * w + 1, rr(2, 4), o.moss, rr(.35, .6), rr(-2, 2));
+    if (o.shade && ny > .3) for (let k = 1; k < o.shade; k++) p.dim(x + nx * (w + k), y + ny * (w + k), .955);
+    line.push([Math.round(x - nx * w * .75), Math.round(y - ny * w * .75)]);
+  }
+  return line;
+}
+// Thins a long line to a point every few pixels, and cuts it between two x positions if asked.
+const thin = (l, n = 16) => l.filter((_, i) => i && i < l.length - 1 && i % n === 0);
+const cut = (l, a, b, n = 14) => { const near = x => l.reduce((m, q, i) => Math.abs(q[0] - x) < Math.abs(l[m][0] - x) ? i : m, 0), i = near(a), j = near(b), s = i < j ? l.slice(i, j) : l.slice(j, i).reverse(); return thin(s, n); };
+
+// Hanging vines, roots or moss from a line down.
+function vines(p, x0, x1, y, n, len, rmp, v = .5) { const Y = asLine(y); for (let i = 0; i < n; i++) { const x = rr(x0, x1), L = len * rr(.3, 1.1), q = rr(0, 9), y0 = Y(x); for (let j = 0; j < L; j++) { const X = x + Math.sin(j / 9 + q) * 1.6; p.put(X, y0 + j, rmp, v - j / L * .15, .3); if ((j + q | 0) % 4 < 2) p.put(X + ((j >> 2) % 2 ? 1 : -1), y0 + j, rmp, v + .22 - j / L * .15, .3); } } }
+// Still water lying in the land.
+function pool(p, cx, cy, rx, ry, rmp, bank) { for (let y = cy - ry - 3; y <= cy + ry + 3; y++) for (let x = cx - rx - 4; x <= cx + rx + 4; x++) { const q = Math.hypot((x - cx) / rx, (y - cy) / ry) + (noise(x / 9, y / 4) - .5) * .16; if (q < 1) p.put(x, y, rmp, .34 + (1 - q) * .28 + (noise(x / 14, y / 2.4) - .5) * .5 + (q > .9 && y > cy ? .2 : 0), .6); else if (q < 1.12 && bank) p.put(x, y, bank, y < cy ? .3 : .85, .3); } }
+
+// ---- things that move. They have no painting of their own: live() draws them each frame. ----
+const alive = (x, y, w, h, live, o = {}) => ({ ...thing(x, y - 6, 1, 1, () => {}), w, h, live, tap: null, noShade: true, ...o });
+// Falling water, from a painted strip that scrolls. pts: a line for the middle of the fall. w: half width at the top and foot.
+const FALLS = {};
+function fallStrip(r) { return FALLS[r] || (FALLS[r] = (() => { const p = new Paint(64, 128), c = ramp(r); for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const t = y / 128, n = lerp(noise(x * .55 + 50, y / 13), noise(x * .55 + 50, (y - 128) / 13), t), v = (n - .28) * 1.75; if (v > .12) p.put(x, y, c, v, .25); } return p.canvas(); })()); }
+const waterfall = (x, y0, y1, w0, w1, o = {}) => { const r = o.ramp || '4a8fc0 86c4e8 c4e8f6 ffffff', sp = o.speed || 80; let c; return alive(x + (o.lean || 0) / 2, y1 + 6, Math.max(w0, w1) * 2 + 40 + Math.abs(o.lean || 0) * 2, y1 - y0 + 20, (a, q, t, gx, oy) => {
+  c = c || fallStrip(r); const H0 = y1 - y0; for (let j = 0; j < H0; j += 2) { const Y = y0 + j + oy; if (Y < -2) continue; if (Y > a.canvas.height) break; const k = j / H0, w = lerp(w0, w1, k * k), src = (((j * .8 - t * sp) % 126) + 126) % 126 | 0; a.drawImage(c, 32 - w, src, w * 2, 2, Math.round(x + (o.lean || 0) * Math.sqrt(k) - w + gx), Y, Math.round(w * 2), 2); }
+  if (o.foam !== 0) for (let i = 0; i < 14; i++) { const k = (t * 1.3 + hash(i, 3)) % 1, s = (hash(i, 4) - .5) * 2; a.fillStyle = `rgba(240,252,255,${.8 * (1 - k)})`; a.fillRect(x + (o.lean || 0) + s * (w1 + k * 9) + gx | 0, y1 + oy - Math.sin(k * 3.1) * 7 * hash(i, 5) | 0, 2, 1); } }, { z: o.z ?? y0 - 400 }); };
+const steam = (x, y, w, h, o = {}) => alive(x, y, w * 2 + 30, h + 10, (a, q, t, gx, oy) => { for (let i = 0; i < 12; i++) { const k = (t * (.07 + hash(i, 1) * .05) + hash(i, 2)) % 1, r = 3 + k * 8 | 0, X = x + (hash(i, 3) - .5) * w * 2 + Math.sin(t * .7 + i + k * 4) * 6 + gx, Y = y - k * h + oy; a.fillStyle = `rgba(${o.c || '240,248,255'},${(o.a || .2) * Math.sin(k * 3.14)})`; a.fillRect(X - r | 0, Y - r / 2 | 0, r * 2, r); a.fillRect(X - r / 2 | 0, Y - r | 0, r, r * 2); } }, { z: o.z ?? y });
+const twinkle = (cx, cy, rx, ry, o = {}) => alive(cx, cy + ry, rx * 2, ry * 2, (a, q, t, gx, oy) => { for (let i = 0; i < (o.n || 14); i++) { const an = hash(i, 1) * 6.28, d = Math.sqrt(hash(i, 2)) * .8, tw = Math.sin(t * (1 + hash(i, 4)) + i * 2); if (tw > 0) { a.fillStyle = `rgba(230,255,250,${tw * .7})`; a.fillRect(cx + Math.cos(an) * rx * d + gx | 0, cy + Math.sin(an) * ry * d + oy | 0, 2 + hash(i, 3) * 5 | 0, 1); } } }, { z: cy - ry - 300 });
+// A small lamp or a glow in a room: only its light, nothing to draw.
+const lamp = (x, y, r, col, o = {}) => ({ ...alive(x, y, 1, 1, () => {}), halo: [0, 0, r, col], ...o });
+// Everything in the land that shines after dark, as one picture laid over it. Pixels that were painted over later do not shine.
+function litPaint(p) { const l = new Paint(p.w, p.h, p.ox, p.oy); l.rects = []; return l; }
+function shineLayer(p, lit) { for (let i = 0; i < lit.d.length; i += 4) if (lit.d[i + 3] && (lit.d[i] !== p.d[i] || lit.d[i + 1] !== p.d[i + 1] || lit.d[i + 2] !== p.d[i + 2])) lit.d[i + 3] = 0;
+  return lit.rects.map(([x0, y0, x1, y1]) => { const w = x1 - x0, h = y1 - y0, g = new Paint(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = (y * w + x) * 4, b = ((y + y0 - lit.oy) * lit.w + x + x0 - lit.ox) * 4; for (let k = 0; k < 4; k++) g.d[a + k] = lit.d[b + k]; } return alive(x0 + w / 2, y1, w, h, () => {}, { glowPaint: g, z: -2000, ph: x0 }); }); }
+// Small ledges that break up a tall face. list: [x, y, half width]
+const nooks = (p, list, o) => { for (const [x, y, w, d] of list) terrace(p, { f: [[x - w, y + 3], [x - w * .2, y], [x + w, y + 4]], d: d || 13, under: w * .8 + 6, rough: 2, ...o }); };
+// A crystal shard growing from a point in any direction.
+function shard(p, x, y, a, L, w, rmp, o = {}) { const c = Math.cos(a), s = Math.sin(a); for (let i = 0; i < L; i += .6) { const t = i / L, hw = t > .7 ? w * (1 - t) / .3 : w * (.75 + t * .35); for (let k = -hw; k <= hw; k += .6) { const u = k / w * (c < 0 ? 1 : -1); const X = x + c * i - s * k, Y = y + s * i + c * k; p.put(X, Y, rmp, (u < -.25 ? .8 : u < .3 ? .98 - t * .2 : .36) - (1 - t) * .24 + (t > .7 ? .1 : 0), .25); if (o.lit) o.lit.copy(p, X, Y); } } }

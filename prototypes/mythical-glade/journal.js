@@ -1,0 +1,164 @@
+'use strict';
+// The journal: who you met and what you learned by watching, what the mist still hides, and the pages you found.
+{
+  const { $ } = G,
+    el = (...a) => UI.el(...a);
+  let tab = 'friends';
+  function show(t, id) {
+    if (t) tab = t;
+    UI.closeSheet();
+    UI.bag(false);
+    $('journal').hidden = false;
+    $('book').setAttribute('aria-expanded', 'true');
+    document.querySelectorAll('[data-tab]').forEach(b => {
+      b.setAttribute('aria-selected', b.dataset.tab === tab);
+      b.onclick = () => show(b.dataset.tab);
+    });
+    $('jClose').onclick = close;
+    const p = $('page');
+    p.replaceChildren(...PAGES[tab]());
+    p.scrollTop = 0;
+    const at = id && p.querySelector(`[data-id="${id}"]`);
+    if (at) at.scrollIntoView();
+  }
+  const shade = k => {
+    const f = el('span', 'framed');
+    f.append(UI.pic(Sprites.creature(k, 'grown', 'idle').frames[0], 64, 'shade'));
+    return f;
+  };
+  function close() {
+    $('journal').hidden = true;
+    $('book').setAttribute('aria-expanded', 'false');
+  }
+  const PAGES = {
+    friends() {
+      const out = [],
+        s = G.save;
+      for (const d of s.beasts) {
+        const lv = Critters.levelOf(d),
+          sp = SPECIES[d.sp],
+          c = el('article', 'friend'),
+          top = el('div', 'head'),
+          t = el('div'),
+          next = CONFIG.bond.levels[lv + 1];
+        c.dataset.id = d.id;
+        t.append(
+          el('h3', '', d.name),
+          UI.hearts(lv),
+          el('p', 'small', `${sp.name}, ${CONFIG.bond.names[lv].toLowerCase()}, ${HABITATS[d.hab].name}`),
+        );
+        top.append(UI.pic(Sprites.portrait(d.sp, Critters.stageOf(d)), 72, 'framed'), t);
+        c.append(top, el('p', '', sp.about));
+        const l = el('ul', 'facts');
+        for (const f in Critters.facts)
+          l.append(el('li', d.known[f] ? 'known' : '', d.known[f] ? Critters.factText(d, f) : `Still a mystery: ${Critters.facts[f]}`));
+        c.append(l);
+        const tried = Object.entries(d.tried);
+        if (tried.length) {
+          const r = el('div', 'tried');
+          r.append(el('span', 'small', 'Tasted:'));
+          for (const [f, n] of tried) {
+            const i = UI.pic(Sprites.item(f), 32, 't' + n);
+            i.setAttribute('role', 'img');
+            i.setAttribute('aria-label', `${FOODS[f].name}: ${['', 'polite', 'liked', 'loved'][n]}`);
+            r.append(i);
+          }
+          c.append(r);
+        }
+        c.append(el('p', 'small', lv >= CONFIG.bond.helpAt ? `It ${ABLE[sp.able].name}.` : 'It will help you once it trusts you.'));
+        if (next) {
+          const b = el('div', 'bar'),
+            i = el('i'),
+            from = CONFIG.bond.levels[lv];
+          i.style.width = ((d.bond - from) / (next - from)) * 100 + '%';
+          b.append(i);
+          c.append(b);
+        }
+        const r = el('div', 'row');
+        r.append(
+          UI.button('Visit', () => {
+            close();
+            visit(d);
+          }),
+          UI.button(
+            'Rename',
+            () => {
+              close();
+              visit(d);
+              const b = Critters.find(d.id);
+              if (b) UI.nameSheet(b);
+            },
+            { quiet: true },
+          ),
+        );
+        c.append(r);
+        out.push(c);
+      }
+      const rest = Object.keys(SPECIES).filter(k => !s.beasts.some(d => d.sp === k));
+      if (rest.length) out.push(el('h3', 'part', 'Not met yet'));
+      for (const k of rest) {
+        const c = el('article', 'friend unknown'),
+          h = el('div', 'head'),
+          t = el('div');
+        t.append(
+          el('h3', '', k in s.met ? SPECIES[k].name : 'Unknown'),
+          el('p', 'small', s.eggs.some(e => e.sp === k) ? 'Still in its egg.' : SPECIES[k].clue),
+        );
+        h.append(shade(k), t);
+        c.append(h);
+        out.push(c);
+      }
+      return out;
+    },
+    places() {
+      return Object.keys(HABITATS).map(id => {
+        const s = G.save,
+          h = World.build(id),
+          c = el('article', 'friend'),
+          n = s.relic[id] || 0,
+          l = el('ul', 'facts');
+        c.append(el('h3', '', HABITATS[id].name));
+        for (const r of h.regions)
+          if (!r.home)
+            l.append(
+              el(
+                'li',
+                r.gone ? 'known' : '',
+                r.gone
+                  ? r.name + (h.finds.some(f => f.r === r && f.kind !== 'burrow') ? ': something is still there' : ': explored')
+                  : `${r.name}: under mist. ${Finds.teaseOf(r)}`,
+              ),
+            );
+        l.append(
+          el('li', s.ruin[id] ? 'known' : '', s.ruin[id] ? `${h.ruin.name}: restored` : `${h.ruin.name}: broken`),
+          el(
+            'li',
+            n >= CONFIG.relicPieces ? 'known' : '',
+            n >= CONFIG.relicPieces
+              ? `${STORY[id].totem.name}: whole. ${STORY[id].totem.effect}`
+              : `Old carving: ${n} of ${CONFIG.relicPieces} pieces`,
+          ),
+        );
+        c.append(l);
+        return c;
+      });
+    },
+    notes() {
+      const s = G.save;
+      if (!s.notes.length) return [el('p', 'empty', 'No pages yet. Someone kept a field book here once, and the wind took it into the mist.')];
+      return s.notes.map(([id, i]) => {
+        const c = el('article', 'friend');
+        c.append(el('p', 'hand', STORY[id].notes[i]), el('p', 'small', HABITATS[id].name));
+        return c;
+      });
+    },
+  };
+  function visit(d) {
+    const b = Critters.find(d.id) || d,
+      there = () => G.look(b.x, b.y - 10);
+    if (d.hab === G.cur.id) return there();
+    UI.go(d.hab);
+    setTimeout(there, CONFIG.mistSeconds * 1000 + 500);
+  }
+  window.Journal = { show, close };
+}
