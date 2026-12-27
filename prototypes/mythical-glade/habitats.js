@@ -13,10 +13,12 @@ function thing(x, y, w, h, draw, o = {}) {
 const shine = test => (g, p) => { for (let i = 0; i < p.d.length; i += 4) if (p.d[i + 3] && test(p.d[i], p.d[i + 1], p.d[i + 2])) { g.d[i] = p.d[i]; g.d[i + 1] = p.d[i + 1]; g.d[i + 2] = p.d[i + 2]; g.d[i + 3] = 255; } };
 
 // Ground with patches, a bank where it meets water, and grass drawn from back to front.
-function ground(o) {
+const ground = o => atOnce(groundSteps(o));
+function* groundSteps(o) {
   const H = o.bottom || CONFIG.worldHeight, p = o.on || new Paint(W, H); reseed(o.seed); if (o.on) turn(p);
   const wet = (x, y) => o.water ? o.water(x, y) : -1;
   for (let x = 0; x < W; x++) {
+    if (x % 24 === 0) yield;
     const top = o.top(x) | 0;
     for (let y = top; y < H; y++) {
       const w = wet(x, y); if (w > 0) { if (o.on) { p.clear(x, y); note(p, x, y, 0); } continue; }
@@ -33,13 +35,15 @@ function ground(o) {
   const dots = [];
   for (let i = 0; i < (o.blades || 0); i++) { const x = rr(0, W), t = o.top(x | 0); dots.push([x, t + 2 + Math.pow(R(), 1.35) * (H - t)]); }
   dots.sort((a, b) => a[1] - b[1]);
+  let drawn = 0;
   for (const [x, y] of dots) {
+    if (drawn++ % 300 === 0) yield;
     if (wet(x | 0, y | 0) > -.02 || wet(x | 0, y - 5 | 0) > 0 || (o.path && o.path(x | 0, y | 0) > 0)) continue;
     const n = fbm(x / 34, 70 * Math.log(Math.max(6, y - 215)) / 9);
     if (n < (o.sparse || 0)) continue;
     p.blade(x, y, 2 + (y - HZ) / 38 + R() * 2, o.bladeRamp || o.ramp, .3 + (n - .5) * .8 + rr(-.05, .15), rr(-2, 2));
   }
-  if (o.extra) o.extra(p, wet);
+  yield; if (o.extra) o.extra(p, wet);
   return p;
 }
 const oval = (cx, cy, rx, ry) => (x, y) => 1 - Math.hypot((x - cx) / rx, (y - cy) / ry) + (fbm(x / 13, y / 7) - .5) * .28;
@@ -211,56 +215,56 @@ const HABITATS = {
     name: 'Forest', label: 'The Elderwood', sound: { low: 420, q: .5, vol: .05, note: 392 }, leaf: '#a5c75e', firefly: '#e8ff9a',
     sky: { top: '#3f96b8', mid: '#8fd0c4', hor: '#e2f2c4' }, water: '#1f6f7c', water2: '#12445e', waterY: [318, 500], mirror: 318, day: 'sunbell', night: 'moonpetal',
     ruin: { name: 'The Lantern Gate', broken: 'A fallen gate, wrapped in moss. Its lantern is cold.', effect: 'Fireflies stay out all day, and the whole wood glows brighter after dark.', done: 'The lantern is lit. Fireflies now stay all day.', x: 610, y: 344 },
-    paint() {
+    *paint() {
       reseed(11); const far = new Paint(BW, H), mid = new Paint(BW, H);
       const hz = ramp('3f7f86 559a93 75b59c 9ccdaa c5e2b8'), hz2 = ramp('1d4f58 2b6b66 3f8a70 62a878 94c786');
-      for (let i = 0; i < 26; i++) far.trunk(rr(0, BW), 285, 190, rr(2, 5), rr(1, 3), hz, { bend: rr(-6, 6), flare: .5 });
-      for (let i = 0; i < 20; i++) far.foliage(i * 30 + rr(-9, 9), rr(108, 150), rr(24, 38), rr(18, 28), hz, { clump: 7, fill: 1.5 });
-      for (let i = 0; i < 24; i++) far.foliage(i * 25, rr(250, 262), 24, 13, hz, { clump: 6, lift: -.1 });
-      for (let i = 0; i < 9; i++) { const x = i * 66 + rr(-14, 14), k = rr(6, 10); mid.trunk(x, 292, 215, k, k * .6, ramp('1d3f4a 2c565a 44746a 6a977c 96b98f'), { bend: rr(-8, 8), moss: hz2 }); mid.foliage(x, rr(82, 104), 44, 26, hz2, { clump: 7, fill: 1.6 }); }
-      for (let i = 0; i < 26; i++) mid.foliage(i * 23, rr(262, 272), 19, 12, hz2, { clump: 5, lift: rr(-.12, .04) });
-      for (let x = 0; x < BW; x++) for (let y = 276 + noise(x / 20, 2) * 8 | 0; y < H; y++) mid.put(x, y, hz2, .5 + (fbm(x / 26, y / 9) - .5) * .7 + (y - 276) / 900, .7);
-      for (let i = 0; i < 90; i++) mid.foliage(rr(0, BW), 296 + i * 2.8, rr(12, 22), rr(7, 12), hz2, { clump: 5, lift: rr(-.1, .1) });
-      return { far, mid, ...(LAND.made.forest = LAND.forest()) };
+      yield; for (let i = 0; i < 26; i++) far.trunk(rr(0, BW), 285, 190, rr(2, 5), rr(1, 3), hz, { bend: rr(-6, 6), flare: .5 });
+      for (let i = 0; i < 20; i++) { if (i % 5 === 0) yield; far.foliage(i * 30 + rr(-9, 9), rr(108, 150), rr(24, 38), rr(18, 28), hz, { clump: 7, fill: 1.5 }); }
+      yield; for (let i = 0; i < 24; i++) far.foliage(i * 25, rr(250, 262), 24, 13, hz, { clump: 6, lift: -.1 });
+      for (let i = 0; i < 9; i++) { if (i % 3 === 0) yield; const x = i * 66 + rr(-14, 14), k = rr(6, 10); mid.trunk(x, 292, 215, k, k * .6, ramp('1d3f4a 2c565a 44746a 6a977c 96b98f'), { bend: rr(-8, 8), moss: hz2 }); mid.foliage(x, rr(82, 104), 44, 26, hz2, { clump: 7, fill: 1.6 }); }
+      yield; for (let i = 0; i < 26; i++) mid.foliage(i * 23, rr(262, 272), 19, 12, hz2, { clump: 5, lift: rr(-.12, .04) });
+      for (let x = 0; x < BW; x++) { if (x % 100 === 0) yield; for (let y = 276 + noise(x / 20, 2) * 8 | 0; y < H; y++) mid.put(x, y, hz2, .5 + (fbm(x / 26, y / 9) - .5) * .7 + (y - 276) / 900, .7); }
+      for (let i = 0; i < 90; i++) { if (i % 20 === 0) yield; mid.foliage(rr(0, BW), 296 + i * 2.8, rr(12, 22), rr(7, 12), hz2, { clump: 5, lift: rr(-.1, .1) }); }
+      return { far, mid, ...(LAND.made.forest = yield* LAND.forest()) };
     },
   },
   coastal: {
     name: 'Coastal', label: 'Pearl Cove', sound: { low: 700, q: .3, vol: .1, note: 523.3, waves: true }, leaf: '#a6cc6c', firefly: '#9affe2',
     sky: { top: '#2f8fdc', mid: '#82cdf0', hor: '#dcf6ee' }, water: '#22a0b4', water2: '#5fd6c4', waterY: [250, 480], mirror: 250, day: 'seapink', night: 'tidestar',
     ruin: { name: 'The Tide Bell', broken: 'A drowned bell, green with salt, tipped from its frame.', effect: 'The sea glows with every wave at night, and the bell calls light into the shallows.', done: 'The bell rings again. The waves carry its light at night.', x: 640, y: 436 },
-    paint() {
+    *paint() {
       reseed(31); const far = new Paint(BW, H), mid = new Paint(BW, H);
       const isle = ramp('5d93b4 76aabf 95c3c6 b9dacd');
       for (const [x, w, h] of [[70, 74, 26], [330, 120, 34], [505, 60, 44]]) { far.mesa(x, 251, w * .3, w * .6, h, isle, { cliff: .5 }); far.foliage(x, 251 - h, w * .3, 6, isle, { clump: 4 }); }
       const stack = (x, y, w, h) => { mid.mesa(x, y, w * .42, w * .55, h, RAMP.cliff, { cliff: .18 }); mid.foliage(x, y - h + 1, w * .4, 7, RAMP.palm, { clump: 4, fill: 3 }); for (let i = 0; i < 7; i++) { const a = x + rr(-w * .35, w * .35); for (let j = 0; j < rr(6, 20); j++) mid.put(a + Math.sin(j / 3), y - h + 3 + j, RAMP.palm, .5 - j / 70); } };
       stack(96, 268, 56, 104); stack(162, 262, 30, 62); stack(300, 264, 44, 84); stack(470, 272, 66, 122); stack(408, 263, 26, 50);
       for (let x = 100; x < 166; x++) { const t = (x - 100) / 66, y = 178 + t * 34 - Math.sin(t * 3.14) * 17; for (let i = 0; i < 17; i++) mid.put(x, y + i, i < 3 ? RAMP.palm : RAMP.cliff, .82 - i * .035 + (fbm(x / 4, i / 3) - .5) * .5); }
-      return { far, mid, ...(LAND.made.coastal = LAND.coastal()) };
+      return { far, mid, ...(LAND.made.coastal = yield* LAND.coastal()) };
     },
   },
   alpine: {
     name: 'Alpine', label: 'Starfall Heights', sound: { low: 260, q: .9, vol: .09, note: 659.3 }, leaf: '#ffffff', firefly: '#bfe0ff', snow: true,
     sky: { top: '#3a78d0', mid: '#84b8ee', hor: '#e0effa' }, water: '#3f86c4', water2: '#23579a', waterY: [290, 372], mirror: 290, day: 'snowcup', night: 'frostlily',
     ruin: { name: 'The Aurora Stone', broken: 'Shattered crystal, grey as ash. Something hums underneath.', effect: 'The northern lights cross the sky every night.', done: 'The stone hums. The northern lights return every night.', x: 590, y: 444 },
-    paint() {
+    *paint() {
       reseed(51); const far = new Paint(BW, H), mid = new Paint(BW, H);
       far.peaks([[40, 176, .8], [150, 128, 1.15], [236, 172, .85], [330, 138, 1.05], [430, 170, .9], [540, 150, .95]], 300, ramp('4d6296 6379a8 8296bd a8b8d2'), ramp('7f97c8 9fb4da c1d2ea e2edf8 ffffff'), { snow: .5, reach: 150 });
-      mid.peaks([[10, 226, .5], [120, 246, .42], [250, 232, .5], [370, 244, .4], [470, 222, .5], [560, 236, .5]], 296, ramp('34497c 48608f 647da6 8ea4c2'), RAMP.snow, { snow: .42, reach: 90 });
-      for (let i = 0; i < 74; i++) { const x = rr(0, BW), y = 280 + i / 74 * 13; mid.pine(x, y, rr(20, 36), rr(10, 15), ramp('1c3a5c 28506c 3b6b7c 5c8c90'), true); }
-      return { far, mid, ...(LAND.made.alpine = LAND.alpine()) };
+      yield; mid.peaks([[10, 226, .5], [120, 246, .42], [250, 232, .5], [370, 244, .4], [470, 222, .5], [560, 236, .5]], 296, ramp('34497c 48608f 647da6 8ea4c2'), RAMP.snow, { snow: .42, reach: 90 });
+      for (let i = 0; i < 74; i++) { if (i % 25 === 0) yield; const x = rr(0, BW), y = 280 + i / 74 * 13; mid.pine(x, y, rr(20, 36), rr(10, 15), ramp('1c3a5c 28506c 3b6b7c 5c8c90'), true); }
+      return { far, mid, ...(LAND.made.alpine = yield* LAND.alpine()) };
     },
   },
   mesa: {
     name: 'Mesa', label: 'Emberstone Canyon', sound: { low: 330, q: .4, vol: .06, note: 440 }, leaf: '#fbe3b0', firefly: '#ffcf8a', dust: true,
     sky: { top: '#2f86c8', mid: '#8cc8dc', hor: '#fce4bc' }, water: '#1fa39c', water2: '#0f6478', waterY: [396, 480], mirror: 396, day: 'emberpoppy', night: 'dusklamp',
     ruin: { name: 'The Rain Totem', broken: 'One carved face, half buried. Its eyes are shut tight.', effect: 'Soft rain drifts through at dawn and dusk, and night flowers open early.', done: 'All three faces wake. Soft rain comes at dawn and dusk.', x: 600, y: 440 },
-    paint() {
+    *paint() {
       reseed(71); const far = new Paint(BW, H), mid = new Paint(BW, H);
       const hz = ramp('9a6a86 b98290 d59c98 ebbba6 f8d8ba'), hz2 = ramp('6a3350 95485a be6458 de8a62 f2b47c');
-      for (const [x, a, b, h] of [[46, 34, 62, 92], [150, 17, 40, 70], [262, 48, 84, 108], [392, 22, 46, 84], [506, 44, 76, 100]]) far.mesa(x, 278, a, b, h, hz);
-      for (const [x, a, b, h] of [[88, 40, 76, 134], [330, 30, 62, 118], [478, 46, 84, 146], [206, 11, 34, 86]]) mid.mesa(x, 292, a, b, h, hz2);
-      for (let x = 0; x < BW; x++) for (let y = 272 + noise(x / 30, 2) * 12 | 0; y < H; y++) mid.put(x, y, hz2, .62 + (fbm(x / (12 + (y - 272) / 6), y / (3 + (y - 272) / 30)) - .5) * .5, .7);
-      return { far, mid, ...(LAND.made.mesa = LAND.mesa()) };
+      yield; for (const [x, a, b, h] of [[46, 34, 62, 92], [150, 17, 40, 70], [262, 48, 84, 108], [392, 22, 46, 84], [506, 44, 76, 100]]) far.mesa(x, 278, a, b, h, hz);
+      yield; for (const [x, a, b, h] of [[88, 40, 76, 134], [330, 30, 62, 118], [478, 46, 84, 146], [206, 11, 34, 86]]) mid.mesa(x, 292, a, b, h, hz2);
+      for (let x = 0; x < BW; x++) { if (x % 100 === 0) yield; for (let y = 272 + noise(x / 30, 2) * 12 | 0; y < H; y++) mid.put(x, y, hz2, .62 + (fbm(x / (12 + (y - 272) / 6), y / (3 + (y - 272) / 30)) - .5) * .5, .7); }
+      return { far, mid, ...(LAND.made.mesa = yield* LAND.mesa()) };
     },
   },
 };

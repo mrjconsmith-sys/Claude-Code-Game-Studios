@@ -16,7 +16,7 @@
   const lower = s => s[0].toLowerCase() + s.slice(1);
 
   // ---- laying out a habitat's finds: the same land always hides them in the same places ----
-  function layout(h) {
+  function* layoutSteps(h) {
     const taken = [[h.ruin.x, h.ruin.y]],
       dens = [],
       count = {},
@@ -63,7 +63,7 @@
       put.push({ key, kind: 'secret', able, prize, r, x: at[0], y: at[1] - (able === 'glide' ? 42 : 0), foot: at });
     });
     h.taken = taken.filter(t => !dens.some(f => f.at === t)); // also what was found long ago, so that a burrow never moves
-    for (const f of dens) burrow(h, f, f.r); // last, when everything it must keep away from has its place
+    for (const f of dens) yield* burrow(h, f, f.r); // last, when everything it must keep away from has its place
   }
   // The rustling leaves with the first egg. Also after the fog was switched on or off, when they may come or go.
   function heaps(h, taken = []) {
@@ -136,7 +136,7 @@
     return { n, air };
   }
   // The best place for a mouth of a burrow in a region: enough room, then the first by order. { li, s, x, y } or null.
-  function denSpot(h, r, order) {
+  function* denSpot(h, r, order) {
     const l = [],
       B = CONFIG.burrow;
     for (const p of h.paths) {
@@ -145,22 +145,23 @@
         const [x, y, , dy] = World.at(p, s);
         if (Math.abs(dy) > B.steepest || x < 20 || x > W - 20 || y > CONFIG.lowest - CONFIG.reveal.low || !World.inside(r, x, y)) continue;
         if (h.regions.some(o => o !== r && o.i < r.i && World.inside(o, x, y))) continue;
+        if (l.length % 6 === 0) yield;
         const bad = hindered(h, x, y);
         l.push({ li: p.i, s, x, y, room: Math.min(0, roomAt(h, x, y)) - bad.n - bad.air * 3, by: order(x, y) });
       }
     }
     return l.sort((a, b) => b.room - a.room || a.by - b.by)[0] || null;
   }
-  function burrow(h, f, r) {
+  function* burrow(h, f, r) {
     // one mouth in the mist, the other at the far side of the home ground
     const x = f.x,
       y = f.y,
       order = (a, b) => Math.hypot(a - x, b - y);
-    let near = denSpot(h, r, order);
+    let near = yield* denSpot(h, r, order);
     if (!near || near.room < 0)
       for (const o of h.regions) {
         // no good place there: another mist hides it instead
-        const q = !o.home && o !== r && denSpot(h, o, order);
+        const q = !o.home && o !== r && (yield* denSpot(h, o, order));
         if (q && (!near || q.room > near.room || (q.room === near.room && q.by < near.by))) [near, f.r] = [q, o];
       }
     if (f.r !== r) {
@@ -173,7 +174,7 @@
       f.y = Math.round(near.y);
       h.taken.push([f.x, f.y, f.key]);
     }
-    const far = near && denSpot(h, h.regions[0], (a, b) => -Math.hypot(a - x, b - y));
+    const far = near && (yield* denSpot(h, h.regions[0], (a, b) => -Math.hypot(a - x, b - y)));
     if (!far) {
       h.finds.splice(h.finds.indexOf(f), 1);
       return;
@@ -711,7 +712,7 @@
     heaps,
     roomAt,
     hindered,
-    layout,
+    layoutSteps,
     ruinEgg,
     shown,
     take,

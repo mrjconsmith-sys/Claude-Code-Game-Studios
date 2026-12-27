@@ -101,7 +101,7 @@ const Save = {
   },
   keep() {
     if (!G.save || Save.off) return;
-    G.save.seen = G.now();
+    if (!G.owed) G.save.seen = G.now();
     try {
       localStorage.setItem(Save.KEY, JSON.stringify(G.save));
     } catch (e) {}

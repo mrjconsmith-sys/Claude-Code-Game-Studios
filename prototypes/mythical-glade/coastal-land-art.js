@@ -1,53 +1,53 @@
 // Coastal: Pearl Cove. A wide headland that climbs to the right, folded into coves, pools and tide terraces, with an arm of rock reaching out over the sea.
-LAND.coastal = () => {
+LAND.coastal = function* () {
   const p = new Paint(W, CRUST + 12 - LAND_TOP, 0, LAND_TOP), lit = litPaint(p), P = RAMP.palm, C = ramp('3c3150 6b4b60 9c6a68 c48c74 ddb18c f0d8ae'), S = RAMP.sand, B = RAMP.bark, SEA = ramp('0f4f6c 1a7f98 35b0b4 7fe0cc d8fff0'), wetR = ramp('1f3040 2f4c58 48706f 6f978a 9dbba0'), turf = ramp('1d4a44 2c6a4f 4a8c58 78ae5e b2cf74 e2e896');
   const tide = (x, y) => y > 330 + noise(x / 14, 2) * 26 ? wetR : null; // rock below the tide line is dark and green
-  const land = (f, d, o) => terrace(p, { f, d, top: turf, face: C, mat: 'strata', grass: 1.6, drip: 10, path: S, bands: tide, patch: P, patchAt: .74, ...o });
+  const land = (f, d, o) => terraceSteps(p, { f, d, top: turf, face: C, mat: 'strata', grass: 1.6, drip: 10, path: S, bands: tide, patch: P, patchAt: .74, ...o });
   reseed(2001);
 
   // the crest and the gull meadow
-  const H1 = land([[528, -96], [552, -158], [584, -186], [640, -194], [700, -182], [725, -170]], [[528, 20], [600, 32], [725, 32]]);
+  const H1 = yield* land([[528, -96], [552, -158], [584, -186], [640, -194], [700, -182], [725, -170]], [[528, 20], [600, 32], [725, 32]]);
   nooks(p, [[610, -140, 26], [690, -128, 28]], { top: turf, face: C, mat: 'strata', grass: 2, drip: 10 });
-  const H2 = land([[404, 20], [436, -30], [470, -54], [540, -72], [620, -66], [680, -84], [725, -90]], 34);
+  const H2 = yield* land([[404, 20], [436, -30], [470, -54], [540, -72], [620, -66], [680, -84], [725, -90]], 34);
   const t1 = trail(p, [[694, -84], [650, -112], [602, -140], [566, -172]], { mat: 'strata', top: S, face: C, w: 10, h: 7, steps: 8, grass: .4, blade: turf });
   const kit = hollow(p, { roof: [[596, -22], [612, -52], [652, -56], [676, -26]], floor: [[596, -18], [676, -20]], d: 10, wall: ramp('2a2338 4a3d50 6d5a62 9a8076 cdb48e f3e2b4'), floorR: S, floorV: .5, mat: 'strata', lit, light: [636, -34, 40] });
 
   // the high shelf: the arm, the slope up from it, and the Sky Lagoon
-  const H3 = land([[-5, 92], [50, 72], [120, 88], [184, 84], [238, 48], [290, 30], [400, 34], [500, 26], [580, 42], [660, 34], [725, 44]], [[0, 30], [250, 30], [300, 46], [440, 48], [500, 32], [725, 34]]);
+  const H3 = yield* land([[-5, 92], [50, 72], [120, 88], [184, 84], [238, 48], [290, 30], [400, 34], [500, 26], [580, 42], [660, 34], [725, 44]], [[0, 30], [250, 30], [300, 46], [440, 48], [500, 32], [725, 34]]);
   pool(p, 372, 14, 72, 13, SEA, S);
   const t2 = trail(p, [[452, 16], [492, -14], [540, -46], [566, -68]], { mat: 'strata', top: S, face: C, w: 10, h: 7, steps: 8, grass: .4, blade: turf });
 
   // the wreck of the Little Heron, wedged in the cliff; the rock behind it is dark and calm
-  calm(p, [[566, 60, 140, 128, .8]]);
+  yield; calm(p, [[566, 60, 140, 128, .8]]);
   const wood = ramp('2a1c26 43303a 6a4c48 93705a bd9a72 dcc296'), deck = x => 96 - (x - 470) * .1 - Math.max(0, x - 610) * .22, keel = x => { const t = (x - 470) / 196; return deck(x) + 10 + 62 * Math.pow(Math.sin(Math.PI * clamp(.1 + t * .86)), .6); };
   tube(p, [[566, 90], [560, 20], [548, -34]], 4, 3, wood); tube(p, [[528, 6], [560, -6], [602, -16]], 2, 2, wood);
   for (let y = -4; y < 62; y++) { const a = 532 + y * .1 + Math.sin(y / 9) * 2, b = 598 - Math.max(0, y - 30) * .9 + (noise(y / 5, 9) - .5) * 12; for (let x = a; x < b; x++) if (fbm(x / 7, y / 8 + 40) < .7) p.put(x, y - (x - 560) * .16, S, .8 - (x - a) / 150 + Math.sin(x / 7 + y / 18) * .16 - (Math.abs(x - 560) < 2 ? .2 : 0), .4); }
-  for (let x = 470; x <= 666; x++) { const a = deck(x), b = keel(x) + (noise(x / 5, 5) - .5) * 3; for (let y = a - 5; y < b; y++) { const k = (y - a) / 9, gap = (y - a + x * .02) % 9 < 1.2, hole = x > 640 + noise(y / 4, 3) * 26; if (hole && (x + y) % 9 > 4) continue; p.put(x, y, y < a + 1 ? S : wood, y < a + 1 ? .5 + (y - a) * .04 : .82 - (y - a) / 84 - (gap ? .24 : 0) + (noise(x / 22, k | 0) - .5) * .4 - (x % 34 < 1.4 ? .2 : 0), .4); } for (let k = 0; k < 9; k++) p.dim(x, b + k, .7 + k * .03); }
+  yield; for (let x = 470; x <= 666; x++) { const a = deck(x), b = keel(x) + (noise(x / 5, 5) - .5) * 3; for (let y = a - 5; y < b; y++) { const k = (y - a) / 9, gap = (y - a + x * .02) % 9 < 1.2, hole = x > 640 + noise(y / 4, 3) * 26; if (hole && (x + y) % 9 > 4) continue; p.put(x, y, y < a + 1 ? S : wood, y < a + 1 ? .5 + (y - a) * .04 : .82 - (y - a) / 84 - (gap ? .24 : 0) + (noise(x / 22, k | 0) - .5) * .4 - (x % 34 < 1.4 ? .2 : 0), .4); } for (let k = 0; k < 9; k++) p.dim(x, b + k, .7 + k * .03); }
   const cabin = hollow(p, { roof: [[504, 136], [512, 110], [570, 104], [604, 128]], floor: [[504, 138], [604, 132]], d: 10, wall: ramp('1f1420 3d2430 6b3d38 a86a45 e2a75e ffe09a'), floorR: wood, floorV: .5, mat: 'bark', rim: wood, lit, light: [548, 116, 52] });
   lit.rects.push([476, 112, 489, 125], [620, 104, 633, 117]);
   for (const x of [482, 626]) for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (i * i + j * j < 12) { p.rgb(x + i, 118 + j - (x > 600 ? 8 : 0), i * i + j * j < 6 ? [255, 214, 130] : [106, 76, 72]); if (i * i + j * j < 6) lit.copy(p, x + i, 118 + j - (x > 600 ? 8 : 0)); }
 
   // the middle shelf with the spilling basin
-  const H4 = land([[196, 232], [228, 206], [290, 200], [360, 214], [430, 196], [500, 178], [580, 184], [660, 200], [725, 188]], [[196, 24], [290, 40], [430, 34], [725, 36]]);
+  const H4 = yield* land([[196, 232], [228, 206], [290, 200], [360, 214], [430, 196], [500, 178], [580, 184], [660, 200], [725, 188]], [[196, 24], [290, 40], [430, 34], [725, 36]]);
   pool(p, 322, 190, 36, 10, SEA, C);
   const t3 = trail(p, [[214, 206], [186, 176], [158, 138], [128, 92]], { mat: 'strata', top: S, face: C, w: 10, h: 7, steps: 7, grass: .3, blade: turf });
   const t4 = trail(p, [[694, 176], [712, 130], [690, 84], [668, 46]].sort((a, b) => a[0] - b[0]), { mat: 'strata', top: S, face: C, w: 9 });
 
   // the window under the arm: open sea
-  const sea = hollow(p, { roof: [[20, 420], [30, 220], [58, 160], [104, 138], [150, 152], [184, 214], [206, 420]], floor: [[20, 422], [206, 422]], wall: C, through: 17, mat: 'strata', rim: C });
+  yield; const sea = hollow(p, { roof: [[20, 420], [30, 220], [58, 160], [104, 138], [150, 152], [184, 214], [206, 420]], floor: [[20, 422], [206, 422]], wall: C, through: 17, mat: 'strata', rim: C });
   vines(p, 44, 172, x => 142 + Math.abs(x - 104) * .42, 20, 36, P, .4);
 
   // the tide terraces: broad pools that spill one into the next, and the Pearl Grotto under them
-  const H5 = land([[206, 372], [240, 328], [290, 300], [370, 290], [450, 296], [520, 276], [600, 262], [660, 280], [725, 272]], [[206, 18], [290, 38], [450, 42], [725, 40]], { top: S, blade: P, grass: .5, drip: 5, path: null });
+  const H5 = yield* land([[206, 372], [240, 328], [290, 300], [370, 290], [450, 296], [520, 276], [600, 262], [660, 280], [725, 272]], [[206, 18], [290, 38], [450, 42], [725, 40]], { top: S, blade: P, grass: .5, drip: 5, path: null });
   const pl = [[346, 276, 38, 9], [432, 280, 30, 8], [598, 246, 34, 8]]; for (const q of pl) { pool(p, ...q, SEA, C); }
-  const grot = hollow(p, { roof: [[372, 380], [388, 340], [430, 318], [492, 314], [530, 336], [548, 380]], floor: [[372, 386], [548, 386]], d: 20, wall: ramp('0d2438 124560 1a7488 3cabaa 8ce2cc e4fff0'), floorR: S, floorV: .42, mat: 'strata', rim: C, lit, light: [462, 366, 78] });
+  yield; const grot = hollow(p, { roof: [[372, 380], [388, 340], [430, 318], [492, 314], [530, 336], [548, 380]], floor: [[372, 386], [548, 386]], d: 20, wall: ramp('0d2438 124560 1a7488 3cabaa 8ce2cc e4fff0'), floorR: S, floorV: .42, mat: 'strata', rim: C, lit, light: [462, 366, 78] });
   pool(p, 458, 380, 44, 7, SEA, S);
   const t5 = trail(p, [[232, 336], [262, 292], [300, 240], [330, 212]], { mat: 'strata', top: S, face: C, w: 10, h: 7, steps: 8, grass: .3, blade: P });
 
   // dunes and the beach
-  const dune = terrace(p, { f: [[540, 420], [580, 390], [620, 352], [670, 326], [725, 316]], d: [[540, 10], [640, 34], [725, 40]], top: S, face: ramp('8d6a62 b08a70 d0a982 e6c898 f4deb0'), mat: 'sand', grass: .5, blade: P, drip: 0 });
+  const dune = yield* terraceSteps(p, { f: [[540, 420], [580, 390], [620, 352], [670, 326], [725, 316]], d: [[540, 10], [640, 34], [725, 40]], top: S, face: ramp('8d6a62 b08a70 d0a982 e6c898 f4deb0'), mat: 'sand', grass: .5, blade: P, drip: 0 });
   const shore = via([[0, 400], [60, 402], [120, 396], [180, 384], [216, 372], [260, 360], [380, 372], [560, 384], [640, 372], [720, 366]], 12), pools = [oval(150, 456, 32, 10), oval(360, 446, 38, 11)], pw = (x, y) => Math.max(...pools.map(f => f(x, y)));
-  ground({ on: p, bottom: CRUST + 12, seed: 41, top: x => shore(x) + noise(x / 10, 5) * 4, water: pw, ramp: S, bank: C, shore: ramp('b98a70 cba07e d9b48c'), blades: 0, extra: () => {
+  yield* groundSteps({ on: p, bottom: CRUST + 12, seed: 41, top: x => shore(x) + noise(x / 10, 5) * 4, water: pw, ramp: S, bank: C, shore: ramp('b98a70 cba07e d9b48c'), blades: 0, extra: () => {
     for (let x = 0; x < 236; x++) for (let y = shore(x) | 0; y < shore(x) + 12; y++) if (p.has(x, y)) p.put(x, y, ramp('a37a68 b98f74 cfa884 e0bf95'), .15 + (y - shore(x)) / 13, .8);
     for (let i = 0; i < 280; i++) { const x = rr(0, W), y = rr(400, 520); if (pw(x, y) < -.08) p.put(x, y, pick([RAMP.shell, RAMP.stone, S]), rr(.3, 1)), p.put(x + 1, y, S, .15); }
     for (let i = 0; i < 12; i++) { const x = rr(10, W - 10), y = rr(410, 490); if (pw(x, y) > -.1) continue; for (let a = 0; a < 5; a++) for (let q = 0; q < 5; q++) { p.put(x + Math.cos(a * 1.257) * q, y + Math.sin(a * 1.257) * q * .7, RAMP.shell, .75 - q * .1); p.put(x + Math.cos(a * 1.257) * q + 1, y + Math.sin(a * 1.257) * q * .7, RAMP.shell, .5 - q * .08); } }
@@ -75,34 +75,34 @@ LAND.coastal = () => {
   const [bx, by] = pt(H5, 520, .45), blow = alive(bx, by + 6, 60, 120, (a, q, t, gx, oy) => { const k = (t % 7) / 7, on = k < .34 ? Math.sin(k / .34 * 3.14) : 0; a.fillStyle = 'rgba(24,48,64,.85)'; a.fillRect(bx - 6 + gx, by + oy - 1, 13, 3); a.fillRect(bx - 4 + gx, by + oy - 2, 9, 5); if (on <= 0) return; const h = 92 * on; for (let j = 0; j < h; j += 2) { const u = j / h, w = 2 + u * u * 9; a.fillStyle = u > .8 ? 'rgba(255,255,255,.75)' : noise(j / 4 - t * 30, 1) > .5 ? 'rgba(232,252,255,.9)' : 'rgba(150,226,228,.85)'; a.fillRect(bx - w + Math.sin(j / 7 + t * 9) * 1.4 + gx | 0, by - j + oy | 0, w * 2, 2); } for (let i = 0; i < 22; i++) { const f = (t * 1.1 + hash(i, 1)) % 1, s = hash(i, 2) - .5; a.fillStyle = `rgba(240,255,255,${1 - f})`; a.fillRect(bx + s * 44 * f + gx | 0, by - h + f * f * 90 - 6 + oy | 0, 2, 2); } }, { z: by + 1 });
 
   const things = [...shineLayer(p, lit), surf, blow, beacon,
-    S2.tuft(...pt(H1, 592, .3), 9, P), S2.bush(...pt(H1, 700, .15), P, .8), S2.tuft(...pt(H2, 470, .3), 10, P), palm(...pt(H2, 706, .15), 58, -12), S2.bush(...pt(H2, 580, .1), RAMP.bloom, .7), S2.crystals(652, -20, AMBER, PINK, '#ffb765'),
-    palm(...pt(H3, 28, .2), 70, 14), palm(...pt(H3, 470, .1), 74, -16), palm(...pt(H3, 296, .1), 62, 12), S2.bush(...pt(H3, 92, .1), P), S2.tuft(...pt(H3, 206, .3), 11, P), S2.bush(...pt(H3, 700, .15), RAMP.bloom, .8), S2.crystals(...pt(H3, 426, .85), TEAL, PINK, '#74f0d8'), S2.tuft(...pt(H3, 330, .92), 7, P),
-    palm(...pt(H4, 262, .15), 72, -14), S2.bush(...pt(H4, 396, .1), P), S2.crystals(...pt(H4, 468, .2), PINK, TEAL, '#ff9fb0'), palm(...pt(H4, 640, .1), 66, 14), S2.tuft(...pt(H4, 560, .2), 12, P), S2.bush(...pt(H4, 712, .15), RAMP.bloom, .8),
-    S2.crystals(...pt(H5, 300, .15), TEAL, PINK, '#74f0d8'), coral(...pt(H5, 556, .2), PINK, '#ff9fb0'), palm(...pt(H5, 690, .1), 68, -14), coral(...pt(H5, 396, .2), AMBER, '#ff9a5a'), S2.tuft(...pt(H5, 640, .2), 10, P),
-    coral(396, 384, RAMP.violet, '#c4a0ff'), S2.crystals(524, 384, TEAL, RAMP.violet, '#74f0d8'),
-    palm(30, 440, 112, 26), palm(224, 414, 92, -22), palm(706, 420, 104, -28), palm(572, 446, 90, 16), S2.rock(206, 398, 36, 24, C, P), S2.rock(520, 418, 34, 22, C, P), S2.tuft(60, 450, 17, P), S2.tuft(236, 424, 14, P), S2.tuft(300, 476, 18, P), S2.tuft(470, 440, 15, P), S2.crystals(110, 436, PINK, TEAL, '#ff9fb0'), S2.crystals(420, 442, TEAL, PINK, '#74f0d8'), S2.tuft(664, 376, 15, P), S2.tuft(700, 350, 13, P),
-    thing(216, 474, 60, 40, (q, c, b) => { for (let y = 0; y < 32; y++) for (let x = -26; x <= 26; x++) { const a = Math.atan2(-y, x), d = Math.hypot(x, y); const e = 27 + Math.sin(a * 14) * 1.6; if (d > e || y < 1) continue; q.put(c + x, b - y, RAMP.shell, .35 + d / 42 - x / 110 + Math.cos(a * 14) * .17, .3); } }, { tap: 'crystal', glow: shine((r, g) => g > 225), halo: [0, -12, 24, '#ffc8c0'] }),
-    waterfall(322, 28, 186, 11, 16, { ramp: '35b0b4 7fe0cc d8fff0 ffffff' }), waterfall(330, 206, 270, 8, 12, { ramp: '35b0b4 7fe0cc d8fff0 ffffff', z: -100 }), waterfall(330, 298, 368, 7, 11, { ramp: '35b0b4 7fe0cc d8fff0 ffffff', z: -90 }),
-    twinkle(372, 14, 72, 13, { n: 22 }), twinkle(322, 190, 36, 10), ...pl.map(q => twinkle(...q)), twinkle(458, 380, 44, 7), lamp(548, 122, 40, '#ffb765', { z: 0 }), lamp(458, 360, 60, '#6ff2d8'), lamp(636, -34, 26, '#ffc873', { z: 0 })];
+    ...(yield, []), S2.tuft(...pt(H1, 592, .3), 9, P), S2.bush(...pt(H1, 700, .15), P, .8), S2.tuft(...pt(H2, 470, .3), 10, P), palm(...pt(H2, 706, .15), 58, -12), S2.bush(...pt(H2, 580, .1), RAMP.bloom, .7), S2.crystals(652, -20, AMBER, PINK, '#ffb765'),
+    ...(yield, []), palm(...pt(H3, 28, .2), 70, 14), palm(...pt(H3, 470, .1), 74, -16), palm(...pt(H3, 296, .1), 62, 12), S2.bush(...pt(H3, 92, .1), P), S2.tuft(...pt(H3, 206, .3), 11, P), S2.bush(...pt(H3, 700, .15), RAMP.bloom, .8), S2.crystals(...pt(H3, 426, .85), TEAL, PINK, '#74f0d8'), S2.tuft(...pt(H3, 330, .92), 7, P),
+    ...(yield, []), palm(...pt(H4, 262, .15), 72, -14), S2.bush(...pt(H4, 396, .1), P), S2.crystals(...pt(H4, 468, .2), PINK, TEAL, '#ff9fb0'), palm(...pt(H4, 640, .1), 66, 14), S2.tuft(...pt(H4, 560, .2), 12, P), S2.bush(...pt(H4, 712, .15), RAMP.bloom, .8),
+    ...(yield, []), S2.crystals(...pt(H5, 300, .15), TEAL, PINK, '#74f0d8'), coral(...pt(H5, 556, .2), PINK, '#ff9fb0'), palm(...pt(H5, 690, .1), 68, -14), coral(...pt(H5, 396, .2), AMBER, '#ff9a5a'), S2.tuft(...pt(H5, 640, .2), 10, P),
+    ...(yield, []), coral(396, 384, RAMP.violet, '#c4a0ff'), S2.crystals(524, 384, TEAL, RAMP.violet, '#74f0d8'),
+    ...(yield, []), palm(30, 440, 112, 26), palm(224, 414, 92, -22), palm(706, 420, 104, -28), palm(572, 446, 90, 16), S2.rock(206, 398, 36, 24, C, P), S2.rock(520, 418, 34, 22, C, P), S2.tuft(60, 450, 17, P), S2.tuft(236, 424, 14, P), S2.tuft(300, 476, 18, P), S2.tuft(470, 440, 15, P), S2.crystals(110, 436, PINK, TEAL, '#ff9fb0'), S2.crystals(420, 442, TEAL, PINK, '#74f0d8'), S2.tuft(664, 376, 15, P), S2.tuft(700, 350, 13, P),
+    ...(yield, []), thing(216, 474, 60, 40, (q, c, b) => { for (let y = 0; y < 32; y++) for (let x = -26; x <= 26; x++) { const a = Math.atan2(-y, x), d = Math.hypot(x, y); const e = 27 + Math.sin(a * 14) * 1.6; if (d > e || y < 1) continue; q.put(c + x, b - y, RAMP.shell, .35 + d / 42 - x / 110 + Math.cos(a * 14) * .17, .3); } }, { tap: 'crystal', glow: shine((r, g) => g > 225), halo: [0, -12, 24, '#ffc8c0'] }),
+    ...(yield, []), waterfall(322, 28, 186, 11, 16, { ramp: '35b0b4 7fe0cc d8fff0 ffffff' }), waterfall(330, 206, 270, 8, 12, { ramp: '35b0b4 7fe0cc d8fff0 ffffff', z: -100 }), waterfall(330, 298, 368, 7, 11, { ramp: '35b0b4 7fe0cc d8fff0 ffffff', z: -90 }),
+    ...(yield, []), twinkle(372, 14, 72, 13, { n: 22 }), twinkle(322, 190, 36, 10), ...pl.map(q => twinkle(...q)), twinkle(458, 380, 44, 7), lamp(548, 122, 40, '#ffb765', { z: 0 }), lamp(458, 360, 60, '#6ff2d8'), lamp(636, -34, 26, '#ffc873', { z: 0 })];
 
   // ---- the Drowned Grotto ----
   const bone = ramp('6f7f92 97a6b0 bcc7c4 dfe2d2 f8f6e6'), F2 = ramp('5d7f90 86a69c b7c6a4 e0dcb0 fdf3cc'), wall2 = ramp('0c2c52 125078 1c7a9c 34a9b8 7fdcd2'), reef = ramp('3b2f5a 5c4678 8a6292 b98aa0 e0b9ac'), weed = ramp('0f4a50 1a6b60 349071 6bb986 b4dfa0');
   let spine;
-  const deep = { seed: 32, gap: 214, gapW: 34, roof: [[0, 548], [120, 552], [260, 556], [400, 604], [500, 580], [620, 548], [720, 566]], glow: [430, 700, 270, 170], mat: 'strata', crust: C, wall: wall2, lip: S, pool: [300, 806, 60, 8], drips: 40, build(q, roof) {
-    reseed(88); for (let i = 0; i < 9; i++) q.rock(i * 86 + rr(-20, 20), 776, rr(50, 100), rr(40, 120), ramp('125078 1c7a9c 2b94ae 4fbcc0'));
-    const t = (f, d, o) => terrace(q, { f, d, top: F2, face: reef, mat: 'crag', grass: .7, blade: weed, drip: 5, foot: CONFIG.lowest, ...o });
+  const deep = { seed: 32, gap: 214, gapW: 34, roof: [[0, 548], [120, 552], [260, 556], [400, 604], [500, 580], [620, 548], [720, 566]], glow: [430, 700, 270, 170], mat: 'strata', crust: C, wall: wall2, lip: S, pool: [300, 806, 60, 8], drips: 40, *build(q, roof) {
+    reseed(88); for (let i = 0; i < 9; i++) { yield; q.rock(i * 86 + rr(-20, 20), 776, rr(50, 100), rr(40, 120), ramp('125078 1c7a9c 2b94ae 4fbcc0')); }
+    const t = (f, d, o) => terraceSteps(q, { f, d, top: F2, face: reef, mat: 'crag', grass: .7, blade: weed, drip: 5, foot: CONFIG.lowest, ...o });
     // reef steps on the left, a sand fall from the mouth, and a tall reef on the right with a shell-lined room
-    t([[-5, 610], [36, 606], [70, 630], [92, 676], [120, 720]], 26);
-    t([[-5, 700], [60, 690], [120, 704], [160, 742], [200, 776]], [[-5, 30], [120, 28], [200, 12]]);
-    t([[600, 770], [612, 700], [632, 654], [672, 634], [725, 628]], 28);
+    yield* t([[-5, 610], [36, 606], [70, 630], [92, 676], [120, 720]], 26);
+    yield* t([[-5, 700], [60, 690], [120, 704], [160, 742], [200, 776]], [[-5, 30], [120, 28], [200, 12]]);
+    yield* t([[600, 770], [612, 700], [632, 654], [672, 634], [725, 628]], 28);
     hollow(q, { roof: [[640, 716], [652, 684], [690, 672], [725, 676]], floor: [[640, 720], [725, 718]], d: 14, wall: ramp('4a2f5a 7a4672 b06a86 e09aa0 ffd2c0 fff0e0'), floorR: F2, light: [690, 700, 46], rim: reef });
-    t([[488, 790], [530, 752], [580, 730], [650, 736], [725, 722]], 28);
-    terrace(q, { f: [[156, 500], [200, 540], [250, 584], [300, 616], [338, 632]], d: 17, under: 46, top: F2, face: C, mat: 'strata', grass: .5, blade: weed, drip: 5 });
+    yield* t([[488, 790], [530, 752], [580, 730], [650, 736], [725, 722]], 28);
+    yield* terraceSteps(q, { f: [[156, 500], [200, 540], [250, 584], [300, 616], [338, 632]], d: 17, under: 46, top: F2, face: C, mat: 'strata', grass: .5, blade: weed, drip: 5 });
     // the bones of a sleeping giant: its spine is a road
-    for (let i = 0; i < 9; i++) { const u = i / 8, x = 346 + u * 186, y = 634 - Math.sin(u * 3.14) * 34 + u * 6, L = 60 + Math.sin(u * 3.14) * 62; tube(q, [[x, y], [x - 16 - u * 6, y + L * .4], [x - 10, y + L * .8], [x + 8, y + L]], 4.5, 1.6, bone); }
-    spine = tube(q, [[316, 632], [350, 626], [440, 596], [530, 620], [580, 650], [616, 664]], 10, 6, bone, { moss: weed });
+    yield; for (let i = 0; i < 9; i++) { const u = i / 8, x = 346 + u * 186, y = 634 - Math.sin(u * 3.14) * 34 + u * 6, L = 60 + Math.sin(u * 3.14) * 62; tube(q, [[x, y], [x - 16 - u * 6, y + L * .4], [x - 10, y + L * .8], [x + 8, y + L]], 4.5, 1.6, bone); }
+    yield; spine = tube(q, [[316, 632], [350, 626], [440, 596], [530, 620], [580, 650], [616, 664]], 10, 6, bone, { moss: weed });
     for (let i = 0; i < 22; i++) { const [x, y] = spine[(i + .5) / 22 * spine.length | 0]; for (let j = 0; j < 7; j++) for (let k = -2; k <= 2; k++) q.put(x + k + j * .4, y - j + 3, bone, .9 - j * .05 - k * .1); }
-    terrace(q, { f: [[-5, 846], [725, 846]], d: via([[0, 70], [200, 72], [330, 84], [480, 70], [720, 64]]), top: F2, face: C, foot: 846, grass: .4, blade: weed });
+    yield* terraceSteps(q, { f: [[-5, 846], [725, 846]], d: via([[0, 70], [200, 72], [330, 84], [480, 70], [720, 64]]), top: F2, face: C, foot: 846, grass: .4, blade: weed });
     for (let x = 0; x < W; x += 1) for (let i = 0; i < 9; i++) { const y = 778 + i * 8 + Math.sin(x / 11 + i * 1.7) * 1.6; if (noise(x / 20, i) > .5) q.dim(x, y, .88); }
     // the great clam and its pearl
     const cx = 300, cy = 784; for (const [s, k0] of [[1, .55], [-1, .8]]) for (let x = -44; x <= 44; x++) { const u = x / 44, e = Math.sqrt(1 - u * u), rib = Math.sin(u * 17); for (let j = 0; j < (s > 0 ? 15 : 34) * e + rib * 2; j++) q.put(cx + x, s > 0 ? cy + j : cy - 5 - j - 6 * e, s > 0 ? reef : RAMP.shell, k0 - j / 60 + rib * .13 - u * .15 - (s < 0 && j < 6 ? .4 : 0), .4); }
@@ -206,7 +206,7 @@ LAND.coastal = () => {
       nodes: { cs1: [96, 697] }, links: [Q('d7', 'cs1', [[76, 698]])] },
   ].map(paintedLate);
   calm(p, [[256, 128, 58, 66, .8], [650, 158, 46, 56, .7]]);
-  standOut(p); const way = { tread: ramp('b98a66 d9b084 f0d2a0 fce8c0 fff6de'), deep: { tread: ramp('6a7a88 90a4a4 b8c8b8 dce4cc f4f4e0') }, worn: [.86, .78, .68] }; layWays(p, n, links, deep, way);
+  yield* standOutSteps(p); const way = { tread: ramp('b98a66 d9b084 f0d2a0 fce8c0 fff6de'), deep: { tread: ramp('6a7a88 90a4a4 b8c8b8 dce4cc f4f4e0') }, worn: [.86, .78, .68] }; yield* layWaysSteps(p, n, links, deep, way);
   doorstep(p, [[296, 371], [290, 388], [276, 408], [265, 432]], S, RAMP.stone, { r: 8, plain: 1 });
   // ---- the old keeper's sea cave: a carved stone rolled across its mouth (see h.mystery) ----
   things.push(prop(296, 364, 54, 50, S => {

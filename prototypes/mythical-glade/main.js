@@ -5,6 +5,7 @@ const wake = () => {
   OpenWorld.start();
   const firstVisit = !G.save.seen,
     awayFor = G.save.seen ? (G.now() - G.save.seen) / 60000 : 0;
+  G.owed = !firstVisit; // the time away has not been counted yet: closing the game now must not lose it
 
   function step(dt) {
     G.clock += dt;
@@ -92,20 +93,23 @@ const wake = () => {
   UI.hud();
   requestAnimationFrame(frame);
   if (!G.save.hinted) setTimeout(() => UI.hint(true), 1500);
+  // Builds the other habitats a few milliseconds at a time, so that the first one runs smoothly meanwhile.
   const later = Object.keys(HABITATS).filter(h => h !== first);
+  later.forEach(World.thumb);
   (function more() {
     if (G.clock < CONFIG.firstPaint && G.run && !document.hidden) return void setTimeout(more, 50); // the first pictures come first
-    const id = later.shift();
+    const id = later[0];
     if (!id) {
+      G.owed = false;
       if (!firstVisit) Away.greet(awayFor);
       Save.keep();
       return;
     }
-    setTimeout(() => {
-      World.build(id);
+    if (!quietly(World.buildMore, id, CONFIG.buildMs)) {
       World.thumb(id);
-      more();
-    }, 250);
+      later.shift();
+    }
+    setTimeout(more, CONFIG.buildGap);
   })();
 
   // Saves when you leave; when you come back to an open page, the time away counts too.
@@ -127,10 +131,10 @@ const wake = () => {
     Save.keep();
   });
   // Small pieces of work, one after the other, for a few milliseconds.
-  function quietly(work, h) {
+  function quietly(work, h, ms = CONFIG.quietMs) {
     const t = performance.now();
     let any = false;
-    while (performance.now() - t < CONFIG.quietMs && work(h)) any = true;
+    while (performance.now() - t < ms && work(h)) any = true;
     return any;
   }
   // Paints the next picture a creature here will need, a little at a time, so that nothing stutters later.

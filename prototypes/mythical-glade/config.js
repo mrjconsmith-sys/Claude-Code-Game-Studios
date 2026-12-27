@@ -15,6 +15,8 @@ const CONFIG = {
   endlessLight: true,    // while we test: flower light never runs out. The clock panel can turn it off. Set to false for release.
   openWorld: true,       // while we test: no mist, and one grown friend of every kind. The clock panel can turn it off. Set to false for release.
   quietMs: 5,            // how long one small piece of painting may take in a quiet moment
+  buildMs: 16,           // the same while the other habitats are built, just after the start
+  buildGap: 4,           // and the pause between two such pieces
   firstPaint: 0.25,      // seconds before the first creature is painted, so that the land is there at once
   homeY: 385,            // the height a visit starts at, when the habitat names no start of its own
   highest: -350,         // how far up and down a habitat reaches

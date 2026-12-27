@@ -17,7 +17,7 @@ function* deepSteps(o) {
       else { const d = Math.hypot((x - lx) / lrx, (y - ly) / lry), shaft = Math.max(0, 1 - Math.abs(x - gap) / 70) * .22 * (1 - (y - 510) / 330); p.put(x, y, o.wall, .7 - d * .5 + shaft + (fbm(x / 40, y / 24) - .5) * .5 + (m(x * .7, y * .7, o.seed + 9) - .5) * .4 - (y - r < 14 && !open ? .18 : 0), .7); }
     }
   }
-  yield; o.build(p, roof); return p;
+  yield; yield* o.build(p, roof); return p;
 }
 // Things that stand in the depths.
 const under = (...ts) => ts.map(t => ({ ...t, deep: true }));

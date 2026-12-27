@@ -1,42 +1,42 @@
 // Forest: the Elderwood. One colossal old trunk whose roots, boughs and hollows are the land, with a fallen giant beside it.
-LAND.forest = () => {
+LAND.forest = function* () {
   const p = new Paint(W, CRUST + 12 - LAND_TOP, 0, LAND_TOP), M = RAMP.meadow, G = RAMP.grass, B = WOOD, D = RAMP.dirt, soil = ramp('1b2435 283445 364554 465862 586d70 70867f'), rockMoss = ramp('1c3a40 24494a 2e5a54 3c6c5e'), room = ramp('150f1d 291a27 4a2c2d 7d4a2c b9772f edb353 ffe29a');
-  const lit = litPaint(p), back = ramp('163c44 1f5552 2d6f5c 45896a 66a578'), wall = (f, d, o) => terrace(p, { f, d, top: M, face: soil, mat: 'earth', grass: 1.7, drip: 9, patch: rockMoss, patchAt: .64, calm: .62, ...o });
+  const lit = litPaint(p), back = ramp('163c44 1f5552 2d6f5c 45896a 66a578'), wall = (f, d, o) => terraceSteps(p, { f, d, top: M, face: soil, mat: 'earth', grass: 1.7, drip: 9, patch: rockMoss, patchAt: .64, calm: .62, ...o });
   reseed(1001);
   // thicket behind everything, so that the wood feels deep
-  for (const [x, y, a, b] of [[60, 60, 60, 40], [150, 96, 60, 44], [330, 70, 70, 46], [430, 96, 60, 40], [560, 80, 70, 40], [680, 52, 60, 40]]) p.foliage(x, y, a, b, back, { clump: 8, fill: 1.5, lift: -.06 });
+  for (const [x, y, a, b] of [[60, 60, 60, 40], [150, 96, 60, 44], [330, 70, 70, 46], [430, 96, 60, 40], [560, 80, 70, 40], [680, 52, 60, 40]]) { yield; p.foliage(x, y, a, b, back, { clump: 8, fill: 1.5, lift: -.06 }); }
 
   // the high shoulders on each side of the trunk
-  const A = wall([[-5, 22], [50, 30], [100, 50], [150, 60], [186, 66]], 32, { path: D });
-  const E = wall([[300, 126], [350, 104], [400, 74], [470, 62], [560, 72], [640, 46], [725, 22]], [[300, 24], [420, 38], [725, 32]], { path: D });
+  const A = yield* wall([[-5, 22], [50, 30], [100, 50], [150, 60], [186, 66]], 32, { path: D });
+  const E = yield* wall([[300, 126], [350, 104], [400, 74], [470, 62], [560, 72], [640, 46], [725, 22]], [[300, 24], [420, 38], [725, 32]], { path: D });
 
   const nk = { top: M, face: soil, calm: .62, grass: 2, drip: 8 };
-  nooks(p, [[34, 104, 30], [112, 128, 24], [604, 116, 26], [690, 104, 30, 16], [412, 150, 20]], nk);
+  yield; nooks(p, [[34, 104, 30], [112, 128, 24], [604, 116, 26], [690, 104, 30, 16], [412, 150, 20]], nk);
   // the Elder Trunk
   turn(p); const half = via([[-240, 66], [-120, 74], [50, 86], [200, 100], [290, 116], [340, 142], [372, 178]], 14), cx = y => 236 + Math.sin(y / 90) * 5;
   const rim = x => -222 - noise(x / 9, 4) * 26 - Math.max(0, Math.sin((x - 150) / 26)) * 14;
-  for (let y = -270; y < 372; y++) { const h = half(y), c = cx(y); for (let x = -h; x <= h; x++) {
+  for (let y = -270; y < 372; y++) { if (y % 32 === 0) yield; const h = half(y), c = cx(y); for (let x = -h; x <= h; x++) {
     const X = c + x; if (y < rim(X)) continue; const u = (x / h + 1) / 2; let v = MAT.bark(X, y, 5) + .22 - u * .44, r = B;
     if (fbm(X / 11, y / 17 + 3) + (1 - u) * .16 > .73) { r = M; v += .12; } if (u < .03) v += .15; if (u > .93) v -= .1; if (y - rim(X) < 3) v += .25; p.put(X, y, r, v, .4); timber(p, X, y); } }
   // the attic: the broken top is a mossy bowl
   hollow(p, { roof: [[176, -206], [206, -226], [270, -226], [298, -206]], floor: [[176, -204], [298, -204]], d: 18, wall: room, floorR: M, floorV: .4, mat: 'bark', light: [236, -200, 60] });
-  for (const [a, w] of [[[[186, -170], [150, -222], [100, -256], [60, -270]], 17], [[[288, -176], [330, -226], [384, -248], [430, -250]], 18], [[[176, -196], [158, -250], [150, -300]], 11], [[[296, -200], [308, -250], [300, -304]], 12], [[[208, -216], [214, -260], [232, -310]], 9]]) tube(p, a, w, 5, B, { moss: M, tip: 16 });
-  const top = terrace(p, { f: [[168, -196], [236, -190], [306, -198]], d: 26, top: M, face: B, mat: 'bark', foot: -188, grass: 2, drip: 12 });
+  yield; for (const [a, w] of [[[[186, -170], [150, -222], [100, -256], [60, -270]], 17], [[[288, -176], [330, -226], [384, -248], [430, -250]], 18], [[[176, -196], [158, -250], [150, -300]], 11], [[[296, -200], [308, -250], [300, -304]], 12], [[[208, -216], [214, -260], [232, -310]], 9]]) tube(p, a, w, 5, B, { moss: M, tip: 16 });
+  const top = yield* terraceSteps(p, { f: [[168, -196], [236, -190], [306, -198]], d: 26, top: M, face: B, mat: 'bark', foot: -188, grass: 2, drip: 12 });
   // the Lantern Gallery: a sloping room that climbs through the trunk
   const gal = hollow(p, { roof: [[158, 48], [180, 22], [230, 24], [290, 46], [318, 98]], floor: [[158, 56], [200, 66], [270, 92], [318, 106]], d: 13, wall: room, floorR: room, floorV: .62, mat: 'bark', rim: B, lit, light: [226, 56, 74] });
   // the Lookout: a small round room up high
   const look = hollow(p, { roof: [[196, -92], [214, -120], [252, -120], [274, -90]], floor: [[196, -84], [274, -84]], d: 11, wall: room, floorR: room, floorV: .62, mat: 'bark', rim: B, lit, light: [240, -98, 46] });
   // the Great Hollow at the foot
-  const hall = hollow(p, { roof: [[172, 330], [184, 280], [212, 250], [256, 246], [290, 274], [304, 330]], floor: [[172, 338], [236, 346], [304, 338]], d: 22, wall: room, floorR: room, floorV: .56, mat: 'bark', rim: B, lit, light: [240, 298, 92] });
+  yield; const hall = hollow(p, { roof: [[172, 330], [184, 280], [212, 250], [256, 246], [290, 274], [304, 330]], floor: [[172, 338], [236, 346], [304, 338]], d: 22, wall: room, floorR: room, floorV: .56, mat: 'bark', rim: B, lit, light: [240, 298, 92] });
   for (const [x, y, r] of [[190, 0, 6], [284, -40, 7], [214, -152, 5], [292, 150, 6]]) hollow(p, { roof: [[x - r, y], [x, y - r * 2.4], [x + r, y]], floor: [[x - r, y], [x, y + r], [x + r, y]], d: 0, wall: room, mat: 'bark', rim: B, lit, light: [x, y, r * 4] });
   // strands of root wound round the trunk: the way up
-  const s1 = tube(p, [[112, 206], [160, 196], [236, 166], [306, 122], [344, 104]], 11, 9, B, { moss: M, shade: 9, tip: 26, tail: 10 });
+  yield; const s1 = tube(p, [[112, 206], [160, 196], [236, 166], [306, 122], [344, 104]], 11, 9, B, { moss: M, shade: 9, tip: 26, tail: 10 });
   const s2 = tube(p, [[146, 60], [170, 42], [232, 4], [292, -40], [312, -58]], 9, 9, B, { moss: M, shade: 8, tip: 22 });
 
   // boughs
   const bL = tube(p, [[186, -56], [140, -92], [80, -108], [-8, -100]], 15, 7, B, { moss: M });
-  const bR = tube(p, [[288, -44], [344, -80], [420, -86], [484, -52], [520, -8], [534, 18]], 15, 6, B, { moss: M });
-  const gard = terrace(p, { f: [[-5, -112], [40, -106], [92, -110], [138, -118]], d: 24, top: M, face: soil, mat: 'earth', under: 26, grass: 2, drip: 10 });
+  yield; const bR = tube(p, [[288, -44], [344, -80], [420, -86], [484, -52], [520, -8], [534, 18]], 15, 6, B, { moss: M });
+  const gard = yield* terraceSteps(p, { f: [[-5, -112], [40, -106], [92, -110], [138, -118]], d: 24, top: M, face: soil, mat: 'earth', under: 26, grass: 2, drip: 10 });
   vines(p, 2, 130, -92, 26, 62, RAMP.leaf, .42);
   // bracket fungus: four odd shelves up to the bowl
   const shelf = (x, y, w, h) => { for (let j = -h; j <= h * 2.2; j++) for (let i = -w; i <= w; i++) { const u = i / w, e = Math.sqrt(1 - u * u), t = -h * e * .8, b = h * .5 * e, k = j - b; if (j < t || k > h * 1.5 * e * e * (.75 + .4 * noise(i / 3, y))) continue; const c = j < b; p.put(x + i, y + j, c ? RAMP.gold : RAMP.shell, c ? .4 + (noise((j - t) * .7 / (e + .2), 2) - .5) * .5 + (j - t) / (b - t) * .4 - u * .1 : .7 - k / h * .5 - u * .2 - (i % 4 === 0 ? .12 : 0), .3); note(p, x + i, y + j, 0); } for (let i = -w; i < w; i++) for (let k = 0; k < 6; k++) p.dim(x + i, y + h * 1.5 * Math.sqrt(1 - (i / w) ** 2) + k, .84); return [x, y]; };
@@ -44,29 +44,29 @@ LAND.forest = () => {
 
   // the Fallen Giant: a hollow log across the right shoulder, with its root plate in the air
   for (const [dx, dy, w] of [[-34, -88, 6], [-8, -112, 8], [24, -100, 7], [44, -64, 6], [-46, -46, 5], [40, -18, 6], [14, -122, 4]]) tube(p, [[676, -14], [676 + dx * .5, -14 + dy * .6], [676 + dx * 1.1, -8 + dy]], w, 1.5, B, { moss: M });
-  const log = tube(p, [[402, 34], [500, 26], [600, 8], [684, -12]], 33, 40, B, { moss: M });
+  yield; const log = tube(p, [[402, 34], [500, 26], [600, 8], [684, -12]], 33, 40, B, { moss: M });
   for (let y = -48; y < 48; y++) for (let x = -30; x < 30; x++) { const q = Math.hypot(x / 24, y / 42) + (noise(x / 6, y / 6) - .5) * .2; if (q < 1) p.put(684 + x, -12 + y, q < .5 ? room : B, q < .5 ? .5 - q * .7 : .5 + Math.sin(q * 26) * .16 - x / 90, .4); }
   for (let y = -34; y < 34; y++) for (let x = -14; x < 14; x++) { const q = Math.hypot(x / 12, y / 32); if (q < 1) p.put(403 + x, 34 + y, q > .74 ? D : room, q > .74 ? .85 - x / 50 : .2 + y / 60, .4); }
   const inlog = hollow(p, { roof: [[436, 40], [452, 14], [520, 4], [610, -10], [634, 12]], floor: [[436, 50], [470, 50], [560, 38], [634, 20]], d: 13, wall: room, floorR: M, floorV: .42, mat: 'bark', rim: B, lit, light: [540, 20, 80] });
 
   // the middle terraces
-  const C = wall([[-5, 168], [40, 174], [84, 196], [130, 212], [152, 240]], 34, { path: D });
+  const C = yield* wall([[-5, 168], [40, 174], [84, 196], [130, 212], [152, 240]], 34, { path: D });
   tube(p, [[118, 200], [84, 150], [44, 112], [18, 66], [-6, 26]], 10, 7, B, { moss: M, shade: 7 });
-  const F = wall([[316, 268], [350, 232], [392, 206], [440, 196], [520, 206], [590, 176], [660, 182], [725, 162]], [[316, 20], [420, 40], [725, 36]], { path: D });
-  const grot = hollow(p, { roof: [[436, 166], [452, 116], [500, 96], [548, 104], [580, 154]], floor: [[436, 172], [510, 178], [580, 156]], d: 22, wall: ramp('0f2030 173a44 236058 3d8a6c 6fb884 b9e49a'), floorR: M, floorV: .4, mat: 'earth', rim: M, lit, light: [508, 150, 64] });
+  const F = yield* wall([[316, 268], [350, 232], [392, 206], [440, 196], [520, 206], [590, 176], [660, 182], [725, 162]], [[316, 20], [420, 40], [725, 36]], { path: D });
+  yield; const grot = hollow(p, { roof: [[436, 166], [452, 116], [500, 96], [548, 104], [580, 154]], floor: [[436, 172], [510, 178], [580, 156]], d: 22, wall: ramp('0f2030 173a44 236058 3d8a6c 6fb884 b9e49a'), floorR: M, floorV: .4, mat: 'earth', rim: M, lit, light: [508, 150, 64] });
   vines(p, 446, 574, x => 100 + Math.abs(x - 508) * .5, 16, 34, RAMP.leaf, .4);
   pool(p, 512, 186, 34, 9, ramp('0f3f5a 1b6f82 2f9ba2 74d2c4 d2fff0'), G);
 
-  nooks(p, [[20, 244, 22], [118, 280, 20], [566, 250, 28], [446, 268, 24], [660, 236, 24]], nk);
+  yield; nooks(p, [[20, 244, 22], [118, 280, 20], [566, 250, 28], [446, 268, 24], [660, 236, 24]], nk);
   // the lower terraces, sloping into the meadow
-  const L = wall([[-5, 292], [50, 300], [96, 330], [136, 372], [168, 408]], [[-5, 38], [110, 34], [168, 14]], { path: D });
+  const L = yield* wall([[-5, 292], [50, 300], [96, 330], [136, 372], [168, 408]], [[-5, 38], [110, 34], [168, 14]], { path: D });
   trail(p, [[16, 176], [40, 214], [84, 268], [104, 312]], { mat: 'earth', top: D, face: soil, w: 11, h: 7, steps: 9, grass: .5, blade: M });
-  const N = wall([[330, 424], [372, 384], [420, 344], [480, 322], [550, 326], [620, 298], [725, 290]], [[330, 12], [440, 40], [725, 40]], { path: D });
+  const N = yield* wall([[330, 424], [372, 384], [420, 344], [480, 322], [550, 326], [620, 298], [725, 290]], [[330, 12], [440, 40], [725, 40]], { path: D });
   const slope = tube(p, [[300, 200], [338, 226], [368, 280], [382, 338], [398, 386]], 17, 6, B, { moss: M, shade: 6, tip: 30 });
   // behind the Lantern Gate: a hollow choked with roots, its lamps cold. h.after opens it.
   const dell = { roof: [[508, 290], [522, 240], [560, 212], [620, 196], [682, 204], [714, 262]], floor: [[508, 292], [560, 291], [620, 268], [714, 264]] }, cold = ramp('2a2d42 4a4b5c 6d6c74 8f8a88');
-  hollow(p, { ...dell, d: 14, wall: ramp('0d1220 172034 22304a 34465c'), floorR: soil, floorV: .3, mat: 'earth', rim: D });
-  for (const [x, y, x1, y1, w] of [[520, 236, 566, 294, 7], [560, 208, 528, 292, 6], [588, 200, 610, 276, 8], [640, 194, 588, 284, 6], [664, 196, 700, 268, 7], [702, 226, 646, 270, 6]]) tube(p, [[x, y], [(x + x1) / 2 + 8, (y + y1) / 2 - 4], [x1, y1]], w, w * .6, B, { moss: G });
+  yield; hollow(p, { ...dell, d: 14, wall: ramp('0d1220 172034 22304a 34465c'), floorR: soil, floorV: .3, mat: 'earth', rim: D });
+  yield; for (const [x, y, x1, y1, w] of [[520, 236, 566, 294, 7], [560, 208, 528, 292, 6], [588, 200, 610, 276, 8], [640, 194, 588, 284, 6], [664, 196, 700, 268, 7], [702, 226, 646, 270, 6]]) tube(p, [[x, y], [(x + x1) / 2 + 8, (y + y1) / 2 - 4], [x1, y1]], w, w * .6, B, { moss: G });
   for (const [x, y, l] of [[546, 218, 22], [672, 202, 26]]) lanternPaint(p, x, y, l, 7, cold);
   const up = tube(p, [[716, 292], [676, 252], [628, 214], [596, 172]], 9, 6, B, { moss: M, shade: 7 });
 
@@ -78,7 +78,7 @@ LAND.forest = () => {
   // the meadow
   const lip = via([[0, 408], [70, 416], [130, 396], [170, 356], [236, 346], [306, 356], [350, 392], [430, 398], [540, 374], [640, 352], [720, 348]], 12);
   const pond = oval(330, 432, 66, 20), run = (x, y) => y > 436 ? .3 - Math.abs(x - (322 - (y - 436) * .6 + Math.sin(y / 15) * 8)) / (28 + (y - 436) * .2) + (noise(x / 9, y / 9) - .5) * .1 : -1, wet = (x, y) => Math.max(pond(x, y), run(x, y));
-  ground({ on: p, bottom: CRUST + 12, seed: 21, top: x => lip(x) + noise(x / 12, 3) * 4, water: wet, ramp: G, bank: D, blades: 6200, extra: () => {
+  yield* groundSteps({ on: p, bottom: CRUST + 12, seed: 21, top: x => lip(x) + noise(x / 12, 3) * 4, water: wet, ramp: G, bank: D, blades: 6200, extra: () => {
     for (let i = 0; i < 230; i++) { const x = rr(0, W), y = rr(360, 500); if (y > lip(x) + 8 && wet(x, y + 4) < -.05 && noise(x / 30, y / 18) > .52) p.flower(x, y, rr(3, 6), pick([[250, 240, 230], [240, 190, 215], [250, 215, 110], [190, 170, 240]])); }
     for (let i = 0; i < 9; i++) p.rock(236 + i * 17, 482 + (i % 2) * 3, 15, 6, RAMP.stone, { pow: 5 });
     for (let i = 0; i < 13; i++) { const a = i / 13 * 6.283, x = 330 + Math.cos(a) * 70, y = 434 + Math.sin(a) * 23; if (wet(x, y) < .1) p.rock(x, y + 3, rr(8, 17), rr(5, 9), RAMP.stone); }
@@ -88,40 +88,40 @@ LAND.forest = () => {
   const pt = (T, x, q) => at(T, x, q), S = T.forest, leaf = '#a5c75e', capA = (x, y) => S.shrooms(x, y, glowCap.t, capT), capB = (x, y) => S.shrooms(x, y, glowCap.v, capV);
   const cr = (x, y, a, b, r, lf) => { const t = crown(y + 400, x, y, a, b, r, lf || leaf); t.z = -900 + y; return t; };
   const things = [ ...shineLayer(p, lit),
-    cr(96, -168, 74, 40, RAMP.leaf), cr(8, -146, 46, 30, RAMP.leafB, '#9dcb86'), cr(232, -300, 92, 40, RAMP.leafB, '#9dcb86'), cr(92, -272, 84, 42, RAMP.leaf), cr(168, -300, 70, 34, RAMP.leaf), cr(322, -296, 80, 38, RAMP.leaf), cr(408, -262, 80, 40, RAMP.leaf), cr(392, -134, 40, 24, RAMP.leafB, '#9dcb86'), cr(476, -104, 46, 26, RAMP.leaf),
-    ...[[30, 16], [128, 44]].map(([x]) => S.fern(...pt(A, x, .1), 13)), TREE(...pt(A, 58, .05), 96, RAMP.bloom, { leaf: '#f7cbd9' }), S.bush(...pt(A, 100, .1), RAMP.leafB, .8),
-    TREE(...pt(E, 364, .1), 92, RAMP.leafB), S.bush(...pt(E, 700, .1), RAMP.leaf), S.fern(...pt(E, 660, .3), 13), capB(...pt(E, 340, .2)),
-    capA(...pt(gard, 100, .4)), S.fern(...pt(gard, 20, .2), 12), S.bush(...pt(gard, 60, .1), RAMP.bloom, .7), capB(272, -192), S.fern(196, -196, 11),
-    TREE(...pt(C, 34, .05), 88, RAMP.leafB), S.bush(...pt(C, 82, .1), RAMP.leaf), capA(...pt(C, 118, .3)),
-    TREE(...pt(F, 408, .1), 84, RAMP.gold, { leaf: '#f2c762' }), TREE(...pt(F, 640, .05), 104, RAMP.bloom, { leaf: '#f7cbd9' }), capA(...pt(F, 462, .15)), S.fern(...pt(F, 560, .2), 15), S.bush(...pt(F, 705, .1), RAMP.leafB), capB(536, 170),
-    TREE(...pt(L, 20, .05), 104, RAMP.gold, { leaf: '#f2c762' }), S.fern(...pt(L, 66, .15), 14), capA(...pt(L, 100, .25)),
-    TREE(...pt(N, 700, .05), 96, RAMP.leaf), S.bush(...pt(N, 440, .1), RAMP.leaf), S.fern(...pt(N, 520, .1), 16), S.bush(...pt(N, 580, .05), RAMP.bloom, .9),
-    capB(192, 342), capA(286, 344), S.crystals(268, 329, RAMP.gold, TEAL, '#ffd98a'),
-    S.fern(24, 432, 20), S.rock(196, 470, 38, 22, RAMP.stone, M), S.bush(446, 420, RAMP.leafB), capA(66, 452), capB(420, 470), S.fern(268, 474, 18), S.rock(560, 482, 46, 26, RAMP.stone, M), S.bush(690, 410, RAMP.leaf, 1.2), S.fern(660, 470, 22), capA(520, 432),
-    lamp(238, 300, 60, '#ffb765'), lamp(226, 52, 42, '#ffb765', { z: -300 }), lamp(238, -100, 30, '#ffb765'), lamp(540, 18, 44, '#ffc873'),
-    waterfall(514, 70, 184, 5, 8, { ramp: '2f9ba2 74d2c4 bdf0e2 ffffff' }), waterfall(486, 208, 306, 6, 8, { ramp: '2f9ba2 74d2c4 bdf0e2 ffffff', z: -100 }), twinkle(512, 186, 34, 9),
+    ...(yield, []), cr(96, -168, 74, 40, RAMP.leaf), cr(8, -146, 46, 30, RAMP.leafB, '#9dcb86'), cr(232, -300, 92, 40, RAMP.leafB, '#9dcb86'), ...(yield, []), cr(92, -272, 84, 42, RAMP.leaf), cr(168, -300, 70, 34, RAMP.leaf), cr(322, -296, 80, 38, RAMP.leaf), ...(yield, []), cr(408, -262, 80, 40, RAMP.leaf), cr(392, -134, 40, 24, RAMP.leafB, '#9dcb86'), cr(476, -104, 46, 26, RAMP.leaf),
+    ...(yield, []), ...[[30, 16], [128, 44]].map(([x]) => S.fern(...pt(A, x, .1), 13)), TREE(...pt(A, 58, .05), 96, RAMP.bloom, { leaf: '#f7cbd9' }), S.bush(...pt(A, 100, .1), RAMP.leafB, .8),
+    ...(yield, []), TREE(...pt(E, 364, .1), 92, RAMP.leafB), S.bush(...pt(E, 700, .1), RAMP.leaf), S.fern(...pt(E, 660, .3), 13), capB(...pt(E, 340, .2)),
+    ...(yield, []), capA(...pt(gard, 100, .4)), S.fern(...pt(gard, 20, .2), 12), S.bush(...pt(gard, 60, .1), RAMP.bloom, .7), capB(272, -192), S.fern(196, -196, 11),
+    ...(yield, []), TREE(...pt(C, 34, .05), 88, RAMP.leafB), S.bush(...pt(C, 82, .1), RAMP.leaf), capA(...pt(C, 118, .3)),
+    ...(yield, []), TREE(...pt(F, 408, .1), 84, RAMP.gold, { leaf: '#f2c762' }), TREE(...pt(F, 640, .05), 104, RAMP.bloom, { leaf: '#f7cbd9' }), capA(...pt(F, 462, .15)), S.fern(...pt(F, 560, .2), 15), S.bush(...pt(F, 705, .1), RAMP.leafB), capB(536, 170),
+    ...(yield, []), TREE(...pt(L, 20, .05), 104, RAMP.gold, { leaf: '#f2c762' }), S.fern(...pt(L, 66, .15), 14), capA(...pt(L, 100, .25)),
+    ...(yield, []), TREE(...pt(N, 700, .05), 96, RAMP.leaf), S.bush(...pt(N, 440, .1), RAMP.leaf), S.fern(...pt(N, 520, .1), 16), S.bush(...pt(N, 580, .05), RAMP.bloom, .9),
+    ...(yield, []), capB(192, 342), capA(286, 344), S.crystals(268, 329, RAMP.gold, TEAL, '#ffd98a'),
+    ...(yield, []), S.fern(24, 432, 20), S.rock(196, 470, 38, 22, RAMP.stone, M), S.bush(446, 420, RAMP.leafB), capA(66, 452), capB(420, 470), S.fern(268, 474, 18), S.rock(560, 482, 46, 26, RAMP.stone, M), S.bush(690, 410, RAMP.leaf, 1.2), S.fern(660, 470, 22), capA(520, 432),
+    ...(yield, []), lamp(238, 300, 60, '#ffb765'), lamp(226, 52, 42, '#ffb765', { z: -300 }), lamp(238, -100, 30, '#ffb765'), lamp(540, 18, 44, '#ffc873'),
+    ...(yield, []), waterfall(514, 70, 184, 5, 8, { ramp: '2f9ba2 74d2c4 bdf0e2 ffffff' }), waterfall(486, 208, 306, 6, 8, { ramp: '2f9ba2 74d2c4 bdf0e2 ffffff', z: -100 }), twinkle(512, 186, 34, 9),
   ];
-  pool(p, 478, 312, 30, 8, ramp('0f3f5a 1b6f82 2f9ba2 74d2c4 d2fff0'), G);
+  yield; pool(p, 478, 312, 30, 8, ramp('0f3f5a 1b6f82 2f9ba2 74d2c4 d2fff0'), G);
 
   // ---- the Root Cathedral ----
   let dl, dr1, dr2, arch, ramp1, floorT;
   const wallR = ramp('0d1524 14233a 1d3a50 2a5a66 3f8580'), F2 = ramp('173a3c 23564a 38775a 5c9c68 95c57e'), cr2 = ramp('1c1620 33242c 513a38 77563f a07a50');
-  const deep = { seed: 12, gap: 214, gapW: 32, roof: [[0, 566], [120, 560], [300, 548], [420, 560], [560, 552], [720, 580]], glow: [410, 690, 260, 170], mat: 'earth', crust: cr2, wall: wallR, lip: D, pool: [372, 800, 84, 13], build(q, roof) {
+  const deep = { seed: 12, gap: 214, gapW: 32, roof: [[0, 566], [120, 560], [300, 548], [420, 560], [560, 552], [720, 580]], glow: [410, 690, 260, 170], mat: 'earth', crust: cr2, wall: wallR, lip: D, pool: [372, 800, 84, 13], *build(q, roof) {
     reseed(77); const far = hazed(B, '#1d3a50', .62), nearer = hazed(B, '#14233a', .4);
-    for (const [x, w, b] of [[330, 9, 10], [470, 13, -14], [560, 8, 6], [120, 10, 10], [650, 12, -8]]) tube(q, [[x, 540], [x + b, 610], [x - b, 690], [x + b * .6, 775]], w, w * 1.5, far);
-    for (const [x, w, b] of [[420, 5, 20], [286, 4, -16], [610, 6, 24]]) tube(q, [[x, 545], [x + b, 600], [x - b * .4, 680], [x + b, 775]], w, w * .7, nearer);
-    const t = (f, d, o) => terrace(q, { f, d, top: F2, face: cr2, mat: 'earth', grass: 1.5, drip: 8, foot: CONFIG.lowest, ...o });
-    dr1 = t([[548, 760], [566, 664], [604, 634], [660, 626], [725, 610]], 26);
+    for (const [x, w, b] of [[330, 9, 10], [470, 13, -14], [560, 8, 6], [120, 10, 10], [650, 12, -8]]) { yield; tube(q, [[x, 540], [x + b, 610], [x - b, 690], [x + b * .6, 775]], w, w * 1.5, far); }
+    yield; for (const [x, w, b] of [[420, 5, 20], [286, 4, -16], [610, 6, 24]]) tube(q, [[x, 545], [x + b, 600], [x - b * .4, 680], [x + b, 775]], w, w * .7, nearer);
+    const t = (f, d, o) => terraceSteps(q, { f, d, top: F2, face: cr2, mat: 'earth', grass: 1.5, drip: 8, foot: CONFIG.lowest, ...o });
+    dr1 = yield* t([[548, 760], [566, 664], [604, 634], [660, 626], [725, 610]], 26);
     const nur = hollow(q, { roof: [[640, 712], [660, 668], [700, 660], [725, 664]], floor: [[640, 716], [725, 712]], d: 14, wall: wallR, floorR: F2, light: [690, 696, 50], rim: cr2 });
-    dl = t([[-5, 634], [50, 624], [118, 646], [172, 690], [226, 742], [262, 774]], [[-5, 30], [172, 26], [262, 16]]);
+    dl = yield* t([[-5, 634], [50, 624], [118, 646], [172, 690], [226, 742], [262, 774]], [[-5, 30], [172, 26], [262, 16]]);
     hollow(q, { roof: [[8, 736], [22, 688], [60, 672], [104, 690], [122, 738]], floor: [[8, 742], [122, 744]], d: 16, wall: wallR, floorR: F2, light: [62, 720, 60], rim: cr2 });
     // the Old Glowcap, a mushroom as big as a house
     turn(q); for (let y = 640; y < 786; y++) { const w = 13 + Math.pow((y - 640) / 146, 3) * 12, c = 404 + Math.sin(y / 50) * 5; for (let x = -w; x <= w; x++) q.put(c + x, y, RAMP.shell, .56 - x / w * .22 + (fbm((c + x) / 3, y / 40) - .5) * .4 - (y < 676 ? .3 * (1 - (y - 640) / 36) : 0), .4), note(q, c + x, y, 0); }
-    for (let x = -74; x <= 74; x++) { const u = x / 74, e = Math.sqrt(1 - u * u), a = 636 - 26 * e + Math.abs(u) * 6, b = 640 + 12 * e + Math.abs(u) * 9; for (let y = a; y < b; y++) { const k = (y - a) / (b - a); q.put(404 + x, y, k > .8 ? glowCap.t : ramp('1b5f78 258f9a 48c4bd 9cf0dc'), k > .8 ? .2 + Math.abs(Math.sin(x * .55)) * .3 : .8 - u * .22 - k * .45 + (noise((x + 90) / 9, y / 6) > .72 ? .3 : 0), .5), note(q, 404 + x, y, 0); } }
+    yield; for (let x = -74; x <= 74; x++) { const u = x / 74, e = Math.sqrt(1 - u * u), a = 636 - 26 * e + Math.abs(u) * 6, b = 640 + 12 * e + Math.abs(u) * 9; for (let y = a; y < b; y++) { const k = (y - a) / (b - a); q.put(404 + x, y, k > .8 ? glowCap.t : ramp('1b5f78 258f9a 48c4bd 9cf0dc'), k > .8 ? .2 + Math.abs(Math.sin(x * .55)) * .3 : .8 - u * .22 - k * .45 + (noise((x + 90) / 9, y / 6) > .72 ? .3 : 0), .5), note(q, 404 + x, y, 0); } }
     arch = tube(q, [[456, 634], [500, 606], [548, 610], [590, 634]], 8, 9, B, { moss: F2 });
     ramp1 = tube(q, [[182, 500], [222, 548], [268, 592], [318, 612], [352, 628]], 13, 7, B, { moss: F2 });
-    dr2 = t([[478, 784], [520, 738], [566, 716], [640, 728], [725, 704]], 28);
-    floorT = terrace(q, { f: [[-5, 846], [725, 846]], d: via([[0, 84], [240, 80], [420, 70], [520, 66], [720, 78]]), top: F2, face: cr2, foot: 846, grass: 2 });
+    dr2 = yield* t([[478, 784], [520, 738], [566, 716], [640, 728], [725, 704]], 28);
+    floorT = yield* terraceSteps(q, { f: [[-5, 846], [725, 846]], d: via([[0, 84], [240, 80], [420, 70], [520, 66], [720, 78]]), top: F2, face: cr2, foot: 846, grass: 2 });
     pool(q, 372, 800, 84, 13, ramp('0f3f5a 176a80 2fa5a8 86e8d4'), F2);
     for (let i = 0; i < 24; i++) { let x = rr(0, W); if (Math.abs(x - 214) < 40) continue; let y = roof(x) - 6, a = 1.57 + rr(-.3, .3); const n = rr(18, 80), w0 = rr(1, 3); for (let j = 0; j < n; j++) { a += rr(-.14, .14); x += Math.cos(a) * .8; y += .9; const w = w0 * (1 - j / n) + .5; for (let k = -w; k <= w; k++) q.put(x + k, y, B, .66 - (k / w + 1) * .25, .3); } }
   } };
@@ -207,7 +207,7 @@ LAND.forest = () => {
       spots: [['moonpetal', 184, -192], ['sunbell', 294, -194]],
       nodes: { eb1: [212, -196] }, links: [W0('t4', 'eb1', [])] },
   ].map(paintedLate);
-  standOut(p); const way = { tread: ramp('6b4a3a 8f6a4a b08a5e cfae7c e6cd9c'), deep: { tread: ramp('3f5a58 5f8074 86a78c b0cca4 d4e6bc') } }; layWays(p, n, links, deep, way);
+  yield* standOutSteps(p); const way = { tread: ramp('6b4a3a 8f6a4a b08a5e cfae7c e6cd9c'), deep: { tread: ramp('3f5a58 5f8074 86a78c b0cca4 d4e6bc') } }; yield* layWaysSteps(p, n, links, deep, way);
   doorstep(p, [[44, 386], [50, 400], [66, 416], [88, 436]], D, RAMP.stone, { plain: 1 });
   // ---- the old keeper's burrow: a small round door between two roots, shut (see h.mystery) ----
   things.push(prop(44, 380, 54, 54, S => {

@@ -7,6 +7,9 @@ const timber = (p, x, y) => { const i = Math.floor(x) - p.ox, j = Math.floor(y) 
 // The land builder: the tools that carve hillsides, hollows, trails and roots into one continuous mass.
 // Each *-land-art.js file uses these to shape one habitat. Coordinates are world pixels.
 const LAND_TOP = CONFIG.highest, CRUST = 508, LAND = { made: {} };
+// Heavy tools work in steps (…Steps, with a yield after each few milliseconds), so that a habitat can be painted while
+// another one is played: see World.buildMore. The plain name does all of it at once.
+const atOnce = steps => { let r; do r = steps.next(); while (!r.done); return r.value; };
 
 // A line through points, with its corners rounded off. Read it with line(x).
 function via(pts, soft = 6) {
@@ -33,11 +36,13 @@ const MAT = {
 // A stretch of land: a broad top to stand on, seen a little from above, and the face below it.
 // f: points along the front edge. Gentle stretches become walkable, steep ones become cliff. d: how deep the top is.
 // foot: where the face ends (a line or a number). under: the face curls back in below, like an overhang.
-function terrace(p, o) {
+const terrace = (p, o) => atOnce(terraceSteps(p, o));
+function* terraceSteps(p, o) {
   turn(p);
   const f = via(o.f, o.soft ?? 6), D = asLine(o.d ?? 28), foot = asLine(o.foot ?? CRUST + 3), s = o.seed ?? (o.f[0][1] * .37 + o.f[0][0] * .11 + 50), mat = MAT[o.mat || 'earth'], x0 = Math.max(p.ox, f.x0), x1 = Math.min(p.ox + p.w - 1, f.x1), drip = o.drip ?? 7;
   const dep = new Float32Array(W + 160), edge = new Float32Array(W + 160), rough = o.rough ?? 3;
   for (let x = x0; x <= x1; x++) {
+    if (x % 8 === 0) yield;
     const sl = Math.abs(f(x + 5) - f(x - 5)) / 10, e = Math.min(1, Math.min(x - f.x0 + (f.x0 <= p.ox ? 99 : 0), f.x1 - x + (f.x1 >= p.ox + p.w - 1 ? 99 : 0)) / 16);
     const d = D(x) * Math.sqrt(Math.max(0, e)) * clamp(1.75 - sl * 1.1), y1 = f(x) + (fbm(x / 8, s) - .5) * (rough + sl * 2.5), y0 = y1 - d * (.94 + noise(x / 13, s + 3) * .12); dep[x + 80] = d; edge[x + 80] = y1;
     const end = o.under ? y1 + 4 + o.under * Math.pow(Math.max(0, Math.sin(Math.PI * clamp((x - x0) / (x1 - x0 + 1)))), .55) * (.55 + .75 * noise(x / 9, s + 4)) : foot(x);
@@ -59,7 +64,7 @@ function terrace(p, o) {
       p.put(x, y, r, v, .6); note(p, x, y, o.quiet ? 0 : 1 + clamp(q) * 99);
     }
   }
-  if (o.grass) { const a = [], n = (x1 - x0) * o.grass; for (let i = 0; i < n; i++) { const x = rr(x0, x1) | 0, d = dep[x + 80]; if (d > 4) a.push([x, edge[x + 80] - d * R()]); } a.sort((q, w) => q[1] - w[1]); for (const [x, y] of a) { const m = fbm(x / 26, y / 7); p.blade(x, y, rr(2, 5), o.blade || o.top, .28 + (m - .5) * .8 + rr(-.06, .16), rr(-2, 2)); } }
+  yield; if (o.grass) { const a = [], n = (x1 - x0) * o.grass; for (let i = 0; i < n; i++) { const x = rr(x0, x1) | 0, d = dep[x + 80]; if (d > 4) a.push([x, edge[x + 80] - d * R()]); } a.sort((q, w) => q[1] - w[1]); for (const [x, y] of a) { const m = fbm(x / 26, y / 7); p.blade(x, y, rr(2, 5), o.blade || o.top, .28 + (m - .5) * .8 + rr(-.06, .16), rr(-2, 2)); } }
   const T = { f, x0: f.x0, x1: f.x1, y: (x, q = .5) => f(x) - dep[clamp(Math.round(x) + 80, 0, W + 159)] * (1 - q) }; return T;
 }
 // Points along a terrace between two places, without the ends.
@@ -162,19 +167,22 @@ function doorstep(p, pts, worn, stone, o = {}) {
 
 // Wood against what is behind it: a clean dark line round every trunk, root and bough, and the soft shadow it throws.
 // Call it when the land is finished and before the ways are painted.
-function standOut(p) {
+const standOut = p => atOnce(standOutSteps(p));
+function* standOutSteps(p) {
   if (!p.timber) return; const { w, h, wood, layer, part } = p, k = new Float32Array(w * h).fill(1);
   const over = (i, j, l) => i >= 0 && j >= 0 && i < w && j < h && wood[j * w + i] && layer[j * w + i] > l;
   const gw = (w >> 4) + 3, near = new Uint8Array(gw * ((h >> 4) + 3)); // squares of 16 pixels with wood in or beside them: only there is anything to do
   for (let j = 0, n = 0; j < h; j++) for (let i = 0; i < w; i++, n++) if (wood[n]) { const g = ((j >> 4) + 1) * gw + (i >> 4) + 1; if (near[g] < 2) { near[g] = 2; for (const e of [-gw - 1, -gw, 1 - gw, -1, 1, gw - 1, gw, gw + 1]) near[g + e] = near[g + e] || 1; } }
+  yield;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (!i && j % 16 === 0) yield;
     if (!near[((j >> 4) + 1) * gw + (i >> 4) + 1]) { i |= 15; continue; }
     const n = j * w + i; if (!p.d[n * 4 + 3]) continue; const l = layer[n], top = part && part[n] && (part[n] < 101 || part[n] === 250);
     if (over(i - 1, j, l) || over(i + 1, j, l) || over(i, j - 1, l) || over(i, j + 1, l)) { k[n] = top ? .6 : .34; continue; }
     let v = 1; for (let d = 2; d < 11; d++) if (over(i - (d * .6 | 0), j - d, l) || over(i - d, j, l) || d < 7 && over(i + d, j, l)) { v = lerp(.52, 1, (d - 2) / 9); break; }
     k[n] = top ? (1 + v) / 2 : v;
   }
-  for (let n = 0; n < k.length; n++) if (k[n] < 1) { p.d[n * 4] *= k[n]; p.d[n * 4 + 1] *= k[n]; p.d[n * 4 + 2] *= lerp(k[n], 1, .12); }
+  yield; for (let n = 0; n < k.length; n++) if (k[n] < 1) { p.d[n * 4] *= k[n]; p.d[n * 4 + 1] *= k[n]; p.d[n * 4 + 2] *= lerp(k[n], 1, .12); }
 }
 
 // Quiet, darker rock behind something that would melt into it: [x, y, half width, half height, how strong]. Before the ways.
@@ -213,10 +221,10 @@ function wayLines(nodes, links) {
   }
   return lines;
 }
-function layWays(p, nodes, links, deep, o) {
+function* layWaysSteps(p, nodes, links, deep, o) {
   roundWays(nodes, links);
-  const paint = (q, under) => wayPaint(q, wayLines(nodes, links.filter(l => !l[2] && !l[3].bare && (under || nodes[l[0]][1] < CRUST + 20 || nodes[l[1]][1] < CRUST + 20))), { ...o, ...(under && o.deep) });
-  paint(p); const build = deep.build; deep.build = (q, roof) => { build(q, roof); standOut(q); paint(q, true); };
+  const paint = (q, under) => wayPaintSteps(q, wayLines(nodes, links.filter(l => !l[2] && !l[3].bare && (under || nodes[l[0]][1] < CRUST + 20 || nodes[l[1]][1] < CRUST + 20))), { ...o, ...(under && o.deep) });
+  yield* paint(p); const build = deep.build; deep.build = function* (q, roof) { yield* build(q, roof); yield* standOutSteps(q); yield* paint(q, true); };
 }
 // The ways that a ruin, an event or a secret adds later: rounded like the others, and painted when they come, as part of the
 // ground they bring. What they cross is copied from the land as it is, and
@@ -238,11 +246,13 @@ function laterWays(p, nodes, parts, o) {
     };
   }
 }
-function wayPaint(p, lines, o) {
+const wayPaint = (p, lines, o) => atOnce(wayPaintSteps(p, lines, o));
+function* wayPaintSteps(p, lines, o) {
   const { w, h, ox, oy } = p, N = w * h, F = new Float32Array(N).fill(-9), S = new Float32Array(N), I = new Uint16Array(N), G = new Float32Array(N), Q = [], W0 = o.w || 7.5, part = p.part, wd = p.wood, spots = [null];
   const idx = (x, y) => { const i = Math.floor(x) - ox, j = Math.floor(y) - oy; return i < 0 || j < 0 || i >= w || j >= h ? -1 : j * w + i; };
   const face = n => n < 0 || !part || part[n] > 100 && part[n] < 201 || !part[n] ? 1 : 0;
   for (const { pts, a, b, wide } of lines) {
+    yield;
     const seen = []; let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); const list = [];
     let s = 0; for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], l = Math.hypot(x1 - x0, y1 - y0) || 1; for (let t = 0; t < l; t += 2) list.push({ x: lerp(x0, x1, t / l), y: lerp(y0, y1, t / l), s: s + t, dx: (x1 - x0) / l, dy: (y1 - y0) / l }); s += l; }
     // what lies on both sides of the way: rock or open ground, and its colour, averaged along the way
@@ -261,7 +271,8 @@ function wayPaint(p, lines, o) {
   // each spot's own colour of worn ground: the soil of the habitat, more or less mixed with what lies there
   for (const q of spots) if (q) { const soil = [0, 1, 2].map(k => lerp(mid[1][k], mid[2][k], .35)), rub = q.mean.map((v, k) => lerp(v, mid[2][k], o.rub || .55) * (o.lift || 1.17)), worn = q.mean.map((v, k) => v * (o.worn || [.8, .76, .74])[k]); q.tone = [0, 1, 2].map(k => lerp(lerp(worn[k], soil[k], q.green), rub[k], q.rock)); }
   const put = (n, c, v, x, y) => { const t = Math.round((v + (BAYER[(y & 3) * 4 + (x & 3)]) * .07) * 14) / 14; for (let k = 0; k < 3; k++) p.d[n * 4 + k] = c[k] * t; };
-  for (const n of Q) { if (!ok(n)) continue; const i = n % w, j = n / w | 0, x = i + ox, y = j + oy, q = spots[I[n]], low = S[n] > 0, soft = 1 - q.rock;
+  let turns = 0; yield;
+  for (const n of Q) { if (++turns % 1500 === 0) yield; if (!ok(n)) continue; const i = n % w, j = n / w | 0, x = i + ox, y = j + oy, q = spots[I[n]], low = S[n] > 0, soft = 1 - q.rock;
     if (wd && wd[n] && !(part && part[n])) { const k = smooth(-.1, .75, F[n]); if (k > 0) { const m = 1 + (green(n) ? .16 : .42) * k; p.d[n * 4] = p.d[n * 4] * m + 12 * k; p.d[n * 4 + 1] = p.d[n * 4 + 1] * m + 8 * k; p.d[n * 4 + 2] *= 1 + .3 * k; } continue; } // bark: the light on its upper side
     const v = F[n] += (noise(x / 4.5, y / 3) - .5) * (.26 + .14 * soft) + (q.rock > .5 && q.steep > .76 ? (hash(Math.floor(y / 13), 7) - .5) * .3 : 0); // open ground frays at the edge
     if (v <= 0) { if (q.rock > .4 && !low) { const k = smooth(-.7, 0, v) * .3 * q.rock; for (let c = 0; c < 3; c++) p.d[n * 4 + c] *= 1 - k; } // the rock behind a ledge
@@ -273,7 +284,7 @@ function wayPaint(p, lines, o) {
     if (hash(x * 3 + 1, y * 7) < .012) t -= .13;
     put(n, q.tone, t, x, y); if (part) { part[n] = q.rock > .5 ? 229 : 230; along[n] = q.rock * 255; }
     const d = n + w; if (j < h - 1 && F[d] + (noise(x / 4.5, (y + 1) / 3) - .5) * (.26 + .14 * soft) <= 0) lip.push([n, x, y, q]); }
-  for (const [n, x, y, q] of lip) { // the thickness of a ledge, its shaded front, and the shade it leaves on the rock below
+  for (const [n, x, y, q] of lip) { if (++turns % 300 === 0) yield; // the thickness of a ledge, its shaded front, and the shade it leaves on the rock below
     if (q.rock < .25) { const m = n + w; if (ok(m) && q.green < .4) for (let c = 0; c < 3; c++) p.d[m * 4 + c] = Math.min(255, p.d[m * 4 + c] * 1.07); continue; }
     const T = (5 + noise(x / 7, y / 30) * 5) * q.rock * (.85 + q.steep * .5), all = T + 7 * q.rock; for (let k = 1; k < all; k++) { const m = n + k * w; if (m >= N || !ok(m) || part[m] === 230 || part[m] === 229 || wd && wd[m] && !part[m]) break;
       if (k < T) { const c = q.mean; put(m, c, .66 - k / T * .24 + (hash(x >> 2, (y + k) >> 2) - .5) * .16 + (k < 2 ? .1 : 0), x, y + k); part[m] = 101 + k; } else { const z = .62 + .38 * (k - T) / (all - T); for (let c = 0; c < 3; c++) p.d[m * 4 + c] *= z; } } }

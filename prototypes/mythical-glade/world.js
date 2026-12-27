@@ -13,10 +13,14 @@
     (blooms[kind] = [0, 0.2, 0.4, 0.6, 0.8, 1].map(o => (Style.now.bloom && Style.now.bloom(kind, o)) || Style.picture(bloomFrame(FLOWERS[kind], o))));
 
   // ---- pictures, made again when the style changes. The land itself does not change. ----
-  function dress(h) {
+  const dress = h => atOnce(dressSteps(h));
+  function* dressSteps(h) {
     if (h.dressed === Style.name) return;
     h.dressed = Style.name;
-    for (const k of ['far', 'mid', 'ground']) h[k] = Style.picture(h.paints[k], k, h.id);
+    for (const k of ['far', 'mid', 'ground']) {
+      h[k] = Style.picture(h.paints[k], k, h.id);
+      yield;
+    }
     let deep;
     Object.defineProperty(h, 'deepC', { get: () => deep || (deep = Style.picture(h.paints.deepC.whole(), 'deep', h.id)), configurable: true, enumerable: true });
     h.deepNow = () => deep; // only if it is already painted
@@ -93,24 +97,64 @@
   }
 
   // ---- building ----
+  // A habitat is built in small steps. build(id) takes them all at once; buildMore(id) takes one, so that the others can be
+  // made while the player looks at the first. What the builders share is put back after every step.
+  const making = {}; // habitats that are not finished: { steps, seed, climbs, stones, out, busy }
   function build(id) {
-    if (ready[id]) {
-      dress(ready[id]);
-      return ready[id];
-    }
-    const h = HABITATS[id],
-      steps = [],
+    const m = making[id];
+    if (m && m.busy) return m.out; // asked for while it is being put together
+    if (!ready[id]) while (!stepOf(id));
+    dress(ready[id]);
+    return ready[id];
+  }
+  // One small piece of work on a habitat and its small picture. False when there is none left.
+  function buildMore(id) {
+    if (!ready[id]) return stepOf(id), true;
+    if (ready[id].dressed !== Style.name) return dress(ready[id]), true;
+    const t = inThumb(ready[id]).find(t => t.dressed !== Style.name);
+    if (t) dressThing(t, id);
+    return !!t;
+  }
+  function stepOf(id) {
+    const m = making[id] || (making[id] = { seed, climbs: [], stones: [], out: null }),
+      was = seed,
+      climbs = Paint.climbs,
       real = window.doorstep;
-    if (real) window.doorstep = (p, pts, ...o) => (steps.push(...pts), real(p, pts, ...o)); // remembers where the stones to a door lie
-    const r = h.paint(),
-      v = ((Paint.climbs = []), LEVELS[id]());
-    if (real) window.doorstep = real;
+    m.steps = m.steps || buildSteps(id, m);
+    seed = m.seed;
+    Paint.climbs = m.climbs;
+    if (m.out) ready[id] = m.out;
+    window.doorstep = (p, pts, ...o) => (m.stones.push(...pts), real(p, pts, ...o)); // remembers where the stones to a door lie
+    m.busy = true;
+    let done = false;
+    try {
+      done = m.steps.next().done;
+    } finally {
+      m.busy = false;
+      m.seed = seed;
+      m.climbs = Paint.climbs;
+      window.doorstep = real;
+      Paint.climbs = climbs;
+      seed = was;
+      if (done) delete making[id];
+      else delete ready[id]; // others see it when it is whole
+    }
+    return done;
+  }
+  function* buildSteps(id, m) {
+    const h = HABITATS[id],
+      steps = m.stones,
+      r = yield* h.paint();
+    yield;
+    Paint.climbs = [];
+    const v = LEVELS[id]();
     r.things = r.things.filter(t => !v.drop || !v.drop(t)).concat(v.things);
     const deep = laterDeep(v.deep);
     const events = trialEvents[id] || v.events || h.events || [],
       past = events.filter(e => G.save.land[e.id] === 2), // these happened on an earlier day
       lost = new Set(past.flatMap(e => e.removes || []));
     for (const t of r.things) if (!lost.has(t.id)) contactShadow(t, r.ground, deep);
+    yield;
     const ruinAt = v.ruin || h.ruin;
     r.ground.shade(ruinAt.x + 3, ruinAt.y - 3, 46, 8);
     const out = {
@@ -128,12 +172,16 @@
     };
     out.paths = v.links.filter(l => v.nodes[l[0]] && v.nodes[l[1]]).map(l => pathOf(l, v.nodes, out));
     out.paths.forEach((p, i) => (p.i = i));
+    yield;
     out.isWater = v.isWater || waterMap(r.ground, out);
     out.things = r.things.map(aThing);
     out.masses = out.things.filter(t => t.mass && !t.deep);
     (r.spots || []).concat(v.spots || []).forEach(([k, x, y, z, dp], i) => out.things.push(flowerThing(k, x, y, z, !!dp, id + i)));
     for (const f of G.save.planted[id] || []) out.things.push(plantedThing(out, f));
-    const paints = [ruinPaint(id, false)[0], ...ruinPaint(id, true)];
+    yield;
+    const paints = [ruinPaint(id, false)[0]];
+    yield;
+    paints.push(...ruinPaint(id, true));
     out.things.push({
       x: out.ruin.x,
       y: out.ruin.y,
@@ -153,21 +201,26 @@
     out.start = v.start || startOf(out);
     out.wisps = [];
     for (let i = 0; i < CONFIG.wisps; i++) out.wisps.push({ at: null, to: null, k: 0, trail: [] });
-    ready[id] = out;
+    yield;
+    ready[id] = m.out = out;
     out.after = trial[id] || v.after || h.after;
     out.fadeIn = 1;
     out.events = events;
     out.beds = v.beds || h.beds || [];
     out.mystery = v.mystery || h.mystery;
-    Finds.layout(out); // before any change, so that finds stay where they were
+    yield* Finds.layoutSteps(out); // before any change, so that finds stay where they were
     out.waiting = [];
+    yield;
     if (G.save.ruin[id] && out.after) change(out);
-    for (const e of past) join(out, e, { fade: 1 });
+    for (const e of past) {
+      yield;
+      join(out, e, { fade: 1 });
+    }
+    yield;
     Mysteries.place(out, v.mystery || h.mystery, t => contactShadow(t, r.ground, deep));
     Mysteries.joined(out);
     Eggs.apart(out);
-    dress(out); // last, so that the shadows of new things are in the picture
-    return out;
+    yield* dressSteps(out); // last, so that the shadows of new things are in the picture
   }
   const aThing = (t, i) => {
     const o = { ...t, frames: [], glowPx: t.glowPaint, px: t.p, ph: i * 1.7, shake: 0 };
@@ -708,11 +761,18 @@
   };
   const flowersNear = (h, x, y, r = 46) => h.things.filter(t => t.flower && Math.abs(t.x - x) < r && Math.abs(t.y - y) < r * 0.8);
 
+  const THUMB = { forest: 130, coastal: 240, alpine: 170, mesa: 175 }, // the small picture of a habitat: its left side
+    THUMB_Y = 170;
+  const inThumb = h =>
+    h.things.filter(t => {
+      const x0 = THUMB[h.id];
+      return !t.flower && !t.ruin && !t.deep && shown(t) >= 1 && t.x + t.w / 2 > x0 && t.x - t.w / 2 < x0 + 215 && t.y > THUMB_Y && t.y - t.h < THUMB_Y + 156;
+    });
   function thumb(id) {
-    const h = ready[id],
+    const h = ready[id] || HABITATS[id], // only its sky while it is not built
       c = document.querySelector(`[data-h=${id}] canvas`),
-      x0 = { forest: 130, coastal: 240, alpine: 170, mesa: 175 }[id],
-      y0 = 170;
+      x0 = THUMB[id],
+      y0 = THUMB_Y;
     c.width = 132;
     c.height = 96;
     const g = Style.pen(c),
@@ -725,17 +785,19 @@
     s.addColorStop(1, h.sky.hor);
     g.fillStyle = s;
     g.fillRect(0, 0, 300, 300);
+    if (!ready[id]) return;
     g.drawImage(h.far, -x0 * 0.3, -y0);
     g.drawImage(h.mid, -x0 * 0.5, -y0);
     g.fillStyle = h.water;
     g.fillRect(0, h.waterY[0] - y0, 300, 200);
     if (h.ground.need) h.ground.need(y0 - h.groundY, y0 - h.groundY + 96 / k);
     g.drawImage(h.ground, -x0, h.groundY - y0);
-    for (const t of h.things) if (!t.flower && !t.ruin && !t.deep && shown(t) >= 1 && t.x + t.w / 2 > x0 && t.x - t.w / 2 < x0 + 215 && t.y > y0 && t.y - t.h < y0 + 156) g.drawImage(dressed(t, id).frames[0], t.x - t.w / 2 - x0, t.y - t.h - y0);
+    for (const t of inThumb(h)) g.drawImage(dressed(t, id).frames[0], t.x - t.w / 2 - x0, t.y - t.h - y0);
   }
 
   window.World = {
     build,
+    buildMore,
     restyle,
     dressed,
     dressMore,

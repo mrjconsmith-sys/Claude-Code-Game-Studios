@@ -1,55 +1,55 @@
 // Alpine: Starfall Heights. A broad snowy massif: a horn with a switchback trail, a glacier leaning off its shoulder, a frozen cascade in the middle and warm springs on the far side.
-LAND.alpine = () => {
+LAND.alpine = function* () {
   const p = new Paint(W, CRUST + 12 - LAND_TOP, 0, LAND_TOP), lit = litPaint(p), N = RAMP.snow, K = ramp('252c4e 38456e 53668f 7488ab 9aaac2 c3cfda'), I = ramp('2a55a0 3f7cc4 66aee2 9dd8f3 d2f2fb ffffff'), IT = ramp('6fa8dc 98cbee bfe4f7 dcf3fb f4fdff ffffff'), packed = ramp('7f93bb a0b4d2 bccde2 d3e0ee'), GR = ramp('2f5a56 47795f 6a9869 93b479 bccd8c');
-  const land = (f, d, o) => terrace(p, { f, d, top: N, face: K, mat: 'crag', cap: 16, drip: 0, path: packed, ...o }), ice = (f, d, o) => terrace(p, { f, d, top: IT, face: I, mat: 'ice', cap: 7, drip: 0, rough: 4, ...o });
+  const land = (f, d, o) => terraceSteps(p, { f, d, top: N, face: K, mat: 'crag', cap: 16, drip: 0, path: packed, ...o }), ice = (f, d, o) => terraceSteps(p, { f, d, top: IT, face: I, mat: 'ice', cap: 7, drip: 0, rough: 4, ...o });
   const icicles = (q, x0, x1, y, n, len) => { const Y = asLine(y); for (let i = 0; i < n; i++) { const x = rr(x0, x1), h = len * rr(.3, 1.1), w = rr(1.2, 3.6), y0 = Y(x) - 1; for (let j = 0; j < h; j++) { const k = w * (1 - j / h); for (let e = -k; e <= k; e++) q.put(x + e, y0 + j, I, .9 - (e / w + 1) * .26, .2); } } };
   reseed(3001);
 
   // the Horn, and the saddle behind the glacier
   const hornR = hazed(K, '#7fa0d0', .16);
-  terrace(p, { f: [[20, 40], [52, -40], [84, -110], [112, -190], [140, -252], [168, -296], [190, -276], [220, -216], [256, -160], [310, -140], [380, -136], [430, -110], [500, -40], [560, 30]], d: 8, top: N, face: hornR, mat: 'crag', cap: 46, drip: 0, rough: 6, soft: 4, patch: N, patchAt: .64 });
-  const seat = land([[128, -226], [166, -236], [212, -222]], 17, { under: 14, cap: 6 });
-  const z1 = trail(p, [[104, -144], [160, -152], [220, -140], [276, -122]], { mat: 'crag', top: packed, face: K, w: 10, h: 8 }), z2 = trail(p, [[104, -148], [150, -166], [204, -194]], { mat: 'crag', top: packed, face: K, w: 9, h: 7 }), z3 = trail(p, [[178, -226], [196, -212], [208, -196]], { mat: 'crag', top: packed, face: K, w: 8, h: 6 });
+  yield* terraceSteps(p, { f: [[20, 40], [52, -40], [84, -110], [112, -190], [140, -252], [168, -296], [190, -276], [220, -216], [256, -160], [310, -140], [380, -136], [430, -110], [500, -40], [560, 30]], d: 8, top: N, face: hornR, mat: 'crag', cap: 46, drip: 0, rough: 6, soft: 4, patch: N, patchAt: .64 });
+  const seat = yield* land([[128, -226], [166, -236], [212, -222]], 17, { under: 14, cap: 6 });
+  yield; const z1 = trail(p, [[104, -144], [160, -152], [220, -140], [276, -122]], { mat: 'crag', top: packed, face: K, w: 10, h: 8 }), z2 = trail(p, [[104, -148], [150, -166], [204, -194]], { mat: 'crag', top: packed, face: K, w: 9, h: 7 }), z3 = trail(p, [[178, -226], [196, -212], [208, -196]], { mat: 'crag', top: packed, face: K, w: 8, h: 6 });
 
   // the high shoulder
-  const S1 = land([[-5, -34], [50, -50], [110, -40], [170, -54], [240, -86], [300, -112], [360, -110], [420, -92]], 32);
+  const S1 = yield* land([[-5, -34], [50, -50], [110, -40], [170, -54], [240, -86], [300, -112], [360, -110], [420, -92]], 32);
   const z4 = trail(p, [[20, -48], [56, -92], [104, -142]], { mat: 'crag', top: packed, face: K, w: 10, h: 8 });
   // the Needle's Eye, a hole worn right through the mountain
-  const S2 = land([[-5, 72], [50, 58], [120, 64], [190, 84], [246, 108]], 32);
+  const S2 = yield* land([[-5, 72], [50, 58], [120, 64], [190, 84], [246, 108]], 32);
 
   // the Sleeping Glacier
-  const G = ice([[296, -98], [370, -78], [450, -36], [530, 4], [604, 46], [650, 92], [676, 150]], [[296, 24], [380, 46], [530, 50], [640, 30], [676, 6]], { foot: 220, rough: 5 });
+  const G = yield* ice([[296, -98], [370, -78], [450, -36], [530, 4], [604, 46], [650, 92], [676, 150]], [[296, 24], [380, 46], [530, 50], [640, 30], [676, 6]], { foot: 220, rough: 5 });
   for (const [x, w] of [[402, 26], [452, 34], [506, 30], [560, 34], [608, 22]]) for (let i = 0; i < w; i++) { const X = x + i, y = G.y(X, .14 + i / w * .6), t = Math.sin(i / w * 3.14) * 3.4; for (let k = -t; k <= t; k++) p.put(X, y + k, I, k < 0 ? .06 : .3, .3); p.put(X, y + t + 1, N, 1); p.put(X, y - t - 1, IT, .5); }
-  const blue = hollow(p, { roof: [[452, 142], [466, 92], [506, 58], [560, 66], [598, 112], [612, 142]], floor: [[452, 148], [612, 138]], d: 18, wall: ramp('12286a 1f4c9c 347fce 62b4ec a6e2fa f0feff'), floorR: IT, floorV: .4, mat: 'ice', rim: IT, lit, light: [530, 104, 78] });
+  yield; const blue = hollow(p, { roof: [[452, 142], [466, 92], [506, 58], [560, 66], [598, 112], [612, 142]], floor: [[452, 148], [612, 138]], d: 18, wall: ramp('12286a 1f4c9c 347fce 62b4ec a6e2fa f0feff'), floorR: IT, floorV: .4, mat: 'ice', rim: IT, lit, light: [530, 104, 78] });
   icicles(p, 470, 596, x => 60 + Math.abs(x - 530) * .7, 22, 22);
 
   // the frozen cascade: broad ice steps you can walk
-  const I1 = ice([[226, 112], [250, 96], [310, 90], [390, 98], [444, 128]], 30);
-  const I2 = ice([[196, 204], [226, 184], [300, 172], [370, 184], [436, 222]], 32);
-  const I3 = ice([[182, 296], [216, 276], [290, 258], [356, 268], [416, 306]], 34);
+  const I1 = yield* ice([[226, 112], [250, 96], [310, 90], [390, 98], [444, 128]], 30);
+  const I2 = yield* ice([[196, 204], [226, 184], [300, 172], [370, 184], [436, 222]], 32);
+  const I3 = yield* ice([[182, 296], [216, 276], [290, 258], [356, 268], [416, 306]], 34);
   for (const [T0, a, b, n, l] of [[I1, 236, 430, 34, 40], [I2, 206, 424, 40, 46], [I3, 196, 404, 40, 40]]) icicles(p, a, b, x => T0.f(x) + 3, n, l);
   const w1 = trail(p, [[396, 98], [420, 140], [414, 172], [388, 186]].sort((a, b) => a[0] - b[0]), { mat: 'ice', top: IT, face: I, w: 11, h: 7 });
   const w2 = trail(p, [[204, 262], [224, 226], [262, 178]], { mat: 'ice', top: IT, face: I, w: 11, h: 7 });
 
   // the warm springs: cream terraces that hold hot water
-  const cream = ramp('6d5a6a 957a78 bf9f88 dfc6a4 f4e6c8 fffaea'), hot = ramp('0f6f8c 1fa0a8 57d0c0 a8f0dc f0fff4'), spring = (f, d, o) => terrace(p, { f, d, top: cream, face: cream, mat: 'sand', drip: 0, rough: 5, bands: (x, y) => noise(x / 4, y / 60) > .62 ? N : null, ...o });
-  const P1 = spring([[452, 164], [500, 150], [580, 142], [660, 128], [725, 118]], [[452, 16], [580, 34], [725, 36]]);
-  const P2 = spring([[422, 252], [470, 230], [560, 222], [650, 206], [725, 198]], [[422, 14], [560, 40], [725, 38]]);
-  const P3 = spring([[396, 342], [440, 318], [520, 304], [620, 296], [725, 282]], [[396, 14], [520, 42], [725, 40]]);
+  const cream = ramp('6d5a6a 957a78 bf9f88 dfc6a4 f4e6c8 fffaea'), hot = ramp('0f6f8c 1fa0a8 57d0c0 a8f0dc f0fff4'), spring = (f, d, o) => terraceSteps(p, { f, d, top: cream, face: cream, mat: 'sand', drip: 0, rough: 5, bands: (x, y) => noise(x / 4, y / 60) > .62 ? N : null, ...o });
+  const P1 = yield* spring([[452, 164], [500, 150], [580, 142], [660, 128], [725, 118]], [[452, 16], [580, 34], [725, 36]]);
+  const P2 = yield* spring([[422, 252], [470, 230], [560, 222], [650, 206], [725, 198]], [[422, 14], [560, 40], [725, 38]]);
+  const P3 = yield* spring([[396, 342], [440, 318], [520, 304], [620, 296], [725, 282]], [[396, 14], [520, 42], [725, 40]]);
   const hp = [[636, 122, 34, 8], [700, 108, 22, 6], [520, 214, 40, 9], [620, 200, 30, 8], [566, 290, 42, 9], [676, 276, 34, 8]]; for (const q of hp) pool(p, ...q, hot, cream);
   const q1 = trail(p, [[470, 226], [500, 196], [540, 170], [566, 146]], { mat: 'sand', top: cream, face: cream, w: 11, h: 7 }), q2 = trail(p, [[600, 284], [640, 256], [690, 226], [712, 204]], { mat: 'sand', top: cream, face: cream, w: 11, h: 7 });
 
   // the near slopes on the left, with the wind-carved shelter
-  const S3 = land([[-5, 188], [60, 180], [130, 190], [180, 210], [216, 246]], 34);
-  const nook = hollow(p, { roof: [[36, 156], [48, 118], [92, 100], [146, 112], [172, 168]], floor: [[36, 160], [100, 164], [172, 174]], d: 14, wall: ramp('1a1830 33284a 5b3d50 96604c d99a58 ffdc94'), floorR: packed, floorV: .3, mat: 'crag', rim: N, lit, light: [104, 146, 60] });
+  const S3 = yield* land([[-5, 188], [60, 180], [130, 190], [180, 210], [216, 246]], 34);
+  yield; const nook = hollow(p, { roof: [[36, 156], [48, 118], [92, 100], [146, 112], [172, 168]], floor: [[36, 160], [100, 164], [172, 174]], d: 14, wall: ramp('1a1830 33284a 5b3d50 96604c d99a58 ffdc94'), floorR: packed, floorV: .3, mat: 'crag', rim: N, lit, light: [104, 146, 60] });
   const z5 = trail(p, [[178, 82], [204, 128], [196, 166], [170, 196]].sort((a, b) => a[0] - b[0]), { mat: 'crag', top: packed, face: K, w: 10, h: 8 });
-  const S4 = land([[-5, 296], [50, 288], [110, 306], [160, 336], [200, 376], [216, 400]], [[-5, 36], [110, 34], [216, 10]]);
+  const S4 = yield* land([[-5, 296], [50, 288], [110, 306], [160, 336], [200, 376], [216, 400]], [[-5, 36], [110, 34], [216, 10]]);
   const z6 = trail(p, [[20, 194], [44, 232], [86, 270], [120, 306]], { mat: 'crag', top: packed, face: K, w: 11, h: 8 });
   const eye = hollow(p, { roof: [[4, 22], [14, -8], [34, -18], [58, -6], [70, 26]], floor: [[4, 26], [70, 30]], wall: K, through: 9, mat: 'crag', rim: N });
 
   // the snowfield
   const lip = via([[0, 400], [80, 404], [160, 398], [210, 380], [280, 360], [360, 362], [420, 376], [520, 372], [640, 356], [720, 352]], 12);
-  ground({ on: p, bottom: CRUST + 12, seed: 61, top: x => lip(x) + noise(x / 12, 4) * 4, water: null, ramp: N, bank: RAMP.slate, blades: 0, extra: () => {
+  yield* groundSteps({ on: p, bottom: CRUST + 12, seed: 61, top: x => lip(x) + noise(x / 12, 4) * 4, water: null, ramp: N, bank: RAMP.slate, blades: 0, extra: () => {
     const pts = []; for (let i = 0; i < 5200; i++) pts.push([rr(0, W), rr(372, 516)]); pts.sort((a, b) => a[1] - b[1]);
     for (const [x, y] of pts) if (y > lip(x) + 8 && fbm(x / 30, y / 13) > .53) p.blade(x, y, rr(3, 7), RAMP.meadow, rr(.2, .55), rr(-2, 2));
     for (let i = 0; i < 260; i++) { const x = rr(0, W), y = rr(384, 500); if (y > lip(x) + 8 && fbm(x / 30, y / 13) > .56) p.flower(x, y, rr(3, 6), pick([[170, 180, 250], [250, 250, 255], [230, 170, 225]])); }
@@ -61,36 +61,36 @@ LAND.alpine = () => {
   const pt = (T, x, q) => at(T, x, q), Pn = (T0, x, h, w, q = .1) => T.pine(...at(T0, x, q), h, w, true);
   const fire = thing(112, 170, 26, 24, (q, c, b) => { for (const [a, k] of [[-1, 0], [1, 1]]) for (let i = -8; i <= 8; i++) for (let j = 0; j < 3; j++) q.put(c + i, b - j - (i * a + 8) * .25, RAMP.bark, .7 - j * .2); for (let i = 0; i < 13; i++) { const w = 4.6 * Math.sin((i + 2) / 15 * 3.14) + .5; for (let k = -w; k <= w; k++) q.rgb(c + k + Math.sin(i / 2) * 1.2, b - 4 - i, Math.abs(k) < w * .5 && i < 8 ? [255, 246, 190] : i < 8 ? [255, 190, 90] : [246, 128, 70]); } }, { tap: 'crystal', glow: shine((r, g, b) => r > 240 && g > 120), halo: [0, -8, 40, '#ffb765'] });
   const things = [...shineLayer(p, lit), fire,
-    T.crystals(148, -238, RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(...pt(S1, 330, .15), RAMP.violet, RAMP.ice, '#c4a0ff'), Pn(S1, 104, 52, 26), Pn(S1, 140, 40, 20, .3), Pn(S1, 14, 58, 28), Pn(S1, 226, 34, 18),
-    Pn(S2, 100, 66, 32), Pn(S2, 134, 48, 24, .25), Pn(S2, 224, 50, 24), T.tuft(...pt(S2, 90, .7), 9, GR),
-    Pn(G, 660, 40, 20, .2), T.crystals(...pt(G, 474, .2), RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(572, 138, RAMP.ice, RAMP.ice, '#86c8ff'), T.crystals(478, 142, RAMP.violet, RAMP.ice, '#c4a0ff'),
-    T.crystals(...pt(I1, 290, .2), RAMP.ice, RAMP.ice, '#86c8ff'), T.crystals(...pt(I2, 324, .2), RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(...pt(I3, 238, .25), RAMP.violet, RAMP.ice, '#c4a0ff'), T.alpine.rock(...pt(I1, 250, .4), 26, 16, RAMP.slate, N),
-    Pn(P1, 486, 40, 20, .1), T.alpine.rock(...pt(P1, 590, .1), 30, 18, RAMP.slate, N), Pn(P2, 706, 52, 26, .05), T.alpine.rock(...pt(P2, 440, .3), 30, 20, RAMP.slate, N), T.bush(...pt(P2, 572, .05), GR, .8), Pn(P3, 706, 70, 34, .02), T.bush(...pt(P3, 484, .1), GR, .9), T.tuft(...pt(P3, 640, .1), 10, GR), T.tuft(...pt(P2, 666, .1), 9, GR),
-    Pn(S3, 6, 78, 36), Pn(S3, 194, 46, 24, .3), T.tuft(...pt(S3, 30, .6), 9, GR), Pn(S4, 18, 96, 42, .05), Pn(S4, 142, 58, 28, .1), T.alpine.rock(...pt(S4, 74, .1), 34, 20, RAMP.slate, N),
-    T.pine(28, 420, 104, 46, true), T.pine(64, 412, 78, 36, true), T.pine(444, 398, 92, 42, true), T.pine(478, 406, 120, 52, true), T.pine(694, 414, 118, 52, true), T.pine(716, 432, 96, 44, true), T.pine(650, 384, 70, 34, true),
-    T.crystals(140, 428, RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(408, 432, RAMP.violet, RAMP.ice, '#c4a0ff'), T.crystals(540, 408, RAMP.ice, RAMP.violet, '#86c8ff'), T.alpine.rock(200, 404, 40, 25, RAMP.slate, N), T.alpine.rock(66, 474, 48, 27, RAMP.slate, N), T.alpine.rock(470, 474, 42, 24, RAMP.slate, N), T.tuft(170, 462, 12, RAMP.meadow), T.tuft(296, 470, 12, RAMP.meadow), T.tuft(560, 480, 14, RAMP.meadow),
-    ...hp.map(q => twinkle(...q)), ...hp.map(q => steam(q[0], q[1], q[2] * .8, 56, { z: q[1] + 4 })), waterfall(520, 224, 286, 7, 10, { ramp: '57d0c0 a8f0dc d8fff0 ffffff', z: -90 }), waterfall(636, 130, 194, 6, 9, { ramp: '57d0c0 a8f0dc d8fff0 ffffff', z: -100 }), waterfall(566, 300, 372, 8, 12, { ramp: '57d0c0 a8f0dc d8fff0 ffffff', z: -80 }),
-    lamp(530, 104, 54, '#86c8ff', { z: 0 }), lamp(106, 146, 46, '#ffb765', { z: 0 })];
+    ...(yield, []), T.crystals(148, -238, RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(...pt(S1, 330, .15), RAMP.violet, RAMP.ice, '#c4a0ff'), Pn(S1, 104, 52, 26), Pn(S1, 140, 40, 20, .3), Pn(S1, 14, 58, 28), Pn(S1, 226, 34, 18),
+    ...(yield, []), Pn(S2, 100, 66, 32), Pn(S2, 134, 48, 24, .25), Pn(S2, 224, 50, 24), T.tuft(...pt(S2, 90, .7), 9, GR),
+    ...(yield, []), Pn(G, 660, 40, 20, .2), T.crystals(...pt(G, 474, .2), RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(572, 138, RAMP.ice, RAMP.ice, '#86c8ff'), T.crystals(478, 142, RAMP.violet, RAMP.ice, '#c4a0ff'),
+    ...(yield, []), T.crystals(...pt(I1, 290, .2), RAMP.ice, RAMP.ice, '#86c8ff'), T.crystals(...pt(I2, 324, .2), RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(...pt(I3, 238, .25), RAMP.violet, RAMP.ice, '#c4a0ff'), T.alpine.rock(...pt(I1, 250, .4), 26, 16, RAMP.slate, N),
+    ...(yield, []), Pn(P1, 486, 40, 20, .1), T.alpine.rock(...pt(P1, 590, .1), 30, 18, RAMP.slate, N), Pn(P2, 706, 52, 26, .05), T.alpine.rock(...pt(P2, 440, .3), 30, 20, RAMP.slate, N), T.bush(...pt(P2, 572, .05), GR, .8), Pn(P3, 706, 70, 34, .02), T.bush(...pt(P3, 484, .1), GR, .9), T.tuft(...pt(P3, 640, .1), 10, GR), T.tuft(...pt(P2, 666, .1), 9, GR),
+    ...(yield, []), Pn(S3, 6, 78, 36), Pn(S3, 194, 46, 24, .3), T.tuft(...pt(S3, 30, .6), 9, GR), Pn(S4, 18, 96, 42, .05), Pn(S4, 142, 58, 28, .1), T.alpine.rock(...pt(S4, 74, .1), 34, 20, RAMP.slate, N),
+    ...(yield, []), T.pine(28, 420, 104, 46, true), T.pine(64, 412, 78, 36, true), T.pine(444, 398, 92, 42, true), T.pine(478, 406, 120, 52, true), T.pine(694, 414, 118, 52, true), T.pine(716, 432, 96, 44, true), T.pine(650, 384, 70, 34, true),
+    ...(yield, []), T.crystals(140, 428, RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(408, 432, RAMP.violet, RAMP.ice, '#c4a0ff'), T.crystals(540, 408, RAMP.ice, RAMP.violet, '#86c8ff'), T.alpine.rock(200, 404, 40, 25, RAMP.slate, N), T.alpine.rock(66, 474, 48, 27, RAMP.slate, N), T.alpine.rock(470, 474, 42, 24, RAMP.slate, N), T.tuft(170, 462, 12, RAMP.meadow), T.tuft(296, 470, 12, RAMP.meadow), T.tuft(560, 480, 14, RAMP.meadow),
+    ...(yield, []), ...hp.map(q => twinkle(...q)), ...hp.map(q => steam(q[0], q[1], q[2] * .8, 56, { z: q[1] + 4 })), waterfall(520, 224, 286, 7, 10, { ramp: '57d0c0 a8f0dc d8fff0 ffffff', z: -90 }), waterfall(636, 130, 194, 6, 9, { ramp: '57d0c0 a8f0dc d8fff0 ffffff', z: -100 }), waterfall(566, 300, 372, 8, 12, { ramp: '57d0c0 a8f0dc d8fff0 ffffff', z: -80 }),
+    ...(yield, []), lamp(530, 104, 54, '#86c8ff', { z: 0 }), lamp(106, 146, 46, '#ffb765', { z: 0 })];
 
   // ---- the Star Geode ----
   const ck = ramp('263a72 3a5a98 5f88c4 93bfe4 d0ecfa'), wl = ramp('101c4c 1a3474 27589e 4287c4 86c4e8');
   let g1, g2, rimT;
-  const deep = { seed: 52, gap: 214, gapW: 34, roof: [[0, 552], [150, 548], [300, 556], [420, 548], [540, 540], [720, 556]], glow: [500, 690, 280, 170], mat: 'crag', crust: ck, wall: wl, lip: N, pool: [270, 802, 74, 11], drips: 20, build(q, roof) {
-    reseed(99); for (const [x, w, h] of [[300, 20, 150], [352, 13, 96], [60, 16, 120], [700, 18, 170]]) for (let j = 0; j < h; j++) { const hw = w * Math.pow(1 - j / h, .7) + 2; for (let k = -hw; k <= hw; k++) q.put(x + k, 776 - j, hazed(I, '#1a3474', .5), .5 - k / hw * .3 + (noise(j / 9, x) - .5) * .3, .5); }
-    const t = (f, d, o) => terrace(q, { f, d, top: N, face: ck, mat: 'crag', cap: 9, drip: 0, foot: CONFIG.lowest, ...o });
+  const deep = { seed: 52, gap: 214, gapW: 34, roof: [[0, 552], [150, 548], [300, 556], [420, 548], [540, 540], [720, 556]], glow: [500, 690, 280, 170], mat: 'crag', crust: ck, wall: wl, lip: N, pool: [270, 802, 74, 11], drips: 20, *build(q, roof) {
+    reseed(99); for (const [x, w, h] of [[300, 20, 150], [352, 13, 96], [60, 16, 120], [700, 18, 170]]) for (let j = 0; j < h; j++) { if (j % 40 === 0) yield; const hw = w * Math.pow(1 - j / h, .7) + 2; for (let k = -hw; k <= hw; k++) q.put(x + k, 776 - j, hazed(I, '#1a3474', .5), .5 - k / hw * .3 + (noise(j / 9, x) - .5) * .3, .5); }
+    const t = (f, d, o) => terraceSteps(q, { f, d, top: N, face: ck, mat: 'crag', cap: 9, drip: 0, foot: CONFIG.lowest, ...o });
     // the ice slide: a long chute that folds back under itself
-    const chute = f => { const T1 = terrace(q, { f, d: 21, under: 34, top: IT, face: I, mat: 'ice', cap: 6, drip: 0 }); icicles(q, f[0][0] + 14, f[f.length - 1][0] - 14, x => T1.f(x) + 22, 16, 26); return T1; };
-    g1 = chute([[24, 634], [60, 618], [120, 580], [176, 530], [206, 500]]); 
-    t([[-5, 646], [30, 650], [52, 690], [66, 750]], 20);
-    g2 = chute([[30, 646], [80, 662], [140, 690], [190, 726], [226, 762]]);
+    const chute = function* (f) { const T1 = yield* terraceSteps(q, { f, d: 21, under: 34, top: IT, face: I, mat: 'ice', cap: 6, drip: 0 }); icicles(q, f[0][0] + 14, f[f.length - 1][0] - 14, x => T1.f(x) + 22, 16, 26); return T1; };
+    g1 = yield* chute([[24, 634], [60, 618], [120, 580], [176, 530], [206, 500]]); 
+    yield* t([[-5, 646], [30, 650], [52, 690], [66, 750]], 20);
+    g2 = yield* chute([[30, 646], [80, 662], [140, 690], [190, 726], [226, 762]]);
     // the geode, cracked open, as wide as a house
-    const cx = 516, cy = 688, rx = 150, ry = 92; for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) { const a = Math.atan2(y / ry, x / rx), r = Math.hypot(x / rx, y / ry) + (noise(a * 5 + 20, 3) - .5) * .1; if (r > 1) continue; const X = cx + x, Y = cy + y; if (r > .9) q.put(X, Y, ck, .56 - x / 340 - y / 260 + cell(X / 12, Y / 11, 3) * .9, .4); else if (r > .86) q.put(X, Y, RAMP.violet, .95 - x / 500); else q.put(X, Y, ramp('1c0f48 33206c 54389c 7f5cc8 b592ee e6d2ff'), .2 + (1 - Math.min(1, Math.hypot(x / 110, (y - 24) / 66))) * .6 + cell(X / 17, Y / 15, 5) * .7, .6); }
+    const cx = 516, cy = 688, rx = 150, ry = 92; for (let y = -ry; y <= ry; y++) { if (y % 20 === 0) yield; for (let x = -rx; x <= rx; x++) { const a = Math.atan2(y / ry, x / rx), r = Math.hypot(x / rx, y / ry) + (noise(a * 5 + 20, 3) - .5) * .1; if (r > 1) continue; const X = cx + x, Y = cy + y; if (r > .9) q.put(X, Y, ck, .56 - x / 340 - y / 260 + cell(X / 12, Y / 11, 3) * .9, .4); else if (r > .86) q.put(X, Y, RAMP.violet, .95 - x / 500); else q.put(X, Y, ramp('1c0f48 33206c 54389c 7f5cc8 b592ee e6d2ff'), .2 + (1 - Math.min(1, Math.hypot(x / 110, (y - 24) / 66))) * .6 + cell(X / 17, Y / 15, 5) * .7, .6); } }
     for (let i = 0; i < 54; i++) { const a = i / 54 * 6.283 + rr(-.05, .05), big = i % 3 === 0; if (Math.sin(a) > .86) continue; shard(q, cx + Math.cos(a) * rx * .88, cy + Math.sin(a) * ry * .88, Math.atan2(-Math.sin(a) * ry, -Math.cos(a) * rx) + rr(-.3, .3), big ? rr(26, 42) : rr(12, 22), big ? 5 : 3, i % 5 === 0 ? I : i % 4 === 0 ? PINK : RAMP.violet); }
     for (const [x, L, a, r] of [[470, 50, -1.9, RAMP.violet], [492, 74, -1.65, I], [520, 58, -1.4, RAMP.violet], [560, 40, -1.2, PINK]]) shard(q, x, 768, a, L, 9, r);
     for (let x = 392; x < 640; x++) for (let y = 752 + Math.abs(x - 516) * .02 | 0; y < 776; y++) if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < .8) q.put(x, y, RAMP.violet, .62 + (fbm(x / 9, y / 3) - .5) * .7 - (y - 752) / 70, .5);
-    rimT = t([[392, 640], [420, 620], [470, 602], [540, 596], [600, 606], [644, 632]], 17, { under: 9, foot: undefined });
-    t([[650, 790], [664, 700], [684, 640], [725, 628]], 24);
-    terrace(q, { f: [[-5, 846], [725, 846]], d: via([[0, 74], [230, 78], [400, 70], [560, 66], [720, 80]]), top: N, face: ck, foot: 846 });
+    rimT = yield* t([[392, 640], [420, 620], [470, 602], [540, 596], [600, 606], [644, 632]], 17, { under: 9, foot: undefined });
+    yield* t([[650, 790], [664, 700], [684, 640], [725, 628]], 24);
+    yield* terraceSteps(q, { f: [[-5, 846], [725, 846]], d: via([[0, 74], [230, 78], [400, 70], [560, 66], [720, 80]]), top: N, face: ck, foot: 846 });
     pool(q, 270, 802, 74, 11, ramp('1b3f7e 2d6fae 5aa9dc b8ecfa'), N); icicles(q, 0, 180, x => roof(x) - 3, 16, 26); icicles(q, 250, 720, x => roof(x) - 3, 42, 30);
   } };
   things.push(...under(T.crystals(18, 640, RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(120, 790, RAMP.violet, RAMP.ice, '#c4a0ff'), T.crystals(20, 790, RAMP.ice, RAMP.ice, '#86c8ff'), T.crystals(360, 788, RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(700, 634, RAMP.violet, RAMP.ice, '#c4a0ff'), T.crystals(690, 798, RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(480, 598, RAMP.ice, RAMP.ice, '#86c8ff'), T.alpine.rock(424, 800, 40, 20, RAMP.slate, N), T.crystals(600, 772, PINK, RAMP.violet, '#ff9fd0'), lamp(516, 700, 110, '#b08cff'), lamp(500, 740, 50, '#e6d2ff')));
@@ -206,7 +206,7 @@ LAND.alpine = () => {
   };
   HABITATS.alpine.mystery = mystery;
   calm(p, [[198, 370, 46, 44, .75], [65, 236, 46, 38, .75]]);
-  standOut(p); const way = { tread: ramp('4c5b86 64759f 8093b8 a3b3cf cdd8ea'), worn: [.58, .65, .78], rub: .7, lift: 1.12, edge: .3 }; layWays(p, n, links, deep, way);
+  yield* standOutSteps(p); const way = { tread: ramp('4c5b86 64759f 8093b8 a3b3cf cdd8ea'), worn: [.58, .65, .78], rub: .7, lift: 1.12, edge: .3 }; yield* layWaysSteps(p, n, links, deep, way);
   laterWays(p, n, [after, ...events, mystery.secret], way);
   const beds = [{ id: 'frostram-bed-1', for: 'frostram', x: 280, y: -146 }, { id: 'frostram-bed-2', for: 'frostram', x: 523, y: 125 }, { id: 'glimmole-bed-1', for: 'glimmole', x: 612, y: 591 }, { id: 'glimmole-bed-2', for: 'glimmole', x: 486, y: 776 }]; // where the creatures of this habitat curl up, just behind the ways
   return { beds, after, events, mystery, ground: p, things, deep, nodes: n, links, spots: [

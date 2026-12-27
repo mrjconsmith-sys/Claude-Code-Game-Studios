@@ -1,61 +1,61 @@
 // Mesa: Emberstone Canyon. One broad wall with a long shelf, a great round hollow (the Drum) you walk through, an old town in an alcove and a green oasis high in the red.
-LAND.mesa = () => {
+LAND.mesa = function* () {
   const p = new Paint(W, CRUST + 12 - LAND_TOP, 0, LAND_TOP), lit = litPaint(p), D = RAMP.dune, RR = RAMP.red, CA = RAMP.cactus, GO = RAMP.gold;
   const plum = ramp('3a1a38 5a2944 7f3d4e a85d56 cf8a68 eebd8c'), pale = ramp('7c4a4c a8695a cd8f6a e6b684 f6d9a8 fff0cc'), rose = ramp('6a3242 93473f bb6349 d98459 eba772 f4c48e'), worn = ramp('b87850 d09868 e8bc88 f8dcac fdeccb');
   const paint = (x, y) => { const t = y + (noise(x / 60, 3) - .5) * 12 - x * .03, k = ((t % 118) + 118) % 118; const thin = fbm(x / 44 + 5, t / 30); return k < 4 + thin * 9 && thin > .42 ? rose : k > 58 && k < 74 ? plum : k > 88 && k < 91 && thin > .52 ? rose : null; }; // bands of colour that run through the whole canyon
-  const land = (f, d, o) => terrace(p, { f, d, top: D, face: RR, mat: 'strata', drip: 0, bands: paint, path: worn, rough: 4, ...o });
+  const land = (f, d, o) => terraceSteps(p, { f, d, top: D, face: RR, mat: 'strata', drip: 0, bands: paint, path: worn, rough: 4, ...o });
   const tufts = (T0, n) => { for (let i = 0; i < n; i++) { const x = rr(Math.max(0, T0.x0) + 10, Math.min(W, T0.x1) - 10); p.tuft(x, T0.y(x, rr(.05, .3)), rr(3, 7), pick([GO, CA, GO]), .42); } };
   reseed(4001);
 
   // the far wall of the canyon, pale with distance
   const farR = hazed(RR, '#d59c98', .42), farD = hazed(D, '#ebbba6', .4);
-  terrace(p, { f: [[170, -30], [214, 4], [250, 64], [276, 160], [300, 60], [340, 0], [420, -20], [500, 10], [560, -10], [600, -20]], d: 10, top: farD, face: farR, mat: 'strata', drip: 0, rough: 7, foot: 420 });
+  yield* terraceSteps(p, { f: [[170, -30], [214, 4], [250, 64], [276, 160], [300, 60], [340, 0], [420, -20], [500, 10], [560, -10], [600, -20]], d: 10, top: farD, face: farR, mat: 'strata', drip: 0, rough: 7, foot: 420 });
 
   // the great wall: one long rim that comes down over a shoulder on the right
-  const RM = land([[-5, -180], [50, -200], [130, -204], [200, -182], [270, -160], [340, -156], [392, -128], [436, -76], [470, -20], [500, 30], [522, 60]], [[-5, 28], [340, 30], [392, 14], [522, 12]]);
-  const NL = land([[34, -84], [100, -74], [170, -84], [222, -72], [248, -44]], 26, { under: 34 });
+  const RM = yield* land([[-5, -180], [50, -200], [130, -204], [200, -182], [270, -160], [340, -156], [392, -128], [436, -76], [470, -20], [500, 30], [522, 60]], [[-5, 28], [340, 30], [392, 14], [522, 12]]);
+  const NL = yield* land([[34, -84], [100, -74], [170, -84], [222, -72], [248, -44]], 26, { under: 34 });
   const z1 = trail(p, [[206, -84], [226, -124], [252, -170]], { mat: 'strata', top: worn, face: RR, w: 11, h: 8, steps: 7 });
   const sh = trail(p, [[372, -146], [420, -92], [456, -36], [486, 40]], { mat: 'strata', top: worn, face: RR, w: 12, h: 8, steps: 7 });
   const cave1 = hollow(p, { roof: [[36, 24], [46, -14], [90, -32], [142, -20], [160, 26]], floor: [[36, 28], [160, 28]], d: 10, wall: ramp('2a1230 552338 8c3e40 c4704a eeaa66 ffdc9a'), floorR: CA, floorV: .4, mat: 'strata', rim: D, lit, light: [98, 4, 60] });
   // the Drum: a round hall in the rock, with a sun cut clean through its back wall
-  hollow(p, { roof: [[236, 40], [242, -20], [262, -70], [300, -108], [350, -112], [398, -74], [432, -14], [448, 40]], floor: [[236, 42], [448, 40]], d: 18, wall: ramp('1e0e2a 3a1836 602a42 93434a c8704f f0b070'), floorR: D, floorV: .5, mat: 'strata', rim: D, lit, light: [338, -20, 92] });
+  yield; hollow(p, { roof: [[236, 40], [242, -20], [262, -70], [300, -108], [350, -112], [398, -74], [432, -14], [448, 40]], floor: [[236, 42], [448, 40]], d: 18, wall: ramp('1e0e2a 3a1836 602a42 93434a c8704f f0b070'), floorR: D, floorV: .5, mat: 'strata', rim: D, lit, light: [338, -20, 92] });
   for (let j = -44; j <= 44; j++) for (let i = -44; i <= 44; i++) { const a = Math.atan2(j, i), q = Math.hypot(i, j) + (noise(a * 2 + 9, 4) - .5) * 5, X = 338 + i, Y = -34 + j; if (q < 31) p.clear(X, Y); else if (q < 35) { p.put(X, Y, AMBER, i + j > 0 ? .95 : .55, .3); lit.copy(p, X, Y); } else if (Math.abs(q - 40) < 1.4 && Math.cos(a * 14) > 0) { p.put(X, Y, AMBER, .6, .3); lit.copy(p, X, Y); } }
   // the long shelf: a green end with water, then bare rock through the Drum and out to the edge
-  const LS = land([[214, 74], [260, 60], [330, 54], [410, 56], [470, 50], [500, 66], [514, 120], [524, 240]], [[214, 30], [330, 36], [470, 34], [524, 10]]);
-  const OA = land([[-5, 58], [60, 64], [130, 60], [190, 54], [236, 62], [262, 92], [280, 150]], [[-5, 46], [190, 40], [236, 26]], { top: ramp('2c5a42 47804c 7ba458 b9c46c e6d88c f6eab0'), grass: 1.6, blade: CA, drip: 9 });
+  const LS = yield* land([[214, 74], [260, 60], [330, 54], [410, 56], [470, 50], [500, 66], [514, 120], [524, 240]], [[214, 30], [330, 36], [470, 34], [524, 10]]);
+  const OA = yield* land([[-5, 58], [60, 64], [130, 60], [190, 54], [236, 62], [262, 92], [280, 150]], [[-5, 46], [190, 40], [236, 26]], { top: ramp('2c5a42 47804c 7ba458 b9c46c e6d88c f6eab0'), grass: 1.6, blade: CA, drip: 9 });
   pool(p, 96, 38, 58, 11, ramp('0f6478 1a8f94 3cc0ac 8fe8cc e4fcdc'), CA);
   vines(p, 6, 236, x => OA.f(x) + 2, 30, 46, CA, .45);
 
   // the right wall: the hoodoo rim, the alcove town, and the lower terrace
-  const W1 = land([[556, 30], [574, -30], [600, -60], [660, -68], [725, -58]], [[556, 8], [610, 32], [725, 32]]);
-  const W2 = land([[398, 206], [440, 184], [500, 196], [560, 200], [640, 200], [725, 188]], 36);
-  const town = hollow(p, { roof: [[560, 176], [566, 90], [590, 34], [640, 16], [694, 22], [725, 44]], floor: [[560, 180], [725, 174]], d: 16, wall: ramp('2a1230 4c1f3c 7c3442 b45a48 e08a5a f6c48a'), floorR: D, floorV: .42, mat: 'strata', rim: D, lit, light: [650, 130, 96] });
+  const W1 = yield* land([[556, 30], [574, -30], [600, -60], [660, -68], [725, -58]], [[556, 8], [610, 32], [725, 32]]);
+  const W2 = yield* land([[398, 206], [440, 184], [500, 196], [560, 200], [640, 200], [725, 188]], 36);
+  yield; const town = hollow(p, { roof: [[560, 176], [566, 90], [590, 34], [640, 16], [694, 22], [725, 44]], floor: [[560, 180], [725, 174]], d: 16, wall: ramp('2a1230 4c1f3c 7c3442 b45a48 e08a5a f6c48a'), floorR: D, floorV: .42, mat: 'strata', rim: D, lit, light: [650, 130, 96] });
   const house = (x, y, w, h, doorsAt, r = pale) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) p.put(x + i, y - j, r, .74 - i / w * .34 + (fbm((x + i) / 4, (y - j) / 3) - .5) * .4 - (j % 7 === 0 ? .1 : 0) - (j < 3 ? .12 : 0) + (j > h - 3 ? .16 : 0), .4); for (let k = 0; k < 4; k++) for (let j = 0; j < h; j++) p.dim(x + w + k, y - j, .72 + k * .05); for (let i = 3; i < w - 2; i += 6) { p.put(x + i, y - h + 4, RR, .1); p.put(x + i, y - h + 3, D, .9); } for (const [dx, dy, a, b] of doorsAt) for (let j = 0; j < b; j++) for (let i = -a; i <= a; i++) { const X = x + dx + i, Y = y - dy - j, edge = Math.abs(i) === a || j === b - 1; p.rgb(X, Y, edge ? [90, 38, 50] : [255, 196 - j * 5, 96 - j * 3]); if (!edge) lit.copy(p, X, Y); } };
   house(618, 104, 34, 42, [[10, 6, 3, 10], [25, 20, 3, 8]]); house(656, 100, 26, 56, [[13, 34, 3, 9], [8, 10, 2, 8]], RR); house(686, 112, 40, 40, [[12, 8, 3, 10], [30, 18, 3, 8]]);
   house(580, 150, 36, 38, [[12, 0, 4, 13], [28, 18, 3, 8]]); house(620, 156, 42, 50, [[12, 26, 3, 9], [28, 0, 4, 15]], RR); house(668, 154, 34, 36, [[16, 0, 4, 13]]); 
   for (const [x, y, h] of [[642, 108, 30], [610, 114, 22]]) { for (const s of [-3, 3]) for (let j = 0; j < h; j++) p.put(x + s, y + j - 2, RAMP.dirt, .9); for (let j = 2; j < h; j += 5) for (let k = -3; k < 4; k++) p.put(x + k, y + j - 2, RAMP.dirt, .75); }
   // broken ledges and swallow holes in the bare middle of the wall
-  nooks(p, [[318, 118, 24], [382, 146, 17, 10], [170, 262, 20, 10], [338, 214, 26]], { top: D, face: RR, mat: 'strata', bands: paint, drip: 0 });
+  yield; nooks(p, [[318, 118, 24], [382, 146, 17, 10], [170, 262, 20, 10], [338, 214, 26]], { top: D, face: RR, mat: 'strata', bands: paint, drip: 0 });
   for (const [x, y, r] of [[430, 104, 4], [446, 112, 5], [462, 102, 4], [440, 126, 4], [458, 124, 5], [474, 118, 3]]) for (let j = -r; j <= r; j++) for (let i = -r * .8; i <= r * .8; i++) if (Math.hypot(i / .8, j) < r) p.put(x + i, y + j, plum, j < 0 ? .02 : .2, .1);
   const j2 = trail(p, [[476, 52], [500, 92], [520, 150], [544, 198]], { mat: 'strata', top: worn, face: RR, w: 11, h: 7, steps: 6 });
 
   // the Long Ramp: one slow slope from the canyon floor up across the whole wall
-  const LR = land([[-5, 196], [60, 188], [130, 192], [200, 214], [270, 254], [340, 304], [400, 352], [440, 384], [470, 410]], [[-5, 36], [130, 34], [270, 28], [470, 24]]);
+  const LR = yield* land([[-5, 196], [60, 188], [130, 192], [200, 214], [270, 254], [340, 304], [400, 352], [440, 384], [470, 410]], [[-5, 36], [130, 34], [270, 28], [470, 24]]);
   const z2 = trail(p, [[128, 184], [164, 150], [196, 112], [214, 70]], { mat: 'strata', top: worn, face: RR, w: 11, h: 8, steps: 7 });
   pool(p, 262, 239, 17, 5, ramp('0f6478 1a8f94 3cc0ac 8fe8cc e4fcdc'), CA);
   const store = hollow(p, { roof: [[18, 162], [28, 126], [64, 112], [100, 128], [112, 162]], floor: [[18, 164], [112, 166]], d: 12, wall: ramp('2a1230 552338 8c3e40 c4704a eeaa66 ffdc9a'), floorR: D, floorV: .42, mat: 'strata', rim: D, lit, light: [66, 152, 50] });
   for (const [x, h] of [[36, 13], [48, 17], [92, 15]]) for (let j = 0; j < h; j++) { const w = 5.4 * Math.sin((j + 2) / (h + 2) * 2.7) + 1; for (let k = -w; k <= w; k++) p.put(x + k, 162 - j, j % 6 === 3 ? pale : RR, .8 - k / w * .3); }
-  const W3 = land([[448, 392], [480, 352], [516, 324], [570, 306], [650, 312], [725, 296]], [[448, 8], [516, 26], [570, 38], [725, 40]]);
+  const W3 = yield* land([[448, 392], [480, 352], [516, 324], [570, 306], [650, 312], [725, 296]], [[448, 8], [516, 26], [570, 38], [725, 40]]);
   // the kiln, a low warm room under the ramp
   const kiln = hollow(p, { roof: [[222, 372], [232, 332], [262, 310], [298, 326], [316, 374]], floor: [[222, 376], [316, 380]], d: 10, wall: ramp('2a1230 552338 8c3e40 c4704a eeaa66 ffdc9a'), floorR: D, mat: 'strata', rim: D, lit, light: [268, 366, 44] });
-  const L5 = land([[-5, 310], [60, 300], [112, 312], [160, 350], [192, 384], [204, 404]], [[-5, 38], [112, 34], [204, 12]]);
+  const L5 = yield* land([[-5, 310], [60, 300], [112, 312], [160, 350], [192, 384], [204, 404]], [[-5, 38], [112, 34], [204, 12]]);
 
   // the Needle Arch, a thin span standing on the rim with the open sky behind it
-  const na = tube(p, [[214, -186], [232, -232], [272, -262], [318, -254], [350, -212], [362, -158]], 13, 9, RR, { moss: D });
+  yield; const na = tube(p, [[214, -186], [232, -232], [272, -262], [318, -254], [350, -212], [362, -158]], 13, 9, RR, { moss: D });
 
   // the canyon floor
   const pond = oval(300, 438, 60, 17), lip = via([[0, 404], [90, 408], [170, 400], [220, 378], [250, 366], [276, 368], [300, 394], [390, 400], [470, 388], [560, 372], [650, 362], [720, 358]], 10);
-  ground({ on: p, bottom: CRUST + 12, seed: 81, top: x => lip(x) + noise(x / 12, 8) * 4, water: pond, ramp: D, bank: RR, shore: CA, blades: 0, extra: () => {
+  yield* groundSteps({ on: p, bottom: CRUST + 12, seed: 81, top: x => lip(x) + noise(x / 12, 8) * 4, water: pond, ramp: D, bank: RR, shore: CA, blades: 0, extra: () => {
     for (let i = 0; i < 90; i++) { let x = rr(0, W), y = rr(400, 512), a = rr(0, 6.28); for (let j = 0; j < rr(10, 34); j++) { x += Math.cos(a); y += Math.sin(a) * .4; a += rr(-.4, .4); if (y > lip(x) + 6 && pond(x, y) < -.3) { p.put(x, y, D, .02, .2); p.put(x, y + 1, D, .85, .2); } } }
     for (let i = 0; i < 120; i++) { const x = rr(0, W), y = rr(404, 512); if (y > lip(x) + 8 && pond(x, y) < -.3) p.rock(x, y, rr(3, 10), rr(2, 6), RR, { pow: 9 }); }
     for (let i = 0; i < 1500; i++) { const a = rr(0, 6.283), q = rr(1.08, 1.5), x = 300 + Math.cos(a) * 60 * q, y = 438 + Math.sin(a) * 17 * q; if (pond(x, y) < -.03 && pond(x, y - 4) < 0 && y > lip(x) + 3) p.blade(x, y, rr(3, 8), CA, rr(.25, .6), rr(-2, 2)); }
@@ -70,34 +70,34 @@ LAND.mesa = () => {
   const datePalm = (x, y, h, lean) => thing(x, y, 90, h + 30, (q, c, b) => { const tx = c + lean, ty = b - h; for (let i = 0; i < h; i++) { const t = i / h; for (let k = -2; k <= 2; k++) q.put(c + lean * t * t + k, b - i, RAMP.dirt, .75 - k * .12 - (i % 5 < 1 ? .25 : 0), .3); } for (const [a, m] of [[-2.9, 27], [-.2, 27], [-2.3, 25], [-.85, 25], [2.7, 20], [.4, 20], [-1.57, 17]]) for (let i = 0; i < m; i++) { const t = i / m, l = Math.sin(t * 2.9 + .2) * 6; for (let j = 0; j < l; j++) q.put(tx + Math.cos(a) * i, ty + Math.sin(a) * i * .8 + t * t * 18 + j, CA, .9 - j / 10 - (i % 3 === 0 ? .2 : 0), .3); } }, { sway: 1, tap: 'leaves', leaf: '#9cc67c' });
   const cairn = thing(...pt(RM, 96, .4), 74, 92, (q, c, b) => { q.rock(c, b, 26, 22, RR, { pow: 5 }); q.rock(c + 3, b - 18, 14, 16, plum, { pow: 5 }); q.rock(c - 1, b - 28, 58, 34, RR, { facets: 26, pow: 3 }); q.rock(c + 5, b - 58, 28, 17, pale, { pow: 3 }); q.rock(c + 2, b - 73, 13, 10, RR, { pow: 3 }); }, { tap: 'stone' });
   const things = [...shineLayer(p, lit), cairn, saguaro(...pt(RM, 28, .2), 46), T.tuft(...pt(RM, 156, .3), 9, GO), T.mesa.crystals(...pt(NL, 214, .2), RAMP.violet, AMBER, '#c89aff'), saguaro(...pt(NL, 150, .1), 42), T.bush(318, 112, CA, .7), T.tuft(380, 142, 9, GO), T.tuft(346, 208, 10, CA), T.bush(...pt(NL, 60, .1), RAMP.bloom, .7), T.mesa.crystals(140, 24, AMBER, RAMP.violet, '#ff9a5a'),
-    datePalm(...pt(OA, 24, .15), 62, 12), datePalm(...pt(OA, 172, .1), 70, -14), datePalm(...pt(OA, 192, .3), 46, 12), T.bush(...pt(OA, 6, .2), CA, .9), T.bush(...pt(OA, 156, .1), RAMP.bloom, .8), T.tuft(...pt(OA, 206, .5), 10, CA), T.tuft(40, 34, 10, CA),
-    saguaro(...pt(LR, 10, .1), 58), T.bush(...pt(LR, 300, .1), CA, .8), T.mesa.crystals(...pt(LR, 176, .15), AMBER, RAMP.violet, '#ff9a5a'), saguaro(...pt(L5, 14, .1), 70), T.bush(...pt(L5, 74, .1), RAMP.bloom, .9), T.mesa.rock(...pt(L5, 150, .2), 34, 22, RR),
-    hoodoo(620, -78, 50, 8), hoodoo(596, -66, 30, 6, 3.2), hoodoo(650, -82, 86, 10), hoodoo(676, -72, 40, 9, 3.4), hoodoo(702, -80, 66, 8), hoodoo(716, -64, 24, 7), T.tuft(640, -66, 9, GO), 
-    T.mesa.crystals(...pt(RM, 330, .2), AMBER, RAMP.violet, '#ff9a5a'), T.bush(...pt(RM, 300, .1), CA, .7), T.tuft(...pt(LS, 284, .1), 8, GO), T.tuft(...pt(LS, 462, .1), 9, CA), T.mesa.crystals(...pt(LS, 408, .1), RAMP.violet, AMBER, '#c89aff'), T.bush(...pt(W2, 452, .1), RAMP.bloom, .7), T.tuft(...pt(LR, 250, .1), 10, CA),
-    saguaro(...pt(W2, 536, .2), 56), T.bush(...pt(W2, 716, .5), CA, .8), T.mesa.crystals(...pt(W3, 528, .3), AMBER, RAMP.violet, '#ff9a5a'), saguaro(...pt(W3, 690, .1), 76), T.bush(...pt(W3, 610, .1), CA, .9), T.mesa.rock(...pt(W3, 566, .1), 30, 22, RR), T.tuft(...pt(W3, 650, .2), 11, GO),
-    saguaro(20, 432, 88), saguaro(210, 412, 60), saguaro(708, 424, 92), saguaro(520, 420, 66), saguaro(450, 416, 44), T.mesa.rock(146, 408, 44, 28, RR), T.mesa.rock(410, 422, 48, 32, RR), T.mesa.rock(46, 484, 46, 26, RR), T.mesa.rock(660, 484, 50, 28, RR), T.tuft(236, 444, 16, CA), T.tuft(364, 452, 17, CA), T.tuft(290, 472, 13, CA), T.bush(340, 416, CA, .8), T.bush(170, 420, RAMP.bloom, .8), T.mesa.crystals(48, 424, AMBER, RAMP.violet, '#ff9a5a'), T.mesa.crystals(400, 474, RAMP.violet, AMBER, '#c89aff'), T.mesa.crystals(548, 466, AMBER, RAMP.violet, '#ff9a5a'), hoodoo(338, 398, 34, 7), T.mesa.rock(208, 392, 26, 18, RR),
-    twinkle(96, 38, 58, 11, { n: 18 }), waterfall(250, 78, 239, 4, 6, { ramp: '1a8f94 3cc0ac 8fe8cc f0fff0', lean: 12, z: -300 }), lamp(98, 10, 40, '#ffb765', { z: 0 }), lamp(338, 26, 40, '#ffc06a', { z: 0 }), lamp(650, 120, 66, '#ff9d5c', { z: 0 }), lamp(66, 150, 34, '#ffb765'), lamp(268, 362, 30, '#ffb765')];
+    ...(yield, []), datePalm(...pt(OA, 24, .15), 62, 12), datePalm(...pt(OA, 172, .1), 70, -14), datePalm(...pt(OA, 192, .3), 46, 12), T.bush(...pt(OA, 6, .2), CA, .9), T.bush(...pt(OA, 156, .1), RAMP.bloom, .8), T.tuft(...pt(OA, 206, .5), 10, CA), T.tuft(40, 34, 10, CA),
+    ...(yield, []), saguaro(...pt(LR, 10, .1), 58), T.bush(...pt(LR, 300, .1), CA, .8), T.mesa.crystals(...pt(LR, 176, .15), AMBER, RAMP.violet, '#ff9a5a'), saguaro(...pt(L5, 14, .1), 70), T.bush(...pt(L5, 74, .1), RAMP.bloom, .9), T.mesa.rock(...pt(L5, 150, .2), 34, 22, RR),
+    ...(yield, []), hoodoo(620, -78, 50, 8), hoodoo(596, -66, 30, 6, 3.2), hoodoo(650, -82, 86, 10), hoodoo(676, -72, 40, 9, 3.4), hoodoo(702, -80, 66, 8), hoodoo(716, -64, 24, 7), T.tuft(640, -66, 9, GO), 
+    ...(yield, []), T.mesa.crystals(...pt(RM, 330, .2), AMBER, RAMP.violet, '#ff9a5a'), T.bush(...pt(RM, 300, .1), CA, .7), T.tuft(...pt(LS, 284, .1), 8, GO), T.tuft(...pt(LS, 462, .1), 9, CA), T.mesa.crystals(...pt(LS, 408, .1), RAMP.violet, AMBER, '#c89aff'), T.bush(...pt(W2, 452, .1), RAMP.bloom, .7), T.tuft(...pt(LR, 250, .1), 10, CA),
+    ...(yield, []), saguaro(...pt(W2, 536, .2), 56), T.bush(...pt(W2, 716, .5), CA, .8), T.mesa.crystals(...pt(W3, 528, .3), AMBER, RAMP.violet, '#ff9a5a'), saguaro(...pt(W3, 690, .1), 76), T.bush(...pt(W3, 610, .1), CA, .9), T.mesa.rock(...pt(W3, 566, .1), 30, 22, RR), T.tuft(...pt(W3, 650, .2), 11, GO),
+    ...(yield, []), saguaro(20, 432, 88), saguaro(210, 412, 60), saguaro(708, 424, 92), saguaro(520, 420, 66), saguaro(450, 416, 44), T.mesa.rock(146, 408, 44, 28, RR), T.mesa.rock(410, 422, 48, 32, RR), T.mesa.rock(46, 484, 46, 26, RR), T.mesa.rock(660, 484, 50, 28, RR), T.tuft(236, 444, 16, CA), T.tuft(364, 452, 17, CA), T.tuft(290, 472, 13, CA), T.bush(340, 416, CA, .8), T.bush(170, 420, RAMP.bloom, .8), T.mesa.crystals(48, 424, AMBER, RAMP.violet, '#ff9a5a'), T.mesa.crystals(400, 474, RAMP.violet, AMBER, '#c89aff'), T.mesa.crystals(548, 466, AMBER, RAMP.violet, '#ff9a5a'), hoodoo(338, 398, 34, 7), T.mesa.rock(208, 392, 26, 18, RR),
+    ...(yield, []), twinkle(96, 38, 58, 11, { n: 18 }), waterfall(250, 78, 239, 4, 6, { ramp: '1a8f94 3cc0ac 8fe8cc f0fff0', lean: 12, z: -300 }), lamp(98, 10, 40, '#ffb765', { z: 0 }), lamp(338, 26, 40, '#ffc06a', { z: 0 }), lamp(650, 120, 66, '#ff9d5c', { z: 0 }), lamp(66, 150, 34, '#ffb765'), lamp(268, 362, 30, '#ffb765')];
 
   // ---- the Buried Stepwell ----
   const wl = ramp('2a1230 4c1f3c 7c3442 b45a48 e89458'), glint = (q, x, y, c) => q.rgb(x, y, c);
   let s1, s2, s3, r1, r2, r3, fall;
   const basin = (x, y) => 1 - Math.hypot((x - 420) / 122, (y - 748) / 32) + (noise(x / 14, y / 7) - .5) * .12;
-  const deep = { seed: 72, gap: 214, gapW: 34, roof: [[0, 556], [120, 550], [260, 552], [420, 532], [560, 548], [720, 556]], glow: [420, 660, 260, 180], mat: 'strata', crust: RR, wall: wl, lip: D, pool: [420, -4000, 1, 1], drips: 22, build(q, roof) {
+  const deep = { seed: 72, gap: 214, gapW: 34, roof: [[0, 556], [120, 550], [260, 552], [420, 532], [560, 548], [720, 556]], glow: [420, 660, 260, 180], mat: 'strata', crust: RR, wall: wl, lip: D, pool: [420, -4000, 1, 1], drips: 22, *build(q, roof) {
     reseed(111);
     // columns and the great sun door in the back wall
-    for (const x of [262, 316, 524, 578, 660]) for (let y = 540; y < 776; y++) for (let k = -11; k <= 11; k++) { const u = k / 11; if (y < roof(x + k) - 2) continue; q.put(x + k, y, hazed(RR, '#4c1f3c', .3), .66 - (u + 1) * .22 - (y % 26 < 2 ? .22 : 0) + (Math.abs(k) % 5 === 2 ? -.1 : 0) + (fbm(k / 4, y / 7) - .5) * .3 - (y > 700 ? .1 : 0), .5); }
+    for (const x of [262, 316, 524, 578, 660]) { yield; for (let y = 540; y < 776; y++) for (let k = -11; k <= 11; k++) { const u = k / 11; if (y < roof(x + k) - 2) continue; q.put(x + k, y, hazed(RR, '#4c1f3c', .3), .66 - (u + 1) * .22 - (y % 26 < 2 ? .22 : 0) + (Math.abs(k) % 5 === 2 ? -.1 : 0) + (fbm(k / 4, y / 7) - .5) * .3 - (y > 700 ? .1 : 0), .5); } }
     for (let y = -74; y <= 74; y++) for (let x = -74; x <= 74; x++) { const r = Math.hypot(x, y), a = Math.atan2(y, x); if (r > 72) continue; const X = 420 + x, Y = 652 + y, ray = r > 30 && r < 60 && Math.cos(a * 12) > .35 - (60 - r) / 60, ringed = Math.abs(r - 64) < 2.2 || Math.abs(r - 27) < 1.6, eye = r < 20; q.put(X, Y, eye || ray || ringed ? AMBER : RR, eye ? .98 - r / 40 : ray ? .78 - r / 170 : ringed ? .7 : .4 - x / 300 + (fbm(X / 6, Y / 6) - .5) * .4 + (r > 68 ? .22 : 0), .35); }
-    const st = (f, d) => terrace(q, { f, d, top: D, face: pale, mat: 'strata', drip: 0, rough: 1, soft: 1, foot: CONFIG.lowest, lift: .02 });
+    const st = (f, d) => terraceSteps(q, { f, d, top: D, face: pale, mat: 'strata', drip: 0, rough: 1, soft: 1, foot: CONFIG.lowest, lift: .02 });
     // a drift of sand under the mouth
-    fall = terrace(q, { f: [[60, 612], [120, 584], [170, 540], [200, 512], [220, 512], [244, 560], [264, 640], [290, 740], [330, 790]], d: 16, top: D, face: ramp('8a4440 b0603f cf8450 e5a868 f3c988 fbe3b0'), mat: 'sand', drip: 0, foot: CONFIG.lowest });
+    fall = yield* terraceSteps(q, { f: [[60, 612], [120, 584], [170, 540], [200, 512], [220, 512], [244, 560], [264, 640], [290, 740], [330, 790]], d: 16, top: D, face: ramp('8a4440 b0603f cf8450 e5a868 f3c988 fbe3b0'), mat: 'sand', drip: 0, foot: CONFIG.lowest });
     // the steps, wide at the top and narrow at the water
-    s1 = st([[-5, 640], [150, 640], [151, 672], [152, 700]], 24); s2 = st([[-5, 694], [214, 694], [215, 720], [216, 750]], 22); s3 = st([[-5, 742], [286, 742], [287, 760], [288, 790]], 20);
-    r1 = st([[646, 700], [647, 672], [648, 630], [725, 630]], 24); r2 = st([[588, 750], [589, 720], [590, 686], [725, 686]], 22); r3 = st([[538, 790], [539, 760], [540, 738], [725, 738]], 20);
+    s1 = yield* st([[-5, 640], [150, 640], [151, 672], [152, 700]], 24); s2 = yield* st([[-5, 694], [214, 694], [215, 720], [216, 750]], 22); s3 = yield* st([[-5, 742], [286, 742], [287, 760], [288, 790]], 20);
+    r1 = yield* st([[646, 700], [647, 672], [648, 630], [725, 630]], 24); r2 = yield* st([[588, 750], [589, 720], [590, 686], [725, 686]], 22); r3 = yield* st([[538, 790], [539, 760], [540, 738], [725, 738]], 20);
     for (const [T0, a, b, x, dir] of [[s1, 640, 694, 118, 1], [s2, 694, 742, 180, 1], [s3, 742, 790, 250, 1], [r1, 630, 686, 682, -1], [r2, 686, 738, 622, -1], [r3, 738, 788, 574, -1]]) for (let i = 0; i < b - a; i++) { const n0 = (i / 6 | 0), xx = x + dir * n0 * 5; for (let k = -15; k <= 15; k++) q.put(xx + k, a + i, worn, i % 6 < 2 ? .92 : .46 - k / 90, .3); for (let k = 16; k < 21; k++) q.dim(xx + k * dir, a + i, .74); }
     for (const [x, y] of [[40, 672], [86, 672], [40, 724], [110, 724], [60, 770], [140, 770], [690, 664], [650, 716], [702, 716], [630, 768], [696, 768]]) for (let j = 0; j < 12; j++) for (let i = -5; i <= 5; i++) { if (j > 8 && Math.abs(i) > 12 - j) continue; q.rgb(x + i, y + 8 - j, Math.abs(i) === 5 || j === 11 ? [90, 38, 50] : [255, 190 - j * 7, 96 - j * 4]); }
-    terrace(q, { f: [[-5, 846], [725, 846]], d: via([[0, 62], [286, 64], [330, 74], [520, 74], [560, 64], [720, 62]]), top: D, face: RR, foot: 846, drip: 0 });
+    yield* terraceSteps(q, { f: [[-5, 846], [725, 846]], d: via([[0, 62], [286, 64], [330, 74], [520, 74], [560, 64], [720, 62]]), top: D, face: RR, foot: 846, drip: 0 });
     // the round court in front of the sun door, raised so that the well is seen above the buttons
-    terrace(q, { f: [[240, 800], [330, 806], [420, 808], [510, 806], [602, 800]], d: 88, top: D, face: pale, mat: 'strata', foot: 846, drip: 0, rough: 2 });
+    yield* terraceSteps(q, { f: [[240, 800], [330, 806], [420, 808], [510, 806], [602, 800]], d: 88, top: D, face: pale, mat: 'strata', foot: 846, drip: 0, rough: 2 });
     for (let k = 0; k < 4; k++) for (let x = 372 - k * 8; x <= 468 + k * 8; x++) for (let j = 0; j < 9; j++) q.put(x, 809 + k * 9 + j, worn, j < 4 ? .9 : .42, .3);
     // the basin: bone dry, cracked mud with a pale line where the water once stood
     const mud = ramp('5c3440 7e4c4a a46c58 c49474 dcb894'), crack = (x, y) => Math.abs(noise(x / 13 + noise(y / 6, 2), y / 6) - .5) < .05 || Math.abs(noise(x / 9 + 40, y / 9 + 7) - .5) < .04; for (let y = 712; y < 786; y++) for (let x = 296; x < 548; x++) { const e = basin(x, y); if (e <= 0) continue; const u = x / 15, v = y / 7, c = cell(u, v, 4); q.put(x, y, e < .07 ? pale : mud, e < .07 ? .3 : .24 + e * .22 + c * 1.5 - (y < 726 ? .1 : 0) - (crack(x, y) ? .34 : 0), .4); }
@@ -188,7 +188,7 @@ LAND.mesa = () => {
       nodes: { ff1: [590, 306] }, links: [Q('w5', 'ff1', [[556, 306]]), Q('ff1', 'w6', [[620, 306], [654, 302]])] },
   ].map(paintedLate);
   calm(p, [[337, 372, 48, 52, .8]]);
-  standOut(p); const way = { tread: ramp('b06a48 d49468 f0be88 fcdcac fff0cc'), worn: [.84, .74, .7] }; layWays(p, n, links, deep, way);
+  yield* standOutSteps(p); const way = { tread: ramp('b06a48 d49468 f0be88 fcdcac fff0cc'), worn: [.84, .74, .7] }; yield* layWaysSteps(p, n, links, deep, way);
   doorstep(p, [[92, 399], [96, 414], [94, 434]], RAMP.dune, RR, { w: 14, r: 10, plain: 1 });
   // ---- the old keeper's kiln: an arch of brick, sealed with clay and a hand print (see h.mystery) ----
   things.push(prop(92, 393, 58, 52, S => {

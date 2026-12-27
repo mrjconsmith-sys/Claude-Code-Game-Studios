@@ -19,7 +19,7 @@ const say = (ok, s) => {
     p.on('pageerror', e => errs.push(e.message));
     if (save) await p.addInitScript(t => localStorage.getItem('mythical-glade') || localStorage.setItem('mythical-glade', t), JSON.stringify({ v: 2, hinted: true, handHint: true, seen: Date.now(), ...save }));
     await p.goto('file://' + dir + '/index.html' + q);
-    await p.waitForFunction(() => window.glade && Object.keys(World.ready).length === 4);
+    await p.waitForFunction(() => window.glade && Object.keys(World.ready).length === 4, null, { timeout: 60000 }); // built in small steps: slow on a busy machine
     return p;
   };
   const pic = (p, n) => out && p.screenshot({ path: path.join(out, n + '.png') });
