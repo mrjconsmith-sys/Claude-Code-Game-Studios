@@ -1,0 +1,13 @@
+// node tools/check.js [folder]  -> plays the game with touches and prints PASS or FAIL lines. About a minute.
+const {chromium}=require('playwright'),path=require('path');const dir=path.resolve(process.argv[2]||'.');
+(async()=>{const b=await chromium.launch();let bad=0;const say=(ok,s)=>{if(!ok)bad++;console.log(ok?'PASS':'FAIL',s)};
+const open=async(w,h)=>{const c=await b.newContext({viewport:{width:w,height:h},hasTouch:true,isMobile:true});const p=await c.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message+' '+(e.stack||'').split('\n')[1]));p.on('console',m=>{if(m.type()==='error'&&!/ERR_|Failed to load/.test(m.text()))p.errs.push(m.text())});const t=Date.now();await p.goto('file://'+dir+'/index.html');await p.waitForFunction(()=>window.glade);p.boot=Date.now()-t;await p.waitForTimeout(3500);return p};
+await Promise.all([[360,640,'forest'],[390,760,'coastal'],[390,844,'alpine'],[430,932,'mesa']].map(async([w,h,id])=>{const p=await open(w,h);
+ say(p.boot<3000,`${id} ${w}x${h} boots in ${p.boot} ms`);
+ const r=await p.evaluate(id=>{glade.jump(id);const h=glade.info().cur;h.mistGone=1;const s=new Set([Object.keys(h.nodes)[0]]);let g=1;while(g){g=0;for(const l of h.links)if(s.has(l[0])!==s.has(l[1])){s.add(l[0]);s.add(l[1]);g=1}}const miss=Object.keys(h.nodes).filter(n=>!s.has(n));const ghost=h.links.flatMap(l=>[l[0],l[1]]).filter(n=>!h.nodes[n]);return{n:Object.keys(h.nodes).length,miss,ghost,bridges:h.links.filter(l=>l[2]==='bridge').length,climbs:h.links.filter(l=>l[2]==='climb').length,flowers:h.things.filter(t=>t.flower).length}},id);
+ say(!r.miss.length&&!r.ghost.length,`${id} places joined: ${r.n} places, ${r.bridges} bridges, ${r.climbs} climbs, unreachable [${r.miss}] unknown [${r.ghost}]`);
+ const ms=await p.evaluate(()=>{glade.stop();glade.hour(22);const i=glade.info(),o=[];for(const y of [CONFIG.highest+60,null,CONFIG.lowest-i.VH-10]){glade.pan(150,y);glade.draw();const t=performance.now();for(let k=0;k<25;k++){glade.step(.033);glade.draw()}document.getElementById('view').getContext('2d').getImageData(0,0,1,1);o.push(+((performance.now()-t)/25).toFixed(1))}return o});
+ say(Math.max(...ms)<12,`${id} ms per frame high/ground/deep ${ms.join(' / ')} (shared machine: rerun alone if near 12)`);
+ const fit=await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('button')].filter(b=>b.offsetParent&&getComputedStyle(b).visibility!=='hidden').every(b=>{const r=b.getBoundingClientRect();return r.width===0||r.height>=43||r.right<0||r.left>innerWidth}));say(fit,`${id} fits the screen, buttons are 44px`);
+ say(!p.errs.length,`${id} no errors ${p.errs.slice(0,3).join(' | ')}`)}));
+await b.close();console.log(bad?`${bad} FAILED`:'ALL PASSED');process.exit(bad?1:0)})()
