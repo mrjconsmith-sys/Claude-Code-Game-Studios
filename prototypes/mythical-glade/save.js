@@ -16,6 +16,8 @@ const Save = {
       mist: {}, // habitat -> 1: the mist over its ruin is gone (the first version kept only this)
       open: {}, // habitat -> { region id: 1 }
       ruin: {},
+      changed: {}, // habitat -> 1: the player has been shown what the ruin opened
+      pairs: {}, // stones that work together, once found
       rest: {},
       bag: { ...CONFIG.startBag },
       relic: {},

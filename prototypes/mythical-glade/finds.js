@@ -367,10 +367,11 @@
     };
     if (FOODS[k]) {
       const b = Critters.herd(h.id).filter(b => !b.wild && !b.gone && Math.hypot(b.x - x, b.y - 9 - y) < 20)[0];
-      if (b) return feed(b, item);
+      // a friend who is full lets it fall to the ground when a visitor is about, who may be hungry
+      if (b && !(Critters.full(b.d) && Critters.herd(h.id).some(o => o.wild))) return feed(b, item);
       const q = World.nearest(h, x, y);
       if (!q) return false;
-      (h.drops = h.drops || []).push({ food: k, x: q.x, y: q.y, fall: Math.min(60, Math.max(0, q.y - y)) });
+      (h.drops = h.drops || []).push({ food: k, x: q.x, y: q.y, since: G.clock, fall: Math.min(60, Math.max(0, q.y - y)) });
       return use();
     }
     const q = World.nearest(h, x, y);
@@ -423,8 +424,9 @@
     if (!l || !l.length || b.act === 'work' || (!b.wild && Critters.full(b.d))) return false;
     if ((b.smellIn = (b.smellIn || 0) - 1) > 0) return false;
     b.smellIn = 12;
-    const near = l
-      .filter(f => !f.by || f.by === b)
+    const guest = !b.wild && Critters.herd(h.id).some(o => o.wild),
+      near = l
+      .filter(f => (!f.by || f.by === b) && !(guest && G.clock - f.since < CONFIG.wild.firstBite))
       .map(f => [f, Math.hypot(f.x - b.x, f.y - b.y)])
       .sort((p, q) => p[1] - q[1])[0];
     if (!near) return false;
@@ -491,11 +493,14 @@
   let clock = 0;
   function update(h, dt) {
     for (const r of h.regions) if (r.gone > 0 && r.gone < 1) r.gone = Math.min(1, r.gone + dt * 0.27);
+    World.fade(h, dt);
     for (const f of h.drops || []) f.fall *= 0.8;
     if ((clock += dt) < 1) return;
     clock = 0;
     grow(h);
     events(h);
+    Pairs.update(h);
+    World.changes(h);
   }
 
   // ---- pictures ----

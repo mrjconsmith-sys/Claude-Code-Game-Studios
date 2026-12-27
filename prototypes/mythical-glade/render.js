@@ -78,8 +78,8 @@
     }
     return g;
   }
-  function flowerOpen(kind, hour) {
-    if (Finds.event(G.cur.id) === 'bloom') return 1;
+  function flowerOpen(kind, hour, q) {
+    if (Finds.event(G.cur.id) === 'bloom' || (q && Pairs.near(G.cur, q.x, q.y, 'bloom+calm'))) return 1;
     const c = CONFIG.dayFlowers,
       early = G.cur.id === 'mesa' && G.save.ruin.mesa ? 2.5 : 0;
     const d = off => smooth(c.open[0], c.open[1], hour) * (1 - smooth(c.close[0] - off, c.close[1] - off, hour));
@@ -436,7 +436,17 @@
     if (G.held) o.push([G.held.x + gx, G.held.y + oy, 40, N * 0.8]);
     return o;
   }
+  // What a restored ruin brought fades in when the player first sees it.
   function stand(a, q, t, gx, oy, L) {
+    const k = q.late ? G.cur.fadeIn : 1;
+    if (k <= 0) return;
+    if (k >= 1) return standing(a, q, t, gx, oy, L);
+    a.save();
+    a.globalAlpha = k;
+    standing(a, q, t, gx, oy, L);
+    a.restore();
+  }
+  function standing(a, q, t, gx, oy, L) {
     if (q.y + oy < 0 || q.y - q.h + oy > G.VH) return;
     if (q.dressed !== Style.name) World.dressed(q, G.cur.id);
     q.shake *= 0.93;
@@ -571,10 +581,10 @@
     c.restore();
   }
   // How open a flower really is, whatever hour the view shows.
-  const openNow = q => (q.deep ? 1 : flowerOpen(q.flower, G.hour()));
+  const openNow = q => (q.deep ? 1 : flowerOpen(q.flower, G.hour(), q));
   const resting = q => (G.save.rest[q.key] || 0) > G.now();
   function flowerDraw(a, q, x, y, L) {
-    let o = q.deep ? 1 : flowerOpen(q.flower, L.hour);
+    let o = q.deep ? 1 : flowerOpen(q.flower, L.hour, q);
     if (resting(q)) o = Math.min(o, 0.45);
     q.open = o;
     if (q.spin > 0) {
@@ -597,7 +607,8 @@
     for (const q of h.things) {
       const cx = q.x + gx;
       if (cx < -110 - q.w / 2 || cx > G.VW + 110 + q.w / 2 || q.y + oy < -40 || q.y - q.h + oy > G.VH + 40) continue;
-      const hid = 1 - veiled(h, q.x, q.y - 8),
+      if (q.late && h.fadeIn <= 0) continue;
+      const hid = (1 - veiled(h, q.x, q.y - 8)) * (q.late ? h.fadeIn : 1),
         str = q.deep ? Math.max(0.8, str0) : str0,
         pulse = 0.82 + 0.18 * Math.sin(t * 1.3 + q.ph), // the picture exists: stand() came first, except for lights with no body
         x = Math.round(q.x - q.w / 2 + gx),
@@ -660,6 +671,7 @@
         ctx.globalCompositeOperation = 'source-over';
       }
     }
+    Pairs.draw(ctx, h, t, gx, oy, halo);
     for (const c of crowd) c.glow(ctx, gx, oy, c.deep ? Math.max(0.7, str0) : N);
     // fireflies
     const ff = clamp(N * 1.2 - 0.1 + (h.id === 'forest' && G.save.ruin.forest ? 0.85 : 0));

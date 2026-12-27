@@ -1,8 +1,8 @@
 // Mesa: Emberstone Canyon. One broad wall with a long shelf, a great round hollow (the Drum) you walk through, an old town in an alcove and a green oasis high in the red.
 LAND.mesa = () => {
   const p = new Paint(W, CRUST + 12 - LAND_TOP, 0, LAND_TOP), lit = litPaint(p), D = RAMP.dune, RR = RAMP.red, CA = RAMP.cactus, GO = RAMP.gold;
-  const plum = ramp('3a1a38 5a2944 7f3d4e a85d56 cf8a68 eebd8c'), pale = ramp('7c4a4c a8695a cd8f6a e6b684 f6d9a8 fff0cc'), worn = ramp('b87850 d09868 e8bc88 f8dcac fdeccb');
-  const paint = (x, y) => { const t = y + (noise(x / 60, 3) - .5) * 12 - x * .03, k = ((t % 118) + 118) % 118; return k < 11 ? pale : k > 58 && k < 74 ? plum : k > 88 && k < 92 ? pale : null; }; // bands of colour that run through the whole canyon
+  const plum = ramp('3a1a38 5a2944 7f3d4e a85d56 cf8a68 eebd8c'), pale = ramp('7c4a4c a8695a cd8f6a e6b684 f6d9a8 fff0cc'), rose = ramp('6a3242 93473f bb6349 d98459 eba772 f4c48e'), worn = ramp('b87850 d09868 e8bc88 f8dcac fdeccb');
+  const paint = (x, y) => { const t = y + (noise(x / 60, 3) - .5) * 12 - x * .03, k = ((t % 118) + 118) % 118; const thin = fbm(x / 44 + 5, t / 30); return k < 4 + thin * 9 && thin > .42 ? rose : k > 58 && k < 74 ? plum : k > 88 && k < 91 && thin > .52 ? rose : null; }; // bands of colour that run through the whole canyon
   const land = (f, d, o) => terrace(p, { f, d, top: D, face: RR, mat: 'strata', drip: 0, bands: paint, path: worn, rough: 4, ...o });
   const tufts = (T0, n) => { for (let i = 0; i < n; i++) { const x = rr(Math.max(0, T0.x0) + 10, Math.min(W, T0.x1) - 10); p.tuft(x, T0.y(x, rr(.05, .3)), rr(3, 7), pick([GO, CA, GO]), .42); } };
   reseed(4001);
@@ -81,7 +81,8 @@ LAND.mesa = () => {
   // ---- the Buried Stepwell ----
   const wl = ramp('2a1230 4c1f3c 7c3442 b45a48 e89458'), glint = (q, x, y, c) => q.rgb(x, y, c);
   let s1, s2, s3, r1, r2, r3, fall;
-  const deep = { seed: 72, gap: 214, gapW: 34, roof: [[0, 556], [120, 550], [260, 552], [420, 532], [560, 548], [720, 556]], glow: [420, 660, 260, 180], mat: 'strata', crust: RR, wall: wl, lip: D, pool: [420, 798, 74, 14], drips: 22, build(q, roof) {
+  const basin = (x, y) => 1 - Math.hypot((x - 420) / 122, (y - 802) / 32) + (noise(x / 14, y / 7) - .5) * .12;
+  const deep = { seed: 72, gap: 214, gapW: 34, roof: [[0, 556], [120, 550], [260, 552], [420, 532], [560, 548], [720, 556]], glow: [420, 660, 260, 180], mat: 'strata', crust: RR, wall: wl, lip: D, pool: [420, -4000, 1, 1], drips: 22, build(q, roof) {
     reseed(111);
     // columns and the great sun door in the back wall
     for (const x of [262, 316, 524, 578, 660]) for (let y = 540; y < 776; y++) for (let k = -11; k <= 11; k++) { const u = k / 11; if (y < roof(x + k) - 2) continue; q.put(x + k, y, hazed(RR, '#4c1f3c', .3), .66 - (u + 1) * .22 - (y % 26 < 2 ? .22 : 0) + (Math.abs(k) % 5 === 2 ? -.1 : 0) + (fbm(k / 4, y / 7) - .5) * .3 - (y > 700 ? .1 : 0), .5); }
@@ -95,9 +96,12 @@ LAND.mesa = () => {
     for (const [T0, a, b, x, dir] of [[s1, 640, 694, 118, 1], [s2, 694, 742, 180, 1], [s3, 742, 790, 250, 1], [r1, 630, 686, 682, -1], [r2, 686, 738, 622, -1], [r3, 738, 788, 574, -1]]) for (let i = 0; i < b - a; i++) { const n0 = (i / 6 | 0), xx = x + dir * n0 * 5; for (let k = -15; k <= 15; k++) q.put(xx + k, a + i, worn, i % 6 < 2 ? .92 : .46 - k / 90, .3); for (let k = 16; k < 21; k++) q.dim(xx + k * dir, a + i, .74); }
     for (const [x, y] of [[40, 672], [86, 672], [40, 724], [110, 724], [60, 770], [140, 770], [690, 664], [650, 716], [702, 716], [630, 768], [696, 768]]) for (let j = 0; j < 12; j++) for (let i = -5; i <= 5; i++) { if (j > 8 && Math.abs(i) > 12 - j) continue; q.rgb(x + i, y + 8 - j, Math.abs(i) === 5 || j === 11 ? [90, 38, 50] : [255, 190 - j * 7, 96 - j * 4]); }
     terrace(q, { f: [[-5, 846], [725, 846]], d: via([[0, 62], [286, 64], [330, 74], [520, 74], [560, 64], [720, 62]]), top: D, face: RR, foot: 846, drip: 0 });
-    pool(q, 420, 798, 74, 14, ramp('0f6478 1fa39c 6edcc0 d8f8dc'), pale);
+    // the basin: bone dry, cracked mud with a pale line where the water once stood
+    const mud = ramp('5c3440 7e4c4a a46c58 c49474 dcb894'), crack = (x, y) => Math.abs(noise(x / 13 + noise(y / 6, 2), y / 6) - .5) < .05 || Math.abs(noise(x / 9 + 40, y / 9 + 7) - .5) < .04; for (let y = 766; y < 840; y++) for (let x = 296; x < 548; x++) { const e = basin(x, y); if (e <= 0) continue; const u = x / 15, v = y / 7, c = cell(u, v, 4); q.put(x, y, e < .07 ? pale : mud, e < .07 ? .3 : .24 + e * .22 + c * 1.5 - (y < 780 ? .1 : 0) - (crack(x, y) ? .34 : 0), .4); }
+    for (let k = 0; k < 6; k++) for (let x = 294; x < 544; x += 1) if (noise(x / 5, k) > .45) q.dim(x, 744 + k * .3, .8);
+    q.rock(362, 806, 13, 6, RR); q.rock(470, 816, 17, 8, RR);
   } };
-  things.push(...under(T.crystals(24, 636, AMBER, RAMP.violet, '#ff9a5a'), T.crystals(700, 624, AMBER, AMBER, '#ff9a5a'), T.crystals(18, 738, RAMP.violet, AMBER, '#c89aff'), T.crystals(706, 734, RAMP.violet, AMBER, '#c89aff'), T.crystals(330, 790, AMBER, RAMP.violet, '#ff9a5a'), T.tuft(312, 802, 12, CA), T.tuft(516, 804, 12, CA), T.tuft(346, 812, 9, CA), T.bush(560, 806, CA, .8), T.rock(120, 800, 44, 24, RR), T.rock(662, 804, 38, 20, RR), hoodoo(224, 794, 34, 6), lamp(420, 652, 90, '#ffb765'), lamp(420, 790, 66, '#6ff2d8'), T.tuft(90, 596, 9, GO)));
+  things.push(...under(T.crystals(24, 636, AMBER, RAMP.violet, '#ff9a5a'), T.crystals(700, 624, AMBER, AMBER, '#ff9a5a'), T.crystals(18, 738, RAMP.violet, AMBER, '#c89aff'), T.crystals(706, 734, RAMP.violet, AMBER, '#c89aff'), T.crystals(330, 790, AMBER, RAMP.violet, '#ff9a5a'), T.tuft(292, 806, 10, GO), T.tuft(552, 804, 10, GO), T.rock(120, 800, 44, 24, RR), T.rock(662, 804, 38, 20, RR), hoodoo(224, 794, 34, 6), lamp(420, 652, 90, '#ffb765'), T.tuft(90, 596, 9, GO)));
 
   const Q = (a, b, pts, kind) => [a, b, kind, { pts }];
   const n = {
@@ -116,7 +120,27 @@ LAND.mesa = () => {
     Q('c3', 'w2', [[462, 42], ...j2.slice(0, -1)]), Q('w0', 'w2', along(W2, 446, 552, .6)), Q('w2', 'w3', along(W2, 552, 690, .7)), Q('w2', 'w4', [[580, 188], [604, 176]]), Q('w4', 'w1', [[646, 140], [650, 90], [700, 60], [704, 0], [690, -50]], 'climb'), Q('w5', 'w6', along(W3, 540, 680, .7)), Q('w5', 'g5', [[510, 326], [482, 352], [460, 384], [464, 420]]), Q('w6', 'g6', [[704, 310], [690, 360], [650, 420]]), Q('w3', 'w6', [[716, 200], [714, 250]], 'climb'),
     Q('hole', 'd1', [[190, 522], [160, 548]]), Q('d1', 'd2', [[80, 604]]), Q('d2', 'd3', [[116, 636], [140, 666], [150, 684], [100, 686]]), Q('d3', 'd4', [[170, 688], [196, 714], [212, 732], [170, 736]]), Q('d4', 'd5', [[240, 736], [262, 756], [280, 778]]), Q('d5', 'd6', [[340, 776], [420, 774], [470, 778]]), Q('d6', 'd7', [[546, 778], [566, 754], [580, 734]]), Q('d7', 'd8', [[606, 728], [620, 696], [640, 680]]), Q('d8', 'd9', [[660, 676], [676, 640]]),
   ];
-  return { ground: p, things, deep, nodes: n, links, spots: [
+  const WA = ramp('0c4a68 14788a 2aa8a4 70dcc4 dcfbe4'), lotus = ramp('8c2458 c23c74 e8708e ffa8a8 ffe0c8'), blueL = ramp('3c3a98 5c5cc8 8a90ea bcc8fc f0f4ff');
+  const after = {
+    id: 'full-well', pool: [420, 800, 118, 32], name: 'The Flowering Well', says: 'Water climbs the old steps, and flowers open across it.', x: 420, y: 740,
+    overlay: { x: 286, y: 752, w: 268, h: 88, z: -3000, deep: true, paint: () => {
+      const q = new Paint(268, 88, 286, 752); reseed(4777);
+      for (let y = 752; y < 840; y++) for (let x = 286; x < 554; x++) { const e = 1.06 - Math.hypot((x - 420) / 128, (y - 799) / 38) + (noise(x / 14, y / 7) - .5) * .08; if (e <= 0) continue; const sun = Math.exp(-(((x - 420) / 40) ** 2)) * .22; q.put(x, y, e < .05 ? CA : e < .08 ? pale : WA, e < .05 ? .6 : e < .08 ? .9 : .3 + (1 - Math.min(1, e * 1.4)) * .3 + sun + (noise(x / 20, y / 2.4) - .5) * .42, .5); }
+      // stones that carry the old way across, and the round stage in the middle
+      const slab = (x, y, w, h) => { for (let j = -h; j <= h + 5; j++) for (let i = -w; i <= w; i++) { const e = Math.sqrt(1 - (i / w) ** 2) * h; if (j < -e || j > e + 5) continue; q.put(x + i, y + j, j > e ? RR : pale, j > e ? .4 - i / w * .2 : .74 + (fbm((x + i) / 5, (y + j) / 3) - .5) * .4, .3); } };
+      for (const x of [312, 342, 376, 412, 446, 478, 510]) slab(x, 780 + Math.sin(x) * 1.5, 13, 4); slab(420, 812, 34, 9); slab(420, 797, 9, 3);
+      for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; q.put(420 + Math.cos(a) * 25, 812 + Math.sin(a) * 6, AMBER, .9); }
+      for (let i = 0; i < 46; i++) { const a = rr(0, 6.283), x = 420 + Math.cos(a) * 126, y = 800 + Math.sin(a) * 37; q.tuft(x, y + 3, rr(4, 10), CA, .5); }
+      return q;
+    } },
+    things: under(waterfall(508, 546, 772, 5, 10, { ramp: '1a8f94 3cc0ac 8fe8cc f0fff0', z: 700 }), waterfall(334, 604, 768, 4, 8, { ramp: '1a8f94 3cc0ac 8fe8cc f0fff0', z: 701 }), twinkle(420, 800, 120, 32, { n: 34 }),
+      lily(362, 808, 1.1, lotus, '#ff9fc0'), lily(478, 806, 1.1, blueL, '#a8b8ff'), lily(330, 798, .8, blueL, '#a8b8ff'), lily(512, 800, .85, lotus, '#ff9fc0'), lily(392, 832, 1.2, lotus, '#ff9fc0'), lily(456, 832, .95, lotus, '#ff9fc0'),
+      T.tuft(300, 800, 15, CA), T.tuft(544, 800, 15, CA), T.bush(562, 806, RAMP.bloom, .8), T.fern(282, 808, 14), lamp(420, 796, 96, '#6ff2d8')),
+    spots: [['dusklamp', 270, 812, 812, 1], ['dusklamp', 566, 818, 818, 1]],
+    nodes: { x1: [420, 808] },
+    links: [Q('d5', 'x1', [[342, 778], [376, 780], [412, 782], [420, 794]]), Q('x1', 'd6', [[446, 782], [478, 782]])],
+  };
+  return { after, ground: p, things, deep, nodes: n, links, spots: [
     ['emberpoppy', 146, 430], ['dusklamp', 128, 474], ['emberpoppy', 214, 462], ['dusklamp', 196, 422], ['emberpoppy', 330, 474], ['dusklamp', 262, 482], ['emberpoppy', ...pt(L5, 60, .85)], ['dusklamp', ...pt(L5, 124, .8)], ['emberpoppy', ...pt(LR, 104, .85)], ['dusklamp', ...pt(LR, 180, .8)], ['emberpoppy', 90, 482], ['dusklamp', 360, 430], ['emberpoppy', ...pt(LR, 290, .85)],
     ['dusklamp', ...pt(OA, 140, .8)], ['emberpoppy', ...pt(OA, 40, .9)], ['dusklamp', ...pt(NL, 110, .8)], ['emberpoppy', ...pt(RM, 130, .7)], ['dusklamp', ...pt(RM, 268, .8)], ['emberpoppy', ...pt(LS, 400, .8)], ['dusklamp', ...pt(LS, 312, .8)], ['emberpoppy', ...pt(W2, 600, .85)], ['dusklamp', ...pt(W3, 630, .85)], ['emberpoppy', ...pt(W1, 690, .85)], ['emberpoppy', 510, 480], ['dusklamp', 690, 456],
     ['dusklamp', 100, 634, 634, 1], ['dusklamp', 44, 738, 738, 1], ['dusklamp', 180, 800, 800, 1], ['dusklamp', 662, 682, 682, 1], ['dusklamp', 600, 792, 792, 1]],

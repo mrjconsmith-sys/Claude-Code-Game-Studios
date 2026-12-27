@@ -111,7 +111,31 @@ LAND.alpine = () => {
     Q('p5', 'p3', q1.slice(1, -1).reverse()), Q('p3', 'p4', along(P2, 468, 690, .92)), Q('p4', 'p2', q2.slice(1, -1).reverse()), Q('p2', 'p1', along(P3, 620, 470, .92)), Q('p1', 'g5', [[430, 326], [412, 360], [414, 420]]), Q('p2', 'g6', [[680, 320], [686, 370], [668, 430]]),
     Q('hole', 'd1', [[186, 520], [164, 542]]), Q('d1', 'd2', [[116, 582], [80, 606]]), Q('d2', 'd3', [[60, 648], [100, 668]]), Q('d3', 'd4', [[180, 716], [210, 750]]), Q('d4', 'd5', [[300, 778], [370, 780]]), Q('d5', 'd6', [[444, 774]]), Q('d5', 'd7', [[500, 792], [560, 794]]), Q('d7', 'd9', [[656, 760], [664, 690], [680, 646]]), Q('d9', 'd8', [[650, 630], [610, 606], [570, 594]]), Q('d8', 'd5', [[470, 598], [412, 624], [370, 680], [380, 750]], 'climb'),
   ];
-  return { ground: p, things, deep, nodes: n, links, spots: [
+  // a sleeping tree by the frozen pool: bare until the Aurora Stone warms the ground
+  const bare = (q, c, b, r) => { q.trunk(c, b, 34, 4.5, 2.5, r, { bend: 3 }); for (const [a, L] of [[-2.5, 26], [-2.05, 30], [-1.55, 34], [-1.1, 30], [-.65, 26]]) { const X = c + 2 + Math.cos(a) * L, Y = b - 26 + Math.sin(a) * L; q.limb(c + 2, b - 26, X, Y, 1.8, .7, r, 3); q.limb((c + X) / 2, b - 26 + Math.sin(a) * L * .5, X + Math.cos(a) * 3 - 6, Y + 6, 1, .5, r); } };
+  things.push(thing(256, 408, 84, 72, (q, c, b) => { bare(q, c, b, RAMP.slate); for (let i = 0; i < 80; i++) { const x = rr(c - 32, c + 36), y = rr(b - 66, b - 26); if (q.has(x, y) && !q.has(x, y - 1)) q.put(x, y, N, 1); } }, { tap: 'snow' }));
+  const moss = ramp('2f5a4a 4a7f52 72a55c a6c86e dcea9c'), warmth = (x, y) => 1.62 - Math.hypot((x - 318) / 84, (y - 415) / 25) + (fbm(x / 13, y / 7) - .5) * .7;
+  const after = {
+    id: 'thaw-spring', name: 'The Waking Spring', says: 'The ice sighs and melts. Warm water rises and the banks turn green.', x: 318, y: 404,
+    water: [[318, 415, 80, 18]],
+    overlay: { x: 186, y: 366, w: 264, h: 104, z: -3000, paint: () => {
+      const q = new Paint(264, 104, 186, 366); reseed(3777);
+      for (let y = 366; y < 470; y++) for (let x = 186; x < 450; x++) { const w = warmth(x, y); if (w <= 0 || y < lip(x) + 5) continue; q.put(x, y, w < .1 ? packed : moss, w < .1 ? .8 : .42 + (fbm(x / 17, y / 6) - .5) * .7 + (y < 415 ? .06 : -.04), .5); }
+      for (let i = 0; i < 520; i++) { const x = rr(190, 446), y = rr(382, 466); if (warmth(x, y) > .12 && q.has(x, y)) q.blade(x, y, rr(3, 7), moss, rr(.35, .7), rr(-2, 2)); }
+      pool(q, 318, 415, 80, 18, ramp('0f6f8c 1f9aa8 4fc8bc 9cecd8 ecfff4'), cream);
+      for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283; q.rock(318 + Math.cos(a) * 84, 419 + Math.sin(a) * 20, rr(9, 19), rr(5, 10), i % 3 ? cream : RAMP.slate, { cap: i % 2 ? moss : null }); }
+      for (const [x, y, w] of [[262, 410, 15], [288, 417, 16], [318, 413, 26], [348, 419, 16], [374, 414, 14]]) { for (let k = 0; k < 4; k++) for (let i = -w * .6; i < w * .6; i++) q.put(x + i, y + 3 + k, cream, .25); q.rock(x, y + 4, w, 7, cream, { cap: x === 318 ? moss : null }); }
+      for (let i = 0; i < 110; i++) { const x = rr(196, 440), y = rr(384, 464); if (warmth(x, y) > .2 && Math.hypot((x - 318) / 92, (y - 416) / 24) > 1) q.flower(x, y, rr(4, 7), pick([[255, 190, 200], [255, 226, 130], [190, 170, 250]])); }
+      return q;
+    } },
+    things: [thing(256, 408.5, 96, 86, (q, c, b) => { const bl = ramp('b0607c d98a9c f4b4bc ffdcd8 fff6ee'); bare(q, c, b, RAMP.bark); for (const [x, y, a, e] of [[-20, -44, 16, 10], [22, -46, 16, 10], [0, -58, 20, 12], [-6, -44, 13, 8], [12, -40, 11, 7]]) q.foliage(c + x + 2, b + y, a, e, bl, { clump: 5 }); }, { sway: 1, tap: 'leaves', leaf: '#ffc8d0', glow: shine((a, g) => a > 250 && g > 215), halo: [0, -46, 40, '#ffc0d0'] }),
+      waterfall(384, 284, 404, 6, 10, { ramp: '57d0c0 a8f0dc d8fff0 ffffff', z: -78 }), steam(300, 412, 60, 60, { z: 426 }), steam(350, 414, 40, 46, { z: 428 }), twinkle(318, 415, 78, 16, { n: 24, z: -2900 }), lamp(318, 412, 86, '#8ff0e0'),
+      T.bush(404, 404, moss, .8), T.fern(228, 428, 13), T.fern(396, 446, 14), T.tuft(276, 446, 10, moss)],
+    spots: [['snowcup', 212, 420], ['frostlily', 420, 420], ['snowcup', 340, 450], ['frostlily', 292, 454]],
+    nodes: { x1: [318, 410], x2: [330, 388], x3: [306, 448] },
+    links: [Q('g3', 'x1', [[240, 408], [262, 406], [288, 413]]), Q('g3', 'x2', [[258, 394], [294, 388]]), Q('x1', 'g5', [[348, 415], [374, 410], [402, 424]]), Q('g4', 'x3', [[262, 466]]), Q('x3', 'g5', [[350, 448], [390, 454]])],
+  };
+  return { after, ground: p, things, deep, nodes: n, links, spots: [
     ['snowcup', 112, 430], ['frostlily', 164, 440], ['snowcup', 250, 448], ['frostlily', 98, 478], ['snowcup', 340, 452], ['frostlily', 376, 484], ['snowcup', ...pt(S4, 50, .8)], ['frostlily', ...pt(S3, 80, .85)], ['snowcup', ...pt(I3, 300, .7)], ['frostlily', ...pt(I2, 236, .7)], ['snowcup', ...pt(S3, 10, .8)], ['snowcup', 218, 452], ['frostlily', ...pt(S4, 124, .8)],
     ['frostlily', ...pt(S2, 62, .8)], ['snowcup', ...pt(S1, 70, .8)], ['frostlily', ...pt(S1, 256, .7)], ['snowcup', ...pt(I1, 330, .7)], ['frostlily', 190, -232], ['frostlily', ...pt(G, 530, .85)], ['snowcup', ...pt(P1, 610, .95)], ['frostlily', ...pt(P2, 580, .9)], ['snowcup', ...pt(P3, 510, .95)], ['snowcup', 510, 456], ['frostlily', 670, 460],
     ['frostlily', 90, 670, 670, 1], ['frostlily', 180, 786, 786, 1], ['frostlily', 560, 594, 594, 1], ['frostlily', 550, 768, 768, 1], ['frostlily', 640, 792, 792, 1]],

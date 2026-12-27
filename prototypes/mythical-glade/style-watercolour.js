@@ -69,7 +69,7 @@
   }
 
   const KINDS = {
-    ground: { fine: 1, broad: 4, hue: 3, warp: 2.4, load: 0.92, lift: 0.045, sober: 0.8 },
+    ground: { gap: 1, fine: 1, broad: 4, hue: 3, warp: 2.4, load: 0.92, lift: 0.045, sober: 0.8 },
     deep: { fine: 1, broad: 5, hue: 4, warp: 2.4, load: 0.72, lift: 0.08, sober: 0.3 },
     far: { res: 1, fine: 2, broad: 5, hue: 6, warp: 3, load: 0.42, lift: 0.1, sober: 0 },
     mid: { res: 1, fine: 1, broad: 4, hue: 5, warp: 2.6, load: 0.6, lift: 0.05, sober: 0 },

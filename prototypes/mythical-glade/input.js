@@ -88,7 +88,7 @@
     if (Render.openNow(q) < 0.7) return UI.say(F.by === 'day' ? `${F.name} is asleep. It opens with the sun.` : `${F.name} is asleep. It opens after dark.`);
     q.spin = 1.05;
     s.rest[q.key] = G.now() + Finds.flowerRest(G.cur, q) * 1000 + 1000;
-    s.light++;
+    s.light += 1 + (Pairs.near(G.cur, q.x, q.y, 'bloom+food') ? CONFIG.pair.extraLight : 0);
     const w = (s.wakes[G.cur.id] = s.wakes[G.cur.id] || {});
     w[F.by] = (w[F.by] || 0) + 1;
     UI.hint(false);

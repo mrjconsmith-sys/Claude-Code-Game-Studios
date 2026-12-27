@@ -47,7 +47,7 @@
   }
   function hint(on) {
     if (!on) G.save.hinted = true;
-    else $('hint').textContent = G.save.beasts.length || G.save.eggs.length ? 'Drag to look around.' : 'Tap the rustling leaves.';
+    else $('hint').textContent = G.save.beasts.length || G.save.eggs.length ? 'Drag to look around.' : Goals.now().text + '.';
     $('hint').classList.toggle('on', on);
   }
   let nudges = 0;
@@ -558,6 +558,7 @@
     nudge,
     hud,
     closeSheet,
+    busy: () => !!open, // a panel is open
     card,
     wildCard,
     nameSheet,

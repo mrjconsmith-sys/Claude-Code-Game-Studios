@@ -20,7 +20,7 @@ const Goals = {
     if (ready) return on('An egg is ready. Tap it.', ready.hab, ready.x, ready.y);
     if (!s.beasts.length && !s.eggs.length) {
       const f = World.ready.forest && World.ready.forest.finds.find(f => f.kind === 'heap');
-      if (f) return on('Tap the rustling leaves', 'forest', f.x, f.y);
+      if (f) return on(id === 'forest' ? 'Tap the rustling leaves' : `Something rustles in ${G.placeName('forest')}`, 'forest', f.x, f.y);
     }
     const wrong = eggs.find(e => Eggs.feels(e) !== 'right');
     if (wrong) return on(Eggs.feels(wrong) === 'cold' ? 'The egg is cold. Warm it.' : 'The egg is too warm. Cool it.', id, wrong.x, wrong.y);

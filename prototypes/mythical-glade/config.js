@@ -83,7 +83,7 @@ Object.assign(CONFIG, {
   },
   dig: { from: 80, start: 1.4, most: 2.2, regain: .3 }, // a burrower on a way longer than from goes under once it was seen for a while; regain: seconds under earned per second in sight
   wish: { minutes: 3, lasts: 60, bond: 6, light: 2 },            // now and then one friend wishes for something
-  wild: { trust: 2, lookEvery: 6 },    // meals before a wild creature stays
+  wild: { trust: 2, lookEvery: 6, firstBite: 12 },    // meals before a wild creature stays; seconds that friends leave food on the ground to a visitor
   egg: {
     minutes: 1.5,           // comfortable minutes until it is ready
     band: .13,              // how near the wanted warmth counts as right
@@ -105,6 +105,8 @@ Object.assign(CONFIG, {
   relicPieces: 3,
   leadDistance: 90,         // how close to a mist you must set a friend down for it to lead the way
   totem: { reach: 95, flowerRest: .4 },
+  pair: { within: 70, reach: 62, eggSpeed: 1.5, extraLight: 1, gather: 1.6 }, // two stones this near each other do a third thing; gather: how much friends like to sit by its fire
+  change: { delay: 5.5, delayLoaded: 2.5, fade: 2.6, stay: 6 },   // a new place after a ruin: seconds before the view goes there, to fade in, and that a friend stays to look
   event: { every: 6, lasts: 1.6, chance: .75 },       // minutes: rain, falling stars, a bloom
   away: { from: 10, most: 720, giftEvery: 45, gifts: 3 }, // minutes
   startBag: { berry: 2 },

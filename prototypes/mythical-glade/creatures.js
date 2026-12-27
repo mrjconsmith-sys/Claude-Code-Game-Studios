@@ -119,6 +119,7 @@
       look: 0.25 * (t.look || 1),
       nap: 0.1 * (t.nap || 1),
       rain: rain && b.sp.rain === 'love' ? 5 : 0,
+      fire: b.wild || !Pairs.active(h).some(p => p.key === 'food+warm') ? 0 : CONFIG.pair.gather,
     };
     if (b.wild || (t.shy && levelOf(b.d) < 2)) w.greet = w.play = w.sit = 0;
     if (b.wild) w.own = w.look = 0;
@@ -222,6 +223,17 @@
       );
     },
     nap: b => rest(b, 'sleep', span(C().nap), 'sleep'),
+    fire: (b, h) => {
+      const p = Pairs.active(h).find(p => p.key === 'food+warm'),
+        to = p && World.nearest(h, p.x + (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random() * 16), p.y);
+      return (
+        to &&
+        go(b, h, to, 'visit', () => {
+          rest(b, 'sit', 9, 'idle');
+          b.face = p.x < b.x ? -1 : 1;
+        })
+      );
+    },
     rain: b => {
       rest(b, 'rain', 5, 'happy');
       offer(b, 'rain', 'rain');
@@ -353,7 +365,7 @@
       b.legOn = b.leg;
       b.s = leg.a;
     }
-    let v = b.sp.speed * b.tr.speed * (stageOf(b.d) === 'baby' ? 0.85 : 1) * (b.act === 'chase' || b.act === 'flee' || b.act === 'food' ? 1.6 : 1),
+    let v = b.sp.speed * b.tr.speed * (stageOf(b.d) === 'baby' ? 0.85 : 1) * (b.act === 'chase' || b.act === 'flee' || b.act === 'food' || b.act === 'see' ? 1.6 : 1),
       hop = 0;
     if (b.far) b.under = b.under ? b.air > 0 : b.air > CONFIG.dig.start;
     if (p.kind === 'burrow') {
@@ -705,6 +717,24 @@
     b.act = 'pause';
     return false;
   }
+  // Someone walks over to look at a place that was not there before: an awake friend first, else whoever is about.
+  function goSee(h, x, y) {
+    const rank = b => (b.wild ? 2 : 0) + (b.act === 'sleep' ? 1 : 0),
+      l = herd(h.id)
+        .filter(b => !b.work && !b.gone && b.act !== 'eat' && !(G.held && G.held.beast === b))
+        .sort((a, b) => rank(a) - rank(b) || Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)),
+      q = World.nearest(h, x, y);
+    if (!q) return null;
+    for (const b of l) {
+      b.stir = Math.max(b.stir || 0, 40);
+      const there = () => {
+        rest(b, 'look', CONFIG.change.stay, 'happy');
+        bubble(b, 'heart', 4);
+      };
+      if (go(b, h, q, 'see', there)) return b;
+    }
+    return null;
+  }
   function working(b) {
     const a = b.sp.able,
       w = b.work,
@@ -875,6 +905,7 @@
         sit: n ? `is keeping ${n} company` : 'is sitting still',
         eat: 'is eating',
         food: 'smells food',
+        see: 'is off to see the new place',
         bed: 'is off to bed',
         look: 'is staring at something',
         chase: 'is chasing a friend',
@@ -1001,6 +1032,7 @@
     full,
     errand,
     helper,
+    goSee,
     finishAll,
     setDown,
     flowerWoken,

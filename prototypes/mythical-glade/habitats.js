@@ -120,6 +120,19 @@ const T = { // small standing things shared by the habitats
   crystals: (x, y, r, c2, halo) => thing(x, y, 48, 46, (p, c, b) => { p.crystal(c - 8, b, 22, 4, -.2, c2); p.crystal(c + 10, b, 18, 4, .3, r); p.crystal(c, b, 36, 6, .03, r); p.crystal(c + 5, b, 13, 3.5, .1, c2); }, { tap: 'crystal', glow: shine((a, g, b) => b > 170), halo: [0, -18, 26, halo] }),
   pine: (x, y, h, w, snow) => thing(x, y, w + 14, h + 10, (p, c, b) => p.pine(c, b, h, w, RAMP.pine, snow), { sway: 1, tap: snow ? 'snow' : 'leaves' }),
 };
+// Shared by the places a restored ruin brings (h.after in the *-land-art.js files).
+// A lamp of paper and wood on a cord. y: where the cord is tied. dark: not lit yet, painted straight into the land.
+function lanternPaint(p, x, y, len, r, rmp) {
+  for (let i = 0; i < len; i++) p.put(x + Math.sin(i / 8) * .8, y + i, RAMP.bark, .3);
+  for (let j = 0; j < r * 2.2; j++) { const u = j / r - 1.1, w = r * Math.sqrt(Math.max(.12, 1 - u * u * .8)), cap = j < 2 || j > r * 2.2 - 3; for (let k = -w; k <= w; k++) p.put(x + k, y + len + j, cap ? RAMP.bark : rmp, cap ? .45 - k / 30 : .74 - (k / w + 1) * .24 + Math.max(0, .3 - Math.hypot(k, j - r) / r * .3) - (Math.abs(k + .5) % 4 < 1 ? .16 : 0), .3); }
+}
+const hung = (x, y, len, r, rmp, col) => { const h = Math.ceil(len + r * 2.2) + 2; return thing(x, y + h, r * 2 + 8, h + 2, (p, c, b) => lanternPaint(p, c, b - h + 1, len, r, rmp), { tap: 'spores', glow: shine((a, g, b) => a + g + b > 520), halo: [0, -r, r * 5, col] }); };
+// A flower that sits on the water, on its own leaves.
+const lily = (x, y, s, rmp, col) => thing(x, y, 46 * s, 34 * s, (p, c, b) => {
+  for (const [dx, dy, w] of [[-9, -5, 9], [10, -4, 10], [0, 0, 13]]) for (let j = -w * .36; j <= w * .36; j += .5) for (let i = -w; i <= w; i += .5) { const q = Math.hypot(i / w, j / (w * .36)); if (q < 1 && !(i > 0 && Math.abs(j) < i * .12)) p.put(c + (dx + i) * s, b - 4 * s + (dy + j) * s, RAMP.cactus, .78 - q * .2 - i / w * .15, .3); }
+  for (const [n, L, lift, v] of [[7, 15, .4, .12], [6, 14, .9, .3], [5, 11, 1.6, .46]]) for (let k = 0; k < n; k++) { const a = Math.PI * (k + .5) / n; for (let i = 0; i < L; i += .4) { const t = i / L, w = Math.sin(t * 3) * 2.3 + .4; for (let e = -w; e <= w; e += .5) p.put(c + (Math.cos(a) * i + e * .8) * s, b - (6 + Math.sin(a) * i * lift + t * t * 3) * s, rmp, v + t * .3 - (e / w) * .1 - (Math.abs(e) > w - .6 ? .16 : 0), .2); } }
+}, { tap: 'spores', glow: shine((a, g, b) => a > 225 && b > 150), halo: [0, -12 * s, 26 * s, col] });
+
 const TREE = (x, y, h, rmp, o = {}) => { const cr = o.crown || h * .3; return thing(x, y, cr * 2.9, h + cr * .5, (p, c, b) => {
   const k = h * .06, top = p.trunk(c, b, h * .7, k, k * .55, RAMP.bark, { moss: RAMP.meadow, bend: o.bend || 3 });
   p.limb(c, b - h * .45, c - cr * .8, b - h * .7, k * .4, 1, RAMP.bark); p.limb(c, b - h * .5, c + cr * .8, b - h * .72, k * .4, 1, RAMP.bark);

@@ -57,6 +57,13 @@ const STORY = {
     totem: { name: 'Hearth stone', effect: 'Warms the ground around it. Good for eggs that like heat.', does: 'warm', c: '#ff9e5e' },
   },
 };
+// Two stones close together, by what each does (in the order of the alphabet). Told only once the player has found it.
+const PAIRS = {
+  'bloom+calm': { name: 'The endless hour', says: 'Between these two stones, every flower stays open, day and night.', c: '#d9c2ff' },
+  'food+warm': { name: 'The supper fire', says: 'A small fire wakes between the stones. Friends come to sit by it.', c: '#ffb066' },
+  'calm+warm': { name: 'The warm mist', says: 'Warm mist rises between the stones. Eggs grow faster here.', c: '#ffc9ba' },
+  'bloom+food': { name: 'The butterfly ring', says: 'Butterflies found this spot. Flowers here give more light.', c: '#ffe08a' },
+};
 // What you can make out through a mist, by what it holds.
 const TEASE = {
   egg: 'Something round and warm is pulsing in there.', relic: 'A carved edge catches the light.', note: 'Paper flutters somewhere inside.',

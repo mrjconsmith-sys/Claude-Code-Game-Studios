@@ -4,6 +4,7 @@
 {
   const { mk, dist } = G,
     ready = {},
+    trial = {}, // new places being tried out by the tools
     blooms = {};
   const DEEP_AT = () => (typeof DEEP_TOP === 'number' ? DEEP_TOP : 496) + 12;
   const bloomFrames = kind =>
@@ -42,7 +43,7 @@
       t.wholeGlow = Style.picture(t.paints[2], 'glow', id);
       return;
     }
-    const base = Style.picture(t.px, 'thing', id),
+    const base = Style.picture(t.px, t.what || 'thing', id),
       q = base.q || 1;
     t.frames = [base];
     if (t.sway && !Style.now.smooth)
@@ -89,12 +90,7 @@
     out.paths = v.links.filter(l => v.nodes[l[0]] && v.nodes[l[1]]).map(l => pathOf(l, v.nodes, out));
     out.paths.forEach((p, i) => (p.i = i));
     out.isWater = v.isWater || waterMap(r.ground, out);
-    out.things = r.things.map((t, i) => {
-      const o = { ...t, frames: [], glowPx: t.glowPaint, px: t.p, ph: i * 1.7, shake: 0 };
-      delete o.p;
-      delete o.glowPaint;
-      return o;
-    });
+    out.things = r.things.map(aThing);
     out.masses = out.things.filter(t => t.mass && !t.deep);
     (r.spots || []).concat(v.spots || []).forEach(([k, x, y, z, dp], i) => out.things.push(flowerThing(k, x, y, z, !!dp, id + i)));
     for (const f of G.save.planted[id] || []) out.things.push(plantedThing(out, f));
@@ -120,9 +116,75 @@
     for (let i = 0; i < CONFIG.wisps; i++) out.wisps.push({ at: null, to: null, k: 0, trail: [] });
     ready[id] = out;
     dress(out);
-    Finds.layout(out);
+    Finds.layout(out); // before any change, so that finds stay where they were
+    out.after = trial[id] || v.after || h.after;
+    out.fadeIn = 1;
+    if (G.save.ruin[id] && out.after) change(out);
     return out;
   }
+  const aThing = (t, i) => {
+    const o = { ...t, frames: [], glowPx: t.glowPaint, px: t.p, ph: i * 1.7, shake: 0 };
+    delete o.p;
+    delete o.glowPaint;
+    return o;
+  };
+
+  // ---- what a restored ruin changes for good (h.after) ----
+  // Joins the new place to the land: its things, flowers, ground and ways. Safe to call twice.
+  function change(h) {
+    const a = h.after;
+    if (!a || h.changed) return;
+    h.changed = true;
+    h.fadeIn = G.save.changed[h.id] ? 1 : 0;
+    h.showAt = G.clock + (G.cur === h ? CONFIG.change.delay : CONFIG.change.delayLoaded);
+    const add = [];
+    for (const t of a.things || []) contactShadow(t, h.paints.ground, h.paints.deepC); // seen from the next painting on
+    (a.things || []).forEach((t, i) => add.push(aThing(t, i + 0.5)));
+    (a.spots || []).forEach(([k, x, y, z, dp], i) => add.push(flowerThing(k, x, y, z, !!dp, h.id + 'after' + i)));
+    const o = a.overlay;
+    if (o) {
+      const px = (h.cover = o.paint()),
+        w = o.w || px.w,
+        hh = o.h || px.h;
+      add.push({ x: o.x + w / 2, y: o.y + hh, w, h: hh, z: o.z ?? -1e6, deep: o.deep || isDeep(o.y) || undefined, px, what: 'ground', cover: true, frames: [], ph: 0, shake: 0 });
+    }
+    if (a.pool) h.pool = a.pool; // the water of the depths, [x, y, reach across, reach up and down]
+    h.newWater = a.water; // more still water, a list of the same
+    for (const t of add) t.late = true;
+    h.things.push(...add);
+    h.masses = h.things.filter(t => t.mass && !t.deep);
+    for (const t of h.things) if (t.planted) t.z = standZ(h, t.x, t.y) + 0.1;
+    sortThings(h);
+    Object.assign(h.nodes, a.nodes);
+    for (const l of a.links || []) {
+      if (!h.nodes[l[0]] || !h.nodes[l[1]]) continue;
+      const p = pathOf(l, h.nodes, h);
+      p.i = h.paths.length; // only ever added at the end: creatures remember ways by number
+      h.links.push(l);
+      h.paths.push(p);
+    }
+  }
+  // Once a second: brings the change about, and shows it the first time the player can see it.
+  function changes(h) {
+    if (!h.after || !G.save.ruin[h.id]) return;
+    change(h);
+    const a = h.after,
+      s = G.save.changed;
+    if (!s[h.id]) {
+      if (G.clock < h.showAt || G.held || G.next || UI.busy() || mistAt(h, a.x, a.y)) return;
+      s[h.id] = 1;
+      h.goSee = true;
+      G.look(a.x, a.y);
+      G.burst(a.x, a.y, '#fff2b8', 40, { w: 80, h: 40, up: 1.2, glow: true });
+      [0, 2, 3, 5].forEach((n, i) => setTimeout(() => Sound.chime(n), i * 190));
+      UI.say(`${a.name}. ${a.says}`, 6500);
+      Save.keep();
+    }
+    if (h.goSee && h.fadeIn >= 1 && Critters.goSee(h, a.x, a.y)) h.goSee = false;
+  }
+  const fade = (h, dt) => {
+    if (h.fadeIn < 1 && G.save.changed[h.id]) h.fadeIn = Math.min(1, h.fadeIn + dt / CONFIG.change.fade);
+  };
   function contactShadow(t, ground, deep) {
     if (t.noShade || (t.z && !t.mass && !t.deep)) return;
     if (t.mass) {
@@ -203,8 +265,9 @@
       y0 = Math.max(h.waterY[0], HZ + 24),
       y1 = Math.min(h.waterY[1], DEEP_AT() - 12);
     for (let y = y0; y < y1; y += 8) for (let x = 0; x < W; x += 8) if (!ground.has(x, y)) set.add((x >> 3) + ',' + (y >> 3));
-    const [px, py, rx, ry] = h.pool;
-    return (x, y) => set.has((x >> 3) + ',' + (y >> 3)) || Math.hypot((x - px) / rx, (y - py) / ry) < 1;
+    const dry = (x, y) => h.cover && h.cover.has(x - h.after.overlay.x + h.cover.ox, y - h.after.overlay.y + h.cover.oy); // ground that came later
+    return (x, y) =>
+      [h.pool, ...(h.newWater || [])].some(([px, py, rx, ry]) => Math.hypot((x - px) / rx, (y - py) / ry) < 1) || (set.has((x >> 3) + ',' + (y >> 3)) && !dry(x, y));
   }
 
   // ---- regions and mist ----
@@ -479,7 +542,7 @@
     g.fillStyle = h.water;
     g.fillRect(0, h.waterY[0] - y0, 300, 200);
     g.drawImage(h.ground, -x0, h.groundY - y0);
-    for (const t of h.things) if (!t.flower && !t.ruin && !t.deep && t.x + t.w / 2 > x0 && t.x - t.w / 2 < x0 + 215 && t.y > y0 && t.y - t.h < y0 + 156) g.drawImage(dressed(t, id).frames[0], t.x - t.w / 2 - x0, t.y - t.h - y0);
+    for (const t of h.things) if (!t.flower && !t.ruin && !t.deep && !(t.late && h.fadeIn < 1) && t.x + t.w / 2 > x0 && t.x - t.w / 2 < x0 + 215 && t.y > y0 && t.y - t.h < y0 + 156) g.drawImage(dressed(t, id).frames[0], t.x - t.w / 2 - x0, t.y - t.h - y0);
   }
 
   window.World = {
@@ -489,6 +552,7 @@
     dressMore,
     thumb,
     ready,
+    trial,
     at,
     nearest,
     route,
@@ -508,5 +572,8 @@
     plantedThing,
     sortThings,
     pathOf,
+    change,
+    changes,
+    fade,
   };
 }

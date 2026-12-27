@@ -63,6 +63,11 @@ LAND.forest = () => {
   trail(p, [[16, 176], [40, 214], [84, 268], [104, 312]], { mat: 'earth', top: D, face: soil, w: 11, h: 7, steps: 9, grass: .5, blade: M });
   const N = wall([[330, 424], [372, 384], [420, 344], [480, 322], [550, 326], [620, 298], [725, 290]], [[330, 12], [440, 40], [725, 40]], { path: D });
   const slope = tube(p, [[300, 200], [338, 226], [368, 280], [382, 338], [398, 386]], 17, 6, B, { moss: M, shade: 6, tip: 30 });
+  // behind the Lantern Gate: a hollow choked with roots, its lamps cold. h.after opens it.
+  const dell = { roof: [[508, 290], [522, 240], [560, 212], [620, 196], [682, 204], [714, 262]], floor: [[508, 292], [560, 291], [620, 268], [714, 264]] }, cold = ramp('2a2d42 4a4b5c 6d6c74 8f8a88');
+  hollow(p, { ...dell, d: 14, wall: ramp('0d1220 172034 22304a 34465c'), floorR: soil, floorV: .3, mat: 'earth', rim: D });
+  for (const [x, y, x1, y1, w] of [[520, 236, 566, 294, 7], [560, 208, 528, 292, 6], [588, 200, 610, 276, 8], [640, 194, 588, 284, 6], [664, 196, 700, 268, 7], [702, 226, 646, 270, 6]]) tube(p, [[x, y], [(x + x1) / 2 + 8, (y + y1) / 2 - 4], [x1, y1]], w, w * .6, B, { moss: G });
+  for (const [x, y, l] of [[546, 218, 22], [672, 202, 26]]) lanternPaint(p, x, y, l, 7, cold);
   const up = tube(p, [[716, 292], [676, 252], [628, 214], [596, 172]], 9, 6, B, { moss: M, shade: 7 });
 
   // the great roots of the trunk running into the meadow
@@ -141,7 +146,27 @@ LAND.forest = () => {
     W0('t2', 'r4', [[330, 190], [356, 214], ...along(F, 370, 430)]), W0('r4', 'g5', [[360, 226], ...cut(slope, 356, 396), [412, 420]]), W0('g5', 'r7', [...along(N, 380, 500)]), W0('r7', 'r8', along(N, 500, 660)), W0('r8', 'g6', [[690, 300], [716, 340], [690, 400]]),
     W0('hole', 'd1', [[214, 526], [240, 558], [268, 580], [300, 598], [340, 614]]), W0('d1', 'd3', [[450, 626], [500, 598], [548, 602], [592, 624]]), W0('d3', 'd4', [[584, 640], [560, 680]]), W0('d4', 'd6', [[560, 706], [524, 730], [500, 764]]), W0('d5', 'd6', [[300, 768], [400, 770], [460, 772]]), W0('d5', 'd2', [[240, 742], [180, 684], [120, 636]]), W0('d5', 'd7', [[200, 764], [130, 760]]),
   ];
-  return { ground: p, things, deep, nodes: n, links, spots: [
+  const AM = ramp('a8402c d86a34 f39a3c ffc85c fff0b0'), TL = ramp('166a80 2a98a0 58c8bc a8f0dc'), VI = ramp('5f3aa8 8a5cd0 b488ec e4ccff');
+  const after = {
+    id: 'lantern-garden', name: 'The Lantern Garden', says: 'The roots draw back. Behind the gate, a garden of lanterns wakes.', x: 612, y: 262,
+    overlay: { x: 496, y: 150, w: 224, h: 152, z: -3000, paint: () => {
+      const q = new Paint(224, 152, 496, 150); reseed(1777);
+      hollow(q, { ...dell, d: 26, wall: ramp('0b1c3a 14365a 1d5a72 2f8a88 6cc0a0 c8ecb0'), floorR: ramp('1c4a48 2f7058 58a068 9ccc78 e0f0a0'), floorV: .3, mat: 'earth', rim: M, light: [606, 250, 78] });
+      // pale trees far inside, then a shelf to climb to
+      for (const [x, h, w] of [[584, 60, 3], [636, 66, 4], [664, 52, 3]]) { const r = ramp('2a6a80 4f9c9c 8accb4 c8f0cc'); tube(q, [[x, 276], [x + 4, 276 - h * .5], [x - 3, 274 - h]], w, 1.5, r); q.foliage(x, 278 - h, 15, 8, r, { clump: 4 }); }
+      terrace(q, { f: [[514, 262], [540, 252], [584, 256]], d: 13, under: 15, top: M, face: soil, grass: 1.5, drip: 9, rough: 2 });
+      vines(q, 524, 704, x => 210 + Math.abs(x - 620) * .2, 20, 26, RAMP.leaf, .5);
+      for (let i = 0; i < 80; i++) { const x = rr(520, 706), y = rr(262, 290); if (q.has(x, y) && q.has(x, y + 4)) q.flower(x, y, rr(3, 7), pick([[255, 206, 120], [150, 240, 220], [214, 180, 255]])); }
+      tube(q, [[716, 292], [676, 252], [628, 214], [596, 172]], 9, 6, B, { moss: M, shade: 7 });
+      return q;
+    } },
+    things: [hung(534, 214, 10, 7, AM, '#ffb765'), hung(560, 208, 24, 6, VI, '#c4a0ff'), hung(590, 204, 10, 10, AM, '#ffb765'), hung(652, 198, 14, 10, AM, '#ffb765'), hung(686, 212, 18, 7, TL, '#6ff0dc'), hung(618, 198, 24, 6, TL, '#6ff0dc'),
+      capA(526, 288), capB(692, 270), S.shrooms(574, 292, glowCap.v, capV), S.fern(704, 274, 12), lamp(612, 262, 74, '#ffcf8a')],
+    spots: [['moonpetal', 552, 296], ['moonpetal', 668, 276], ['moonpetal', 530, 254]],
+    nodes: { x1: [556, 288], x2: [552, 249], x3: [676, 266] },
+    links: [W0('r7', 'x1', [[520, 312]]), W0('x1', 'x2', [[584, 274], [582, 254]], 'climb'), W0('x1', 'x3', [[590, 280], [620, 270]]), W0('x3', 'r8', [[668, 274]])],
+  };
+  return { after, ground: p, things, deep, nodes: n, links, spots: [
     ['sunbell', 150, 424], ['moonpetal', 124, 470], ['sunbell', 284, 408], ['moonpetal', 214, 420], ['sunbell', 60, 480], ['moonpetal', 398, 440], ['sunbell', ...pt(L, 44, .8)], ['moonpetal', ...pt(C, 58, .8)], ['sunbell', ...pt(C, 100, .85)], ['moonpetal', 214, 338], ['sunbell', ...pt(E, 384, .7)], ['moonpetal', ...pt(F, 380, .8)],
     ['sunbell', ...pt(A, 84, .8)], ['moonpetal', ...pt(gard, 84, .8)], ['sunbell', 232, -192], ['moonpetal', 404, -92], ['sunbell', ...pt(E, 600, .8)], ['moonpetal', ...pt(F, 676, .8)], ['sunbell', ...pt(N, 560, .8)], ['moonpetal', 480, 470], ['sunbell', 640, 476],
     ['moonpetal', 372, 624, 624, 1], ['moonpetal', 86, 622, 622, 1], ['moonpetal', 646, 712, 712, 1], ['moonpetal', 230, 786, 786, 1], ['moonpetal', 580, 790, 790, 1]],

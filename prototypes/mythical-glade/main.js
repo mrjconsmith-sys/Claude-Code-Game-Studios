@@ -204,6 +204,10 @@
       Critters.offer(b, fact, icon || 'light');
     },
     regions: () => G.cur.regions.map(r => ({ id: r.id, name: r.name, lift: r.lift, holds: r.holds, gone: r.gone, box: [r.x0, r.y0, r.x1, r.y1] })),
+    after(id, what) {
+      // tries out a new place: the same shape as h.after in a habitat
+      World.trial[id] = World.build(id).after = what;
+    },
     finds: () => Finds.shown(G.cur),
     goal: () => Goals.now(),
     beast,

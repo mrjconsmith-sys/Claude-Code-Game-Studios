@@ -31,7 +31,7 @@
   };
   const isReady = e => e.grow >= 1;
   function speed(h, e) {
-    return (feels(e) === 'right' ? 1 : E().poor) * lerp(1, E().likedPlace, likes(h, e) / 2);
+    return (feels(e) === 'right' ? 1 : E().poor) * lerp(1, E().likedPlace, likes(h, e) / 2) * (Pairs.near(h, e.x, e.y, 'calm+warm') ? CONFIG.pair.eggSpeed : 1);
   }
 
   function grow(h, e, seconds, away) {
