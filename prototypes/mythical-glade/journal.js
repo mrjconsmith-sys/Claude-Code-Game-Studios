@@ -154,6 +154,7 @@
         mine = Object.keys(HABITATS)
           .filter(id => s.changed[id] && World.build(id).after)
           .map(id => own(World.ready[id].after.name, World.ready[id].after.says, HABITATS[id].name))
+          .concat(LandEvents.pages().map(e => own(e.name, e.says, HABITATS[e.hab].name)))
           .concat(Object.keys(PAIRS).filter(k => s.pairs[k]).map(k => own(PAIRS[k].name, PAIRS[k].says, 'Two stones, close together')));
       if (!s.notes.length && !mine.length) return [el('p', 'empty', 'No pages yet. Someone kept a field book here once, and the wind took it into the mist.')];
       return mine.concat(s.notes.map(([id, i]) => {

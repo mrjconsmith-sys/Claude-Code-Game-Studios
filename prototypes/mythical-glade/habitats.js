@@ -133,6 +133,19 @@ const lily = (x, y, s, rmp, col) => thing(x, y, 46 * s, 34 * s, (p, c, b) => {
   for (const [n, L, lift, v] of [[7, 15, .4, .12], [6, 14, .9, .3], [5, 11, 1.6, .46]]) for (let k = 0; k < n; k++) { const a = Math.PI * (k + .5) / n; for (let i = 0; i < L; i += .4) { const t = i / L, w = Math.sin(t * 3) * 2.3 + .4; for (let e = -w; e <= w; e += .5) p.put(c + (Math.cos(a) * i + e * .8) * s, b - (6 + Math.sin(a) * i * lift + t * t * 3) * s, rmp, v + t * .3 - (e / w) * .1 - (Math.abs(e) > w - .6 ? .16 : 0), .2); } }
 }, { tap: 'spores', glow: shine((a, g, b) => a > 225 && b > 150), halo: [0, -12 * s, 26 * s, col] });
 
+// Shared by the marks of permanent events (h.events).
+// The things of a mark are only painted when somebody asks for them, so that marks not yet earned cost nothing at load.
+const paintedLate = e => { let made = null; return Object.defineProperty(e, 'things', { enumerable: true, get: () => made || (made = e.paintThings()) }); };
+// Specks of light that rise and drift from a place. c: colour as 'r,g,b'. down: they fall instead.
+const motes = (x, y, w, h, c, o = {}) => alive(x, y, w * 2 + 20, h + 10, (a, q, t, gx, oy, L) => { const n = o.n || 12; for (let i = 0; i < n; i++) { const k = (t * (.06 + hash(i, 1) * .06) + hash(i, 2)) % 1, r = 1.1 + hash(i, 5) * 1.5, X = x + (hash(i, 3) - .5) * w * 2 + Math.sin(t * .8 + i * 2 + k * 5) * 5 + gx, Y = y - (o.down ? 1 - k : k) * h + oy; for (const [m, v] of [[2.6, .22], [1, .9]]) { a.fillStyle = `rgba(${c},${v * Math.sin(k * 3.14)})`; if (Style.now.smooth) { a.beginPath(); a.arc(X, Y, r * m, 0, 6.3); a.fill(); } else a.fillRect(X - r * m | 0, Y - r * m | 0, Math.ceil(r * m * 2), Math.ceil(r * m * 2)); } } }, { z: o.z ?? y });
+// A flower as big as a grown creature, three rounds of petals tilted to the viewer. s: size.
+const greatBloom = (x, y, s, rmp, col) => thing(x, y, 104 * s, 84 * s, (p, c, b) => {
+  const cy = b - 34 * s; p.trunk(c, b, 30 * s, 6 * s, 4 * s, RAMP.grass, { bend: 0 });
+  for (const d of [-1, 1]) for (let i = 0; i < 40 * s; i++) { const t = i / (40 * s), w = Math.sin(t * 3.1) * 7 * s; for (let k = -w; k <= w; k++) p.put(c + d * i, b - 5 * s - Math.sin(t * 2.6) * 13 * s + k * .6, RAMP.leafB, .6 - k / w * .25 - (Math.abs(k) < 1 ? .15 : 0), .3); }
+  for (const [n, L, w0, v, up, o] of [[9, 45, 11, .22, 0, .2], [8, 34, 10, .42, 5, 0], [6, 22, 8, .62, 10, .4]]) for (const a of Array.from({ length: n }, (_, i) => (i + o) / n * 6.283).sort((a, q) => Math.sin(a) - Math.sin(q))) for (let i = 0; i < L * s; i += .5) { const t = i / (L * s), w = Math.sin(Math.pow(t, .8) * 3) * w0 * s + .6, X = c + Math.cos(a) * i, Y = cy - up * s + Math.sin(a) * i * .52 - t * t * 9 * s; for (let k = -w; k <= w; k += .5) p.put(X - Math.sin(a) * k, Y + Math.cos(a) * k * .55, rmp, v + t * .34 - Math.cos(a) * .07 - (Math.abs(k) > w - 1 ? .16 : 0) - (Math.abs(k) < .6 ? .07 : 0), .25); }
+  for (let i = 0; i < 40; i++) { const a = i * 2.4, q = Math.sqrt(i) * 1.5 * s; for (let k = 0; k < 2; k++) p.put(c + Math.cos(a) * q + k, cy - 13 * s + Math.sin(a) * q * .55, RAMP.gold, .95 - q / 40, .2); }
+}, { sway: 1, tap: 'spores', leaf: col, glow: shine((a, g, b) => a > 235 && g > 195), halo: [0, -46 * s, 74 * s, col] });
+
 const TREE = (x, y, h, rmp, o = {}) => { const cr = o.crown || h * .3; return thing(x, y, cr * 2.9, h + cr * .5, (p, c, b) => {
   const k = h * .06, top = p.trunk(c, b, h * .7, k, k * .55, RAMP.bark, { moss: RAMP.meadow, bend: o.bend || 3 });
   p.limb(c, b - h * .45, c - cr * .8, b - h * .7, k * .4, 1, RAMP.bark); p.limb(c, b - h * .5, c + cr * .8, b - h * .72, k * .4, 1, RAMP.bark);

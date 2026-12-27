@@ -22,6 +22,7 @@
     }
   }
   function enter(id) {
+    LandEvents.leave();
     if (G.cur) {
       Critters.finishAll(G.cur.id);
       Finds.tidy(G.cur);
@@ -208,6 +209,11 @@
       // tries out a new place: the same shape as h.after in a habitat
       World.trial[id] = World.build(id).after = what;
     },
+    events(id, list) {
+      // tries out events: the same shape as h.events in a habitat
+      World.trialEvents[id] = World.build(id).events = list;
+    },
+    landEvent: id => LandEvents.force(id), // plays one now, if its habitat has it
     finds: () => Finds.shown(G.cur),
     goal: () => Goals.now(),
     beast,

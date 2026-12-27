@@ -12,6 +12,7 @@ const CONFIG = {
   windSpeed: 0.9,
   nightLights: 1.0,      // strength of mushrooms, crystals and lanterns after dark
   startHabitat: 'forest',
+  endlessLight: true,    // while we test: flower light never runs out. The clock panel can turn it off. Set to false for release.
   homeY: 385,            // the height a visit starts at, when the habitat names no start of its own
   highest: -350,         // how far up and down a habitat reaches
   lowest: 840,
@@ -107,6 +108,14 @@ Object.assign(CONFIG, {
   totem: { reach: 95, flowerRest: .4 },
   pair: { within: 70, reach: 62, eggSpeed: 1.5, extraLight: 1, gather: 1.6 }, // two stones this near each other do a third thing; gather: how much friends like to sit by its fire
   change: { delay: 5.5, delayLoaded: 2.5, fade: 2.6, stay: 6 },   // a new place after a ruin: seconds before the view goes there, to fade in, and that a friend stays to look
+  land: {                   // moments that happen once and change the land; what earns them is in events-land.js
+    firstMinutes: 4, gapMinutes: 4,   // none before this much play, and this long between two
+    calmSeconds: 6, lead: 3.2,        // the view has rested this long first; seconds between the words and the moment
+    lasts: { star: 5, storm: 8, whale: 10, migration: 8, quake: 5, sprout: 4 },
+    lands: { star: .5, storm: .5, whale: .55, migration: .6, quake: .5, sprout: .25 }, // the share of it after which the land changes
+    dark: .54, flash: .22, shake: 1.6, // how dark a storm gets, how bright its one flash, how far the view trembles in a quake
+    shade: .34, shadeSteps: 4,        // new ground shadows
+  },
   event: { every: 6, lasts: 1.6, chance: .75 },       // minutes: rain, falling stars, a bloom
   away: { from: 10, most: 720, giftEvery: 45, gifts: 3 }, // minutes
   startBag: { berry: 2 },

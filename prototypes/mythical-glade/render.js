@@ -220,7 +220,7 @@
       gx = fine(-G.cam),
       T0 = fine(G.top),
       up = G.home - T0,
-      oy = -T0,
+      oy = -T0 + LandEvents.shake(),
       by = fine(-G.home + up * P.height),
       sy = Math.round(-G.home + up * 0.06),
       below = Math.max(0, DEEP_TOP - T0 + 12);
@@ -416,6 +416,7 @@
     ctx.clip();
     weather(L, t, oy);
     ctx.restore();
+    LandEvents.draw(ctx, h, t, gx, oy, halo);
     if (below < G.VH) drift(t, gx, oy);
     signs(h, crowd, t, gx, oy);
     finish(L, lx, by, below);
@@ -438,11 +439,19 @@
   }
   // What a restored ruin brought fades in when the player first sees it.
   function stand(a, q, t, gx, oy, L) {
-    const k = q.late ? G.cur.fadeIn : 1;
+    const k = World.shown(q);
     if (k <= 0) return;
     if (k >= 1) return standing(a, q, t, gx, oy, L);
     a.save();
     a.globalAlpha = k;
+    if (q.part && q.part.grows) {
+      // grows up out of the ground
+      const up = smooth(0, 1, k);
+      a.globalAlpha = Math.min(1, k * 3);
+      a.translate(q.x + gx, q.y + oy);
+      a.scale(0.6 + 0.4 * up, Math.max(0.05, up));
+      a.translate(-q.x - gx, -q.y - oy);
+    }
     standing(a, q, t, gx, oy, L);
     a.restore();
   }
@@ -607,8 +616,9 @@
     for (const q of h.things) {
       const cx = q.x + gx;
       if (cx < -110 - q.w / 2 || cx > G.VW + 110 + q.w / 2 || q.y + oy < -40 || q.y - q.h + oy > G.VH + 40) continue;
-      if (q.late && h.fadeIn <= 0) continue;
-      const hid = (1 - veiled(h, q.x, q.y - 8)) * (q.late ? h.fadeIn : 1),
+      const seen = World.shown(q);
+      if (seen <= 0) continue;
+      const hid = (1 - veiled(h, q.x, q.y - 8)) * seen,
         str = q.deep ? Math.max(0.8, str0) : str0,
         pulse = 0.82 + 0.18 * Math.sin(t * 1.3 + q.ph), // the picture exists: stand() came first, except for lights with no body
         x = Math.round(q.x - q.w / 2 + gx),

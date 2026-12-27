@@ -81,7 +81,7 @@ LAND.mesa = () => {
   // ---- the Buried Stepwell ----
   const wl = ramp('2a1230 4c1f3c 7c3442 b45a48 e89458'), glint = (q, x, y, c) => q.rgb(x, y, c);
   let s1, s2, s3, r1, r2, r3, fall;
-  const basin = (x, y) => 1 - Math.hypot((x - 420) / 122, (y - 802) / 32) + (noise(x / 14, y / 7) - .5) * .12;
+  const basin = (x, y) => 1 - Math.hypot((x - 420) / 122, (y - 748) / 32) + (noise(x / 14, y / 7) - .5) * .12;
   const deep = { seed: 72, gap: 214, gapW: 34, roof: [[0, 556], [120, 550], [260, 552], [420, 532], [560, 548], [720, 556]], glow: [420, 660, 260, 180], mat: 'strata', crust: RR, wall: wl, lip: D, pool: [420, -4000, 1, 1], drips: 22, build(q, roof) {
     reseed(111);
     // columns and the great sun door in the back wall
@@ -96,19 +96,22 @@ LAND.mesa = () => {
     for (const [T0, a, b, x, dir] of [[s1, 640, 694, 118, 1], [s2, 694, 742, 180, 1], [s3, 742, 790, 250, 1], [r1, 630, 686, 682, -1], [r2, 686, 738, 622, -1], [r3, 738, 788, 574, -1]]) for (let i = 0; i < b - a; i++) { const n0 = (i / 6 | 0), xx = x + dir * n0 * 5; for (let k = -15; k <= 15; k++) q.put(xx + k, a + i, worn, i % 6 < 2 ? .92 : .46 - k / 90, .3); for (let k = 16; k < 21; k++) q.dim(xx + k * dir, a + i, .74); }
     for (const [x, y] of [[40, 672], [86, 672], [40, 724], [110, 724], [60, 770], [140, 770], [690, 664], [650, 716], [702, 716], [630, 768], [696, 768]]) for (let j = 0; j < 12; j++) for (let i = -5; i <= 5; i++) { if (j > 8 && Math.abs(i) > 12 - j) continue; q.rgb(x + i, y + 8 - j, Math.abs(i) === 5 || j === 11 ? [90, 38, 50] : [255, 190 - j * 7, 96 - j * 4]); }
     terrace(q, { f: [[-5, 846], [725, 846]], d: via([[0, 62], [286, 64], [330, 74], [520, 74], [560, 64], [720, 62]]), top: D, face: RR, foot: 846, drip: 0 });
+    // the round court in front of the sun door, raised so that the well is seen above the buttons
+    terrace(q, { f: [[240, 800], [330, 806], [420, 808], [510, 806], [602, 800]], d: 88, top: D, face: pale, mat: 'strata', foot: 846, drip: 0, rough: 2 });
+    for (let k = 0; k < 4; k++) for (let x = 372 - k * 8; x <= 468 + k * 8; x++) for (let j = 0; j < 9; j++) q.put(x, 809 + k * 9 + j, worn, j < 4 ? .9 : .42, .3);
     // the basin: bone dry, cracked mud with a pale line where the water once stood
-    const mud = ramp('5c3440 7e4c4a a46c58 c49474 dcb894'), crack = (x, y) => Math.abs(noise(x / 13 + noise(y / 6, 2), y / 6) - .5) < .05 || Math.abs(noise(x / 9 + 40, y / 9 + 7) - .5) < .04; for (let y = 766; y < 840; y++) for (let x = 296; x < 548; x++) { const e = basin(x, y); if (e <= 0) continue; const u = x / 15, v = y / 7, c = cell(u, v, 4); q.put(x, y, e < .07 ? pale : mud, e < .07 ? .3 : .24 + e * .22 + c * 1.5 - (y < 780 ? .1 : 0) - (crack(x, y) ? .34 : 0), .4); }
-    for (let k = 0; k < 6; k++) for (let x = 294; x < 544; x += 1) if (noise(x / 5, k) > .45) q.dim(x, 744 + k * .3, .8);
-    q.rock(362, 806, 13, 6, RR); q.rock(470, 816, 17, 8, RR);
+    const mud = ramp('5c3440 7e4c4a a46c58 c49474 dcb894'), crack = (x, y) => Math.abs(noise(x / 13 + noise(y / 6, 2), y / 6) - .5) < .05 || Math.abs(noise(x / 9 + 40, y / 9 + 7) - .5) < .04; for (let y = 712; y < 786; y++) for (let x = 296; x < 548; x++) { const e = basin(x, y); if (e <= 0) continue; const u = x / 15, v = y / 7, c = cell(u, v, 4); q.put(x, y, e < .07 ? pale : mud, e < .07 ? .3 : .24 + e * .22 + c * 1.5 - (y < 726 ? .1 : 0) - (crack(x, y) ? .34 : 0), .4); }
+    for (let k = 0; k < 6; k++) for (let x = 294; x < 544; x += 1) if (noise(x / 5, k) > .45) q.dim(x, 716 + k * .3, .8);
+    q.rock(362, 752, 13, 6, RR); q.rock(470, 762, 17, 8, RR);
   } };
-  things.push(...under(T.crystals(24, 636, AMBER, RAMP.violet, '#ff9a5a'), T.crystals(700, 624, AMBER, AMBER, '#ff9a5a'), T.crystals(18, 738, RAMP.violet, AMBER, '#c89aff'), T.crystals(706, 734, RAMP.violet, AMBER, '#c89aff'), T.crystals(330, 790, AMBER, RAMP.violet, '#ff9a5a'), T.tuft(292, 806, 10, GO), T.tuft(552, 804, 10, GO), T.rock(120, 800, 44, 24, RR), T.rock(662, 804, 38, 20, RR), hoodoo(224, 794, 34, 6), lamp(420, 652, 90, '#ffb765'), T.tuft(90, 596, 9, GO)));
+  things.push(...under(T.crystals(24, 636, AMBER, RAMP.violet, '#ff9a5a'), T.crystals(700, 624, AMBER, AMBER, '#ff9a5a'), T.crystals(18, 738, RAMP.violet, AMBER, '#c89aff'), T.crystals(706, 734, RAMP.violet, AMBER, '#c89aff'), T.crystals(330, 736, AMBER, RAMP.violet, '#ff9a5a'), T.tuft(284, 752, 10, GO), T.tuft(552, 750, 10, GO), T.rock(120, 800, 44, 24, RR), T.rock(662, 804, 38, 20, RR), hoodoo(224, 794, 34, 6), lamp(420, 652, 90, '#ffb765'), T.tuft(90, 596, 9, GO)));
 
   const Q = (a, b, pts, kind) => [a, b, kind, { pts }];
   const n = {
     g1: [180, 436], g2: [96, 444], g3: [250, 408], g4: [224, 488], g5: [470, 456], g6: [610, 470], hole: [206, 510], k1: [268, 372], l1: pt(L5, 100), l2: pt(L5, 40), l3: pt(LR, 50), l4: pt(LR, 136), l5: [70, 162], r1: pt(LR, 230), r2: pt(LR, 330), r3: pt(LR, 410),
     o1: pt(OA, 200, .6), o2: pt(OA, 90, .85), o3: [90, 26], u1: pt(NL, 66), u2: pt(NL, 176), u3: pt(RM, 50), u4: pt(RM, 180), a1: na[Math.round(na.length * .5)], c0: pt(RM, 372, .6), c1: pt(LS, 280, .6), c2: pt(LS, 350, .5), c3: pt(LS, 440),
     w0: pt(W2, 446, .6), w1: pt(W1, 640, .7), w2: pt(W2, 552, .7), w3: pt(W2, 690, .6), w4: [640, 172], w5: pt(W3, 540), w6: pt(W3, 680, .7),
-    d1: [110, 584], d2: [60, 632], d3: [60, 686], d4: [120, 734], d5: [300, 784], d6: [500, 786], d7: [660, 732], d8: [690, 680], d9: [690, 622],
+    d1: [110, 584], d2: [60, 632], d3: [60, 686], d4: [120, 734], d5: [300, 730], d6: [500, 732], d7: [660, 732], d8: [690, 680], d9: [690, 622],
   };
   const links = [
     Q('g1', 'g2', [[140, 440]]), Q('g1', 'g3', [[214, 424]]), Q('g1', 'g4', [[200, 464]]), Q('g4', 'hole', []), Q('g4', 'g5', [[290, 482], [360, 478], [420, 466]]), Q('g5', 'g6', [[540, 464]]),
@@ -118,29 +121,73 @@ LAND.mesa = () => {
     Q('u4', 'a1', [[208, -198], ...thin(na.slice(0, Math.round(na.length * .5)), 18)]), Q('a1', 'c0', [...thin(na.slice(Math.round(na.length * .5)), 18), [364, -158]]), Q('u4', 'c0', along(RM, 180, 372, .7)),
     Q('o1', 'c1', [...along(OA, 200, 236, .6), [254, 54]]), Q('c1', 'c2', along(LS, 280, 350)), Q('c2', 'c3', along(LS, 350, 440)), Q('c0', 'c3', [...sh.slice(1), [472, 42]]),
     Q('c3', 'w2', [[462, 42], ...j2.slice(0, -1)]), Q('w0', 'w2', along(W2, 446, 552, .6)), Q('w2', 'w3', along(W2, 552, 690, .7)), Q('w2', 'w4', [[580, 188], [604, 176]]), Q('w4', 'w1', [[646, 140], [650, 90], [700, 60], [704, 0], [690, -50]], 'climb'), Q('w5', 'w6', along(W3, 540, 680, .7)), Q('w5', 'g5', [[510, 326], [482, 352], [460, 384], [464, 420]]), Q('w6', 'g6', [[704, 310], [690, 360], [650, 420]]), Q('w3', 'w6', [[716, 200], [714, 250]], 'climb'),
-    Q('hole', 'd1', [[190, 522], [160, 548]]), Q('d1', 'd2', [[80, 604]]), Q('d2', 'd3', [[116, 636], [140, 666], [150, 684], [100, 686]]), Q('d3', 'd4', [[170, 688], [196, 714], [212, 732], [170, 736]]), Q('d4', 'd5', [[240, 736], [262, 756], [280, 778]]), Q('d5', 'd6', [[340, 776], [420, 774], [470, 778]]), Q('d6', 'd7', [[546, 778], [566, 754], [580, 734]]), Q('d7', 'd8', [[606, 728], [620, 696], [640, 680]]), Q('d8', 'd9', [[660, 676], [676, 640]]),
+    Q('hole', 'd1', [[190, 522], [160, 548]]), Q('d1', 'd2', [[80, 604]]), Q('d2', 'd3', [[116, 636], [140, 666], [150, 684], [100, 686]]), Q('d3', 'd4', [[170, 688], [196, 714], [212, 732], [170, 736]]), Q('d4', 'd5', [[240, 736], [270, 732]]), Q('d5', 'd6', [[340, 722], [420, 720], [470, 724]]), Q('d6', 'd7', [[540, 732], [580, 732]]), Q('d7', 'd8', [[606, 728], [620, 696], [640, 680]]), Q('d8', 'd9', [[660, 676], [676, 640]]),
   ];
   const WA = ramp('0c4a68 14788a 2aa8a4 70dcc4 dcfbe4'), lotus = ramp('8c2458 c23c74 e8708e ffa8a8 ffe0c8'), blueL = ramp('3c3a98 5c5cc8 8a90ea bcc8fc f0f4ff');
   const after = {
-    id: 'full-well', pool: [420, 800, 118, 32], name: 'The Flowering Well', says: 'Water climbs the old steps, and flowers open across it.', x: 420, y: 740,
-    overlay: { x: 286, y: 752, w: 268, h: 88, z: -3000, deep: true, paint: () => {
-      const q = new Paint(268, 88, 286, 752); reseed(4777);
-      for (let y = 752; y < 840; y++) for (let x = 286; x < 554; x++) { const e = 1.06 - Math.hypot((x - 420) / 128, (y - 799) / 38) + (noise(x / 14, y / 7) - .5) * .08; if (e <= 0) continue; const sun = Math.exp(-(((x - 420) / 40) ** 2)) * .22; q.put(x, y, e < .05 ? CA : e < .08 ? pale : WA, e < .05 ? .6 : e < .08 ? .9 : .3 + (1 - Math.min(1, e * 1.4)) * .3 + sun + (noise(x / 20, y / 2.4) - .5) * .42, .5); }
+    id: 'full-well', pool: [420, 746, 118, 32], name: 'The Flowering Well', says: 'Water climbs the old steps, and flowers open across it.', x: 420, y: 686,
+    overlay: { x: 286, y: 698, w: 268, h: 88, z: -3000, deep: true, paint: () => {
+      const q = new Paint(268, 88, 286, 698); reseed(4777);
+      for (let y = 698; y < 786; y++) for (let x = 286; x < 554; x++) { const e = 1.06 - Math.hypot((x - 420) / 128, (y - 745) / 38) + (noise(x / 14, y / 7) - .5) * .08; if (e <= 0) continue; const sun = Math.exp(-(((x - 420) / 40) ** 2)) * .22; q.put(x, y, e < .05 ? CA : e < .08 ? pale : WA, e < .05 ? .6 : e < .08 ? .9 : .3 + (1 - Math.min(1, e * 1.4)) * .3 + sun + (noise(x / 20, y / 2.4) - .5) * .42, .5); }
       // stones that carry the old way across, and the round stage in the middle
       const slab = (x, y, w, h) => { for (let j = -h; j <= h + 5; j++) for (let i = -w; i <= w; i++) { const e = Math.sqrt(1 - (i / w) ** 2) * h; if (j < -e || j > e + 5) continue; q.put(x + i, y + j, j > e ? RR : pale, j > e ? .4 - i / w * .2 : .74 + (fbm((x + i) / 5, (y + j) / 3) - .5) * .4, .3); } };
-      for (const x of [312, 342, 376, 412, 446, 478, 510]) slab(x, 780 + Math.sin(x) * 1.5, 13, 4); slab(420, 812, 34, 9); slab(420, 797, 9, 3);
-      for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; q.put(420 + Math.cos(a) * 25, 812 + Math.sin(a) * 6, AMBER, .9); }
-      for (let i = 0; i < 46; i++) { const a = rr(0, 6.283), x = 420 + Math.cos(a) * 126, y = 800 + Math.sin(a) * 37; q.tuft(x, y + 3, rr(4, 10), CA, .5); }
+      for (const x of [312, 342, 376, 412, 446, 478, 510]) slab(x, 726 + Math.sin(x) * 1.5, 13, 4); slab(420, 758, 34, 9); slab(420, 743, 9, 3);
+      for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; q.put(420 + Math.cos(a) * 25, 758 + Math.sin(a) * 6, AMBER, .9); }
+      for (let i = 0; i < 46; i++) { const a = rr(0, 6.283), x = 420 + Math.cos(a) * 126, y = 746 + Math.sin(a) * 37; q.tuft(x, y + 3, rr(4, 10), CA, .5); }
       return q;
     } },
-    things: under(waterfall(508, 546, 772, 5, 10, { ramp: '1a8f94 3cc0ac 8fe8cc f0fff0', z: 700 }), waterfall(334, 604, 768, 4, 8, { ramp: '1a8f94 3cc0ac 8fe8cc f0fff0', z: 701 }), twinkle(420, 800, 120, 32, { n: 34 }),
-      lily(362, 808, 1.1, lotus, '#ff9fc0'), lily(478, 806, 1.1, blueL, '#a8b8ff'), lily(330, 798, .8, blueL, '#a8b8ff'), lily(512, 800, .85, lotus, '#ff9fc0'), lily(392, 832, 1.2, lotus, '#ff9fc0'), lily(456, 832, .95, lotus, '#ff9fc0'),
-      T.tuft(300, 800, 15, CA), T.tuft(544, 800, 15, CA), T.bush(562, 806, RAMP.bloom, .8), T.fern(282, 808, 14), lamp(420, 796, 96, '#6ff2d8')),
-    spots: [['dusklamp', 270, 812, 812, 1], ['dusklamp', 566, 818, 818, 1]],
-    nodes: { x1: [420, 808] },
-    links: [Q('d5', 'x1', [[342, 778], [376, 780], [412, 782], [420, 794]]), Q('x1', 'd6', [[446, 782], [478, 782]])],
+    things: under(waterfall(508, 546, 718, 5, 10, { ramp: '1a8f94 3cc0ac 8fe8cc f0fff0', z: 700 }), waterfall(334, 604, 714, 4, 8, { ramp: '1a8f94 3cc0ac 8fe8cc f0fff0', z: 701 }), twinkle(420, 746, 120, 32, { n: 34 }),
+      lily(362, 754, 1.1, lotus, '#ff9fc0'), lily(478, 752, 1.1, blueL, '#a8b8ff'), lily(330, 744, .8, blueL, '#a8b8ff'), lily(512, 746, .85, lotus, '#ff9fc0'), lily(392, 778, 1.2, lotus, '#ff9fc0'), lily(456, 778, .95, lotus, '#ff9fc0'),
+      T.tuft(300, 746, 15, CA), T.tuft(544, 746, 15, CA), T.bush(562, 752, RAMP.bloom, .8), T.fern(282, 754, 14), lamp(420, 742, 96, '#6ff2d8')),
+    spots: [['dusklamp', 270, 758, 758, 1], ['dusklamp', 566, 764, 764, 1]],
+    nodes: { x1: [420, 754] },
+    links: [Q('d5', 'x1', [[342, 724], [376, 726], [412, 728], [420, 740]]), Q('x1', 'd6', [[446, 728], [478, 728]])],
   };
-  return { after, ground: p, things, deep, nodes: n, links, spots: [
+  // ---- marks that permanent events leave (h.events): each has the shape of h.after and works alone, in any order ----
+  const inlay = ramp('a85820 d8842c f8b040 ffd468 fff0a8'), glassR = ramp('1a1024 32203c 54385a 8a6684 d8b8c0'), coal = ramp('8c1c3c c83434 f06430 ff9c3c ffd06c');
+  const events = [
+    { id: 'sun-gate', name: 'The Sun Mark', says: 'The sun found the round window, and its light has stayed on the floor.', x: 348, y: 0, moment: 'star',
+      overlay: { x: 296, y: 24, w: 152, h: 40, z: -3000, paint: () => {
+        const q = new Paint(152, 40, 296, 24);
+        // a sun laid into the floor where the beam falls
+        for (let y = 26; y < 64; y++) for (let x = 296; x < 448; x++) { const dx = (x - 372) / 66, dy = (y - 43) / 13.5, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx); if (r > 1) continue; const gold = r < .3 || Math.abs(r - .92) < .08 || Math.abs(r - .4) < .05 || r > .45 && r < .84 && Math.cos(a * 12) > (r - .45) * 2; q.put(x, y, gold ? inlay : plum, gold ? .72 - r * .2 : .2 + noise(x / 8, y / 3) * .2, .3); }
+        return q;
+      } },
+      paintThings: () => [thing(338, 24, 118, 122, (q, c, b) => { // the ring of the window turns to gold, with tongues of light round it
+          const cy = b - 58; for (let y = -57; y <= 57; y++) for (let x = -57; x <= 57; x++) { const d = Math.hypot(x, y), a = Math.atan2(y, x), tip = 40 + Math.pow(Math.abs(Math.cos(a * 6)), 3) * 14; if (d > 32 && d < tip) q.put(c + x, cy + y, inlay, d < 37 ? .85 : .62 - (d - 37) / 40, .3); }
+        }, { z: -1, tap: 'crystal', noShade: true, glow: shine((a, g) => a > 200) }),
+        alive(372, 58, 200, 150, (a, q, t, gx, oy, L) => { // the beam itself: gold by day, pale by night
+          const n = L ? L.night : 0, c = n > .5 ? '206,220,255' : '255,232,150', g = a.createLinearGradient(338 + gx, -34 + oy, 376 + gx, 48 + oy), v = .5 + Math.sin(t * .6) * .06; g.addColorStop(0, `rgba(${c},${v + .15})`); g.addColorStop(1, `rgba(${c},${v * .16})`); a.fillStyle = g;
+          a.beginPath(); a.moveTo(310 + gx, -30 + oy); a.lineTo(312 + gx, 42 + oy); a.quadraticCurveTo(372 + gx, 66 + oy, 432 + gx, 42 + oy); a.lineTo(362 + gx, -53 + oy); a.arc(338 + gx, -34 + oy, 31, -.66, 3.14, true); a.closePath(); a.fill(); }, { z: 0 }),
+        motes(372, 50, 48, 84, '255,240,180', { n: 18, z: 62 }), lamp(372, 40, 66, '#e89a3c', { z: 0 })],
+      spots: [['emberpoppy', 306, 62], ['dusklamp', 436, 60]],
+      nodes: { sg1: [372, 46] }, links: [Q('c1', 'sg1', [[316, 44]]), Q('sg1', 'c3', [[410, 44]])] },
+    { id: 'ember-rain', name: 'The Ember Tree', says: 'Embers rained on the high rock, and one of them took root.', x: 164, y: -236, moment: 'star',
+      overlay: { x: 122, y: -216, w: 88, h: 34, z: -3000, paint: () => {
+        const q = new Paint(88, 34, 122, -216); reseed(5707); for (let y = -216; y < -182; y++) for (let x = 122; x < 210; x++) { const d = Math.hypot((x - 164) / 42, (y + 197) / 12) + (noise(x / 6, y / 4) - .5) * .3; if (d > 1 || !p.has(x, y)) continue; const crack = Math.abs(noise(x / 8, y / 5) - .5) < .07; q.put(x, y, crack ? coal : glassR, crack ? .8 : .3 + (fbm(x / 6, y / 3) - .5) * .5, .4); } return q;
+      } },
+      paintThings: () => [thing(162, -194, 96, 106, (q, c, b) => {
+          tube(q, [[c + 4, b], [c - 3, b - 24], [c + 4, b - 46], [c, b - 62]], 7, 4, glassR); for (const [x, y] of [[-34, -58], [34, -62], [-18, -84], [20, -88]]) tube(q, [[c, b - 34], [c + x * .5, b + y * .72], [c + x, b + y]], 4, 1.5, glassR);
+          for (const d of [-1, 1]) tube(q, [[c, b - 6], [c + d * 10, b - 1], [c + d * 20, b + 1]], 4, 1, glassR);
+          for (const [x, y, a, e] of [[0, -66, 24, 14], [-28, -62, 17, 11], [29, -64, 17, 11], [-14, -82, 17, 11], [17, -84, 16, 10]]) q.foliage(c + x, b + y, a, e, coal, { clump: 4.5, lift: .08 });
+        }, { sway: 1, tap: 'leaves', leaf: '#ffb060', glow: shine((a, g) => a > 225 && g > 85), halo: [0, -66, 78, '#ff8a44'] }),
+        motes(162, -200, 46, 74, '255,170,80', { n: 18, down: 1, z: -180 }), lamp(162, -200, 60, '#ff8a4a', { z: -240 })],
+      spots: [['dusklamp', 130, -192]],
+      nodes: { er1: [142, -190] }, links: [Q('u3', 'er1', along(RM, 50, 142, .8)), Q('er1', 'u4', [[166, -186]])] },
+    { id: 'first-flood', name: 'The First Flood', says: 'Water came down the dry canyon for the first time, and some of it stayed.', x: 604, y: 270, moment: 'storm',
+      water: [[596, 292, 52, 11]],
+      overlay: { x: 520, y: 264, w: 156, h: 54, z: -3000, paint: () => {
+        const q = new Paint(156, 54, 520, 264); reseed(5808);
+        for (let i = 0; i < 300; i++) { const a = rr(0, 6.283), k = rr(.95, 1.3), x = 596 + Math.cos(a) * 56 * k, y = 293 + Math.sin(a) * 13 * k; if (p.has(x, y)) q.blade(x, y, rr(3, 8), CA, rr(.35, .8), rr(-2, 2)); }
+        pool(q, 596, 292, 52, 11, WA, CA);
+        for (let i = 0; i < 24; i++) { const a = rr(0, 6.283), x = 596 + Math.cos(a) * 62, y = 294 + Math.sin(a) * 14; q.flower(x, y, rr(5, 9), pick([[255, 240, 200], [255, 170, 190], [170, 190, 255]])); }
+        return q;
+      } },
+      paintThings: () => [waterfall(591, 198, 290, 9, 14, { ramp: '1a8f94 3cc0ac 8fe8cc f0fff0', z: 200 }), twinkle(596, 292, 50, 11, { n: 20 }), lily(626, 299, .7, blueL, '#a8b8ff'), T.tuft(544, 304, 14, CA), T.tuft(650, 300, 13, CA), motes(591, 294, 18, 26, '236,255,250', { n: 9, z: 291 }), lamp(600, 284, 60, '#6ff2d8')],
+      spots: [['emberpoppy', 664, 306]],
+      nodes: { ff1: [590, 306] }, links: [Q('w5', 'ff1', [[556, 306]]), Q('ff1', 'w6', [[620, 306], [654, 302]])] },
+  ].map(paintedLate);
+  return { after, events, ground: p, things, deep, nodes: n, links, spots: [
     ['emberpoppy', 146, 430], ['dusklamp', 128, 474], ['emberpoppy', 214, 462], ['dusklamp', 196, 422], ['emberpoppy', 330, 474], ['dusklamp', 262, 482], ['emberpoppy', ...pt(L5, 60, .85)], ['dusklamp', ...pt(L5, 124, .8)], ['emberpoppy', ...pt(LR, 104, .85)], ['dusklamp', ...pt(LR, 180, .8)], ['emberpoppy', 90, 482], ['dusklamp', 360, 430], ['emberpoppy', ...pt(LR, 290, .85)],
     ['dusklamp', ...pt(OA, 140, .8)], ['emberpoppy', ...pt(OA, 40, .9)], ['dusklamp', ...pt(NL, 110, .8)], ['emberpoppy', ...pt(RM, 130, .7)], ['dusklamp', ...pt(RM, 268, .8)], ['emberpoppy', ...pt(LS, 400, .8)], ['dusklamp', ...pt(LS, 312, .8)], ['emberpoppy', ...pt(W2, 600, .85)], ['dusklamp', ...pt(W3, 630, .85)], ['emberpoppy', ...pt(W1, 690, .85)], ['emberpoppy', 510, 480], ['dusklamp', 690, 456],
     ['dusklamp', 100, 634, 634, 1], ['dusklamp', 44, 738, 738, 1], ['dusklamp', 180, 800, 800, 1], ['dusklamp', 662, 682, 682, 1], ['dusklamp', 600, 792, 792, 1]],

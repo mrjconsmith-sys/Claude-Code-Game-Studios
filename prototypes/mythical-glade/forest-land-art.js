@@ -166,7 +166,49 @@ LAND.forest = () => {
     nodes: { x1: [556, 288], x2: [552, 249], x3: [676, 266] },
     links: [W0('r7', 'x1', [[520, 312]]), W0('x1', 'x2', [[584, 274], [582, 254]], 'climb'), W0('x1', 'x3', [[590, 280], [620, 270]]), W0('x3', 'r8', [[668, 274]])],
   };
-  return { after, ground: p, things, deep, nodes: n, links, spots: [
+  // ---- marks that permanent events leave (h.events): each has the shape of h.after and works alone, in any order ----
+  const star = ramp('2c3a94 2f6cc4 2fa6dc 5cd8e0 b4f4e4 fff6c8'), scorch = ramp('1c1a34 33304e 4c4a66 6f6a80 98a09a'), petal = ramp('84307a bc4a94 e8709c fb9cac ffcfc0 fff0dc');
+  const fallen = tube(new Paint(1, 1), [[176, 66], [150, 34], [112, -14], [72, -64], [44, -108]], 17, 11, B); // the line along the top of the storm trunk
+  const i2 = x => x > 100 ? RAMP.leaf : RAMP.leafB;
+  // a shelf of glowing fungus on the fallen trunk
+  const amberCap = ramp('8c4a2c c87a34 f5b04c ffe08a fff6cc'), bracket = (x, y, w) => thing(x, y, w * 2 + 6, w + 10, (q, c, b) => { for (let j = 0; j < w * .7; j++) for (let k = -w; k <= w; k++) { const e = Math.sqrt(1 - (k / w) ** 2), t = w * .32 * (1 - e), h = w * .3 * e + 2; if (j < t || j > t + h) continue; q.put(c + k, b - w * .5 + j, amberCap, .92 - (j - t) / h * .6 - k / w * .1, .3); } }, { tap: 'spores', glow: shine((a, g) => a > 225 && g > 150), halo: [0, -w * .4, w * 1.6, '#ffc66a'] });
+  const events = [
+    { id: 'fallen-star', name: 'The Star Crater', says: 'A star came down in the meadow. It is still warm, and it still shines.', x: 654, y: 440, moment: 'star',
+      overlay: { x: 574, y: 408, w: 146, h: 84, z: -3000, paint: () => {
+        const q = new Paint(146, 84, 574, 408); reseed(5101); const cx = 654, cy = 450;
+        for (let y = 408; y < 492; y++) for (let x = 574; x < 720; x++) { const dx = (x - cx) / 58, dy = (y - cy) / 25, d = Math.hypot(dx, dy) + (noise(x / 7, y / 5) - .5) * .16, a = Math.atan2(dy, dx), ray = d > 1 && d < 1.38 && Math.cos(a * 9 + 1) > .45 + (d - 1) * 1.4;
+          if (d > 1 && !ray) continue; if (ray) { q.put(x, y, scorch, .62 - (d - 1) * .4, .5); continue; }
+          if (d > .84) { q.put(x, y, D, dy < 0 ? .95 - (1 - d) * 2 : .5 + (1 - d) * 2, .4); continue; }
+          const w = d / .84; q.put(x, y, w < .5 ? star : scorch, w < .5 ? .78 - w * 1.1 : (dy < 0 ? .2 : .5) + (1 - w) * .5 + (fbm(x / 6, y / 4) - .5) * .4, .5); }
+        for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; q.rock(cx + Math.cos(a) * 58, cy + Math.sin(a) * 25 + 4, rr(8, 16), rr(6, 11), soil, { cap: i % 3 ? M : null }); }
+        for (let i = 0; i < 34; i++) { const a = rr(0, 6.283), k = rr(1.12, 1.4); q.flower(cx + Math.cos(a) * 58 * k, cy + Math.sin(a) * 25 * k + 3, rr(4, 8), pick([[180, 242, 236], [255, 250, 220], [150, 200, 250]])); }
+        return q;
+      } },
+      paintThings: () => [thing(650, 456, 84, 78, (q, c, b) => { for (const [a, L, w] of [[-2.75, 25, 6], [-.35, 27, 6], [-2.1, 40, 8], [-1.0, 38, 8], [-1.5, 60, 12]]) shard(q, c, b - 5, a, L, w, star); q.rock(c - 9, b, 24, 11, scorch); q.rock(c + 12, b + 1, 20, 9, scorch); }, { tap: 'crystal', glow: shine((a, g, b) => g > 180), halo: [0, -30, 60, '#58c8e8'] }),
+        motes(650, 452, 34, 84, '190,250,240', { n: 14, z: 470 }), lamp(652, 448, 80, '#4fb8e0', { z: 380 })],
+      spots: [['moonpetal', 600, 474], ['moonpetal', 704, 476]],
+      nodes: { fs1: [624, 452], fs2: [686, 456] },
+      links: [W0('g6', 'fs1', [[610, 446]]), W0('fs1', 'fs2', [[634, 464], [660, 468]])] },
+    { id: 'storm-trunk', name: 'The Storm Trunk', says: 'The storm laid down an old tree. It leans on the hanging garden now, a new way up.', x: 112, y: -20, moment: 'storm',
+      overlay: { x: 6, y: -168, w: 206, h: 256, z: -3000, paint: () => {
+        const q = new Paint(206, 256, 6, -168); reseed(5202); const wood = ramp('4a2c30 7a4a3a b07848 dca866 f6d898');
+        for (const [x, y, w] of [[206, 22, 5], [208, 54, 7], [198, 82, 6], [168, 86, 5], [186, 14, 4], [146, 78, 4]]) tube(q, [[176, 60], [(176 + x) / 2 + 4, (60 + y) / 2 - 3], [x, y]], w, 1.2, B);
+        tube(q, [[176, 66], [150, 34], [112, -14], [72, -64], [44, -108]], 17, 11, B, { moss: M });
+        for (const [x, y, x1, y1] of [[132, 10, 176, -24], [92, -40, 128, -78], [84, -48, 46, -40]]) { tube(q, [[x, y], [(x + x1) / 2, (y + y1) / 2 + 4], [x1, y1]], 6, 2, B, { moss: M }); q.foliage(x1, y1 - 3, 17, 10, i2(x1), { clump: 4 }); }
+        for (const [a, L] of [[-2.6, 26], [-2.2, 34], [-1.9, 38], [-1.5, 30], [-1.15, 22]]) shard(q, 44, -106, a, L, 5, wood);
+        for (let j = -15; j <= 15; j++) for (let k = -20; k <= 20; k++) { const d = Math.hypot(j / 15, k / 20); if (d < 1) q.put(178 + k * .72 + j * .5, 66 + k * .5 - j * .8, d > .8 ? B : wood, d > .8 ? .4 : .35 + Math.sin(d * 24) * .16 + (1 - d) * .3, .4); }
+        return q;
+      } },
+      paintThings: () => [bracket(122, 8, 20), bracket(96, -22, 17), bracket(138, 34, 15), motes(110, 10, 60, 80, '214,255,170', { n: 10, z: 70 }), S.fern(150, 40, 9), S.fern(78, -60, 9), lamp(112, -8, 46, '#ffc66a')],
+      spots: [['sunbell', 190, 84]],
+      nodes: { st1: [104, -32] },
+      links: [W0('a2', 'st1', [[156, 54], ...cut(fallen, 152, 110)]), W0('st1', 'h1', cut(fallen, 96, 52))] },
+    { id: 'elder-bloom', name: 'The Elder Bloom', says: 'After a hundred years, the old tree flowers at its very top.', x: 238, y: -226, moment: 'sprout',
+      paintThings: () => [greatBloom(238, -192, 1, petal, '#ffc4d8'), motes(238, -200, 60, 74, '255,214,226', { n: 16, z: -150 }), lamp(238, -226, 90, '#ffb8d0', { z: -250 })],
+      spots: [['moonpetal', 184, -192], ['sunbell', 294, -194]],
+      nodes: { eb1: [212, -196] }, links: [W0('t4', 'eb1', [])] },
+  ].map(paintedLate);
+  return { after, events, ground: p, things, deep, nodes: n, links, spots: [
     ['sunbell', 150, 424], ['moonpetal', 124, 470], ['sunbell', 284, 408], ['moonpetal', 214, 420], ['sunbell', 60, 480], ['moonpetal', 398, 440], ['sunbell', ...pt(L, 44, .8)], ['moonpetal', ...pt(C, 58, .8)], ['sunbell', ...pt(C, 100, .85)], ['moonpetal', 214, 338], ['sunbell', ...pt(E, 384, .7)], ['moonpetal', ...pt(F, 380, .8)],
     ['sunbell', ...pt(A, 84, .8)], ['moonpetal', ...pt(gard, 84, .8)], ['sunbell', 232, -192], ['moonpetal', 404, -92], ['sunbell', ...pt(E, 600, .8)], ['moonpetal', ...pt(F, 676, .8)], ['sunbell', ...pt(N, 560, .8)], ['moonpetal', 480, 470], ['sunbell', 640, 476],
     ['moonpetal', 372, 624, 624, 1], ['moonpetal', 86, 622, 622, 1], ['moonpetal', 646, 712, 712, 1], ['moonpetal', 230, 786, 786, 1], ['moonpetal', 580, 790, 790, 1]],

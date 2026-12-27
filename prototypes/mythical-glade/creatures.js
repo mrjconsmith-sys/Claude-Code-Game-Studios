@@ -782,7 +782,7 @@
   // ---- visitors who may stay ----
   let lookIn = 2;
   function visitors(h, dt) {
-    if ((lookIn -= dt) > 0) return;
+    if ((lookIn -= dt) > 0 || LandEvents.running()) return; // one thing at a time
     lookIn = CONFIG.wild.lookEvery;
     const here = herd(h.id);
     for (const sp in SPECIES) {

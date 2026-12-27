@@ -46,7 +46,7 @@ const Goals = {
     if (shy) return on(`Win the trust of ${shy.name}`, id, ...at(shy));
     if (!s.ruin[id])
       return on(
-        `Restore ${h.ruin.name.replace('The', 'the')}${s.light < CONFIG.ruinCost ? `: ${s.light} of ${CONFIG.ruinCost} light` : ''}`,
+        `Restore ${h.ruin.name.replace('The', 'the')}${!Light.has(CONFIG.ruinCost) ? `: ${s.light} of ${CONFIG.ruinCost} light` : ''}`,
         id,
         h.ruin.x,
         h.ruin.y - 40,

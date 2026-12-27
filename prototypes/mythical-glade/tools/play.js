@@ -41,7 +41,7 @@ const { chromium } = require('playwright'),
     at = (x, y) => ev(([x, y]) => glade.debug.page(x, y), [x, y]),
     press = s => p.tap(s);
   const start = async () => {
-      await p.goto('file://' + dir + '/index.html');
+      await p.goto('file://' + dir + '/index.html?light=count');
       await p.waitForFunction(() => window.glade && Object.keys(World.ready).length === 4);
       await ev(() => {
         glade.hour(11);

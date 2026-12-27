@@ -209,9 +209,9 @@
       s = S();
     if (l.by === 'light')
       return {
-        ok: s.light >= CONFIG.mistCost,
-        text: s.light < CONFIG.mistCost ? 'Flower light will clear it. Tap an open flower twice to gather some.' : 'Flower light will clear the way.',
-        button: s.light >= CONFIG.mistCost ? `Lift the mist (${CONFIG.mistCost} light)` : `Needs ${CONFIG.mistCost} light. You have ${s.light}.`,
+        ok: Light.has(CONFIG.mistCost),
+        text: Light.has(CONFIG.mistCost) ? 'Flower light will clear the way.' : 'Flower light will clear it. Tap an open flower twice to gather some.',
+        button: Light.has(CONFIG.mistCost) ? `Lift the mist (${CONFIG.mistCost} light)` : `Needs ${CONFIG.mistCost} light. You have ${s.light}.`,
       };
     if (l.by === 'lead') return { ok: false, text: 'This mist gives way to someone who knows the land. Carry a friend to its edge and set it down.' };
     if (l.by === 'bloom') {
@@ -255,7 +255,7 @@
     // the player said yes
     const l = r.lift;
     if (!asks(h, r).ok) return;
-    if (l.by === 'light') S().light -= CONFIG.mistCost;
+    if (l.by === 'light') Light.spend(CONFIG.mistCost);
     if (l.by === 'help') {
       const b = Critters.helper(h, l.able),
         q = World.nearest(h, clamp(b.x, r.x0, r.x1), clamp(b.y, r.y0, r.y1));
@@ -495,12 +495,14 @@
     for (const r of h.regions) if (r.gone > 0 && r.gone < 1) r.gone = Math.min(1, r.gone + dt * 0.27);
     World.fade(h, dt);
     for (const f of h.drops || []) f.fall *= 0.8;
+    LandEvents.update(h, dt);
     if ((clock += dt) < 1) return;
     clock = 0;
     grow(h);
     events(h);
     Pairs.update(h);
     World.changes(h);
+    LandEvents.check(h);
   }
 
   // ---- pictures ----

@@ -13,7 +13,7 @@ const { chromium } = require('playwright'),
     console.log(ok ? 'PASS' : 'FAIL', s);
   };
   p.on('pageerror', e => errs.push(e.stack.split('\n').slice(0, 3).join(' ')));
-  await p.goto('file://' + dir + '/index.html');
+  await p.goto('file://' + dir + '/index.html?light=count');
   await p.waitForFunction(() => window.glade && Object.keys(World.ready).length === 4);
   for (const id of ['forest', 'coastal', 'alpine', 'mesa']) {
     const r = await p.evaluate(async id => {

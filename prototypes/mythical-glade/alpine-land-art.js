@@ -135,7 +135,50 @@ LAND.alpine = () => {
     nodes: { x1: [318, 410], x2: [330, 388], x3: [306, 448] },
     links: [Q('g3', 'x1', [[240, 408], [262, 406], [288, 413]]), Q('g3', 'x2', [[258, 394], [294, 388]]), Q('x1', 'g5', [[348, 415], [374, 410], [402, 424]]), Q('g4', 'x3', [[262, 466]]), Q('x3', 'g5', [[350, 448], [390, 454]])],
   };
-  return { after, ground: p, things, deep, nodes: n, links, spots: [
+  // ---- marks that permanent events leave (h.events): each has the shape of h.after and works alone, in any order ----
+  const sky3 = [[ramp('a8402c d86a34 f39a3c ffc85c fff0b0'), '#ffb050'], [ramp('a03c6c d8648c f79aa8 ffd0c4 fff2e4'), '#ff9fb8'], [ramp('8c6a2c c8a03c f0d060 fff0a0 fffce0'), '#ffe07a']];
+  // a paper sky lantern, wide above and open below, with its small flame
+  const paper = (x, y, r, k, lean = 0) => thing(x, y, r * 2.6 + 6, r * 2.8 + 4, (q, c, b) => { const [rm] = sky3[k], h = r * 2.5; for (let j = 0; j < h; j++) { const t = j / h, w = r * (.62 + .42 * Math.sin(Math.min(1, t * 1.25) * 2.1)) * Math.sqrt(Math.min(1, (1 - t) * 5)); for (let e = -w; e <= w; e++) { const rib = Math.abs(Math.abs(e / w) - .5) < .06; q.put(c + e + (j - h / 2) * lean, b - j, j < 2 ? RAMP.bark : rm, j < 2 ? .5 : 1 - t * .5 - Math.abs(e / w) * .22 - (rib ? .16 : 0), .3); } } }, { tap: 'spores', glow: shine((a, g, b) => a > 200 && g > 90), halo: [0, -r * 1.1, r * 3.6, sky3[k][1]] });
+  const bellR = ramp('4c48b0 6e6cd4 9498ec bcc4fa e4ecff');
+  const events = [
+    { id: 'sky-lanterns', name: 'The Lantern Pines', says: 'Lights drifted down from the night sky and settled in the pines.', x: 470, y: 350, moment: 'migration',
+      overlay: { x: 450, y: 384, w: 84, h: 62, z: -3000, paint: () => {
+        const q = new Paint(84, 62, 450, 384), warm = ramp('b890a8 dcb4a8 f4d4a8 ffecc4 fffaea'); reseed(5404);
+        for (let y = 384; y < 446; y++) for (let x = 450; x < 534; x++) { const d = Math.hypot((x - 492) / 44, (y - 416) / 24) + (noise(x / 9, y / 6) - .5) * .3; if (d < 1 && p.has(x, y)) q.put(x, y, d > .86 ? packed : warm, d > .86 ? .75 : .98 - d * .42 + (fbm(x / 9, y / 4) - .5) * .3, .6); }
+        return q;
+      } },
+      paintThings: () => [paper(436, 360, 8, 0), paper(456, 384, 7, 2), paper(446, 330, 7, 1), paper(470, 318, 9, 2), paper(494, 344, 9, 0), paper(462, 352, 9, 0), paper(488, 380, 8, 1), paper(480, 292, 8, 1), paper(476, 262, 7, 0), paper(434, 392, 7, 1),
+        paper(512, 420, 17, 0, .12), motes(470, 410, 50, 130, '255,214,140', { n: 16, z: 424 }), lamp(470, 350, 100, '#ffb860', { z: 380 })].map(t => t.p && t.w < 30 ? { ...t, z: 412 } : t),
+      spots: [['frostlily', 444, 432]],
+      nodes: { sl1: [480, 428] }, links: [Q('g5', 'sl1', [[446, 440]])] },
+    { id: 'ice-fall', name: 'The Blue Hall', says: 'A wall of ice fell away. Behind it, a blue hall was waiting.', x: 246, y: 30, moment: 'quake',
+      overlay: { x: 176, y: -50, w: 144, h: 146, z: -3000, paint: () => {
+        const q = new Paint(144, 146, 176, -50); reseed(5505); const deepI = ramp('0c1c5c 15409a 2a7cd0 58b8f0 a4e8fc f2ffff');
+        hollow(q, { roof: [[186, 72], [194, 16], [214, -22], [244, -40], [276, -24], [298, 18], [308, 72]], floor: [[186, 76], [246, 80], [308, 78]], d: 24, wall: deepI, floorR: IT, floorV: .5, mat: 'ice', rim: IT, light: [246, 44, 50] });
+        for (const [x, y, a, L, w] of [[206, 70, -1.75, 44, 6], [292, 72, -1.35, 50, 7], [222, 64, -1.6, 30, 5], [274, 66, -1.5, 34, 5]]) shard(q, x, y, a, L, w, deepI);
+        icicles(q, 196, 300, x => -38 + Math.abs(x - 246) * .9, 24, 34);
+        for (let j = 0; j < 7; j++) for (let k = -26; k <= 26; k++) if (Math.hypot(k / 26, (j - 3) / 3.6) < 1) q.put(246 + k, 64 + j, deepI, .72 + Math.sin(k / 3 + j) * .14, .4);
+        for (const [x, y, w, h] of [[196, 88, 26, 15], [300, 90, 28, 17], [214, 93, 13, 8], [284, 93, 12, 7]]) q.rock(x, y, w, h, I, { cap: N });
+        return q;
+      } },
+      paintThings: () => [motes(246, 70, 44, 90, '196,236,255', { n: 14, z: 90 }), lamp(246, 34, 80, '#3c98e8', { z: 0 })],
+      spots: [['frostlily', 222, 82], ['frostlily', 272, 82]],
+      nodes: { if1: [246, 74] }, links: [Q('h2', 'if1', [[196, 86], [220, 82]]), Q('if1', 'i6', [[254, 82]])] },
+    { id: 'snow-bell', name: 'The Great Snowbell', says: 'One snowbell never stopped growing. It rings softly when the wind turns.', x: 66, y: 240, moment: 'sprout',
+      overlay: { x: 26, y: 256, w: 96, h: 44, z: -3000, paint: () => {
+        const q = new Paint(96, 44, 26, 256); reseed(5606); for (let i = 0; i < 260; i++) { const a = rr(0, 6.283), k = Math.sqrt(rr(0, 1)), x = 72 + Math.cos(a) * 42 * k, y = 280 + Math.sin(a) * 11 * k; q.blade(x, y, rr(4, 9), moss, rr(.3, .7), rr(-3, 3)); if (i % 9 === 0) q.flower(x, y, rr(5, 8), pick([[255, 255, 255], [206, 204, 255]])); } return q;
+      } },
+      paintThings: () => [thing(74, 286, 96, 112, (q, c, b) => {
+          for (let i = 0; i < 150; i++) { const t = i / 150, a = t * 3.5, X = c + 22 - 26 * Math.sin(a * .5) * t - t * 16, Y = b - Math.sin(t * 2.35) * 100; for (let k = -3; k <= 3; k += .5) q.put(X + k * (1 - t * .4), Y, RAMP.leafB, .72 - k * .1, .3); }
+          for (const [d, L] of [[-1, 40], [1, 30]]) for (let i = 0; i < L; i++) { const t = i / L, w = Math.sin(t * 3.1) * 5; for (let k = -w; k <= w; k += .5) q.put(c + 22 + d * i * .8 + k * .5, b - Math.sin(t * 2.5) * 34 + k * .6, RAMP.leafB, .8 - k / w * .2 - (Math.abs(k) < .6 ? .2 : 0), .3); }
+          const bx = c - 16, by = b - 76; for (let j = 0; j < 44; j++) { const t = j / 43, w = 5 + Math.pow(t, .7) * 16 + Math.max(0, t - .8) * 24; for (let k = -w; k <= w; k += .5) { const lobe = Math.cos(k / w * 7.5) * 4 * t; if (j > 39 + lobe) continue; q.put(bx + k, by + j, bellR, .84 - (k / w + 1) * .27 - (Math.abs(Math.sin(k / w * 3.75)) < .12 ? .14 : 0) + t * .1, .3); } }
+          for (let j = -4; j <= 4; j++) for (let k = -4; k <= 4; k++) if (j * j + k * k < 18) q.put(bx + k, by + 43 + j, RAMP.gold, .9 - k * .05, .2);
+        }, { sway: 1, tap: 'crystal', glow: shine((a, g, b) => b > 215 && a > 100), halo: [-16, -52, 50, '#6a70d0'] }),
+        motes(58, 262, 34, 60, '226,230,255', { n: 10, down: 1, z: 290 }), lamp(58, 234, 46, '#5c64c0', { z: 1 })],
+      spots: [['snowcup', 98, 292]],
+      nodes: { sb1: [52, 284] }, links: [Q('l2', 'sb1', []), Q('sb1', 'l1', [[76, 288]])] },
+  ].map(paintedLate);
+  return { after, events, ground: p, things, deep, nodes: n, links, spots: [
     ['snowcup', 112, 430], ['frostlily', 164, 440], ['snowcup', 250, 448], ['frostlily', 98, 478], ['snowcup', 340, 452], ['frostlily', 376, 484], ['snowcup', ...pt(S4, 50, .8)], ['frostlily', ...pt(S3, 80, .85)], ['snowcup', ...pt(I3, 300, .7)], ['frostlily', ...pt(I2, 236, .7)], ['snowcup', ...pt(S3, 10, .8)], ['snowcup', 218, 452], ['frostlily', ...pt(S4, 124, .8)],
     ['frostlily', ...pt(S2, 62, .8)], ['snowcup', ...pt(S1, 70, .8)], ['frostlily', ...pt(S1, 256, .7)], ['snowcup', ...pt(I1, 330, .7)], ['frostlily', 190, -232], ['frostlily', ...pt(G, 530, .85)], ['snowcup', ...pt(P1, 610, .95)], ['frostlily', ...pt(P2, 580, .9)], ['snowcup', ...pt(P3, 510, .95)], ['snowcup', 510, 456], ['frostlily', 670, 460],
     ['frostlily', 90, 670, 670, 1], ['frostlily', 180, 786, 786, 1], ['frostlily', 560, 594, 594, 1], ['frostlily', 550, 768, 768, 1], ['frostlily', 640, 792, 792, 1]],

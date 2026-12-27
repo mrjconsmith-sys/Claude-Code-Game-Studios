@@ -4,6 +4,7 @@
 {
   const { mk, dist } = G,
     ready = {},
+    trialEvents = {},
     trial = {}, // new places being tried out by the tools
     blooms = {};
   const DEEP_AT = () => (typeof DEEP_TOP === 'number' ? DEEP_TOP : 496) + 12;
@@ -18,6 +19,7 @@
     for (const k of ['far', 'mid', 'ground']) h[k] = Style.picture(h.paints[k], k, h.id);
     let deep;
     Object.defineProperty(h, 'deepC', { get: () => deep || (deep = Style.picture(h.paints.deepC, 'deep', h.id)), configurable: true, enumerable: true });
+    h.deepNow = () => deep; // only if it is already painted
     if (Style.now.res === 1) {
       for (const t of h.things) dressThing(t, h.id); // quick at this size, so nothing is left for the first frames
       return h.deepC;
@@ -72,7 +74,10 @@
       v = ((Paint.climbs = []), LEVELS[id]());
     r.things = r.things.filter(t => !v.drop || !v.drop(t)).concat(v.things);
     const deep = deepPaint(v.deep);
-    for (const t of r.things) contactShadow(t, r.ground, deep);
+    const events = trialEvents[id] || v.events || h.events || [],
+      past = events.filter(e => G.save.land[e.id] === 2), // these happened on an earlier day
+      lost = new Set(past.flatMap(e => e.removes || []));
+    for (const t of r.things) if (!lost.has(t.id)) contactShadow(t, r.ground, deep);
     const ruinAt = v.ruin || h.ruin;
     r.ground.shade(ruinAt.x + 3, ruinAt.y - 3, 46, 8);
     const out = {
@@ -115,11 +120,14 @@
     out.wisps = [];
     for (let i = 0; i < CONFIG.wisps; i++) out.wisps.push({ at: null, to: null, k: 0, trail: [] });
     ready[id] = out;
-    dress(out);
     Finds.layout(out); // before any change, so that finds stay where they were
     out.after = trial[id] || v.after || h.after;
     out.fadeIn = 1;
+    out.events = events;
+    out.waiting = [];
     if (G.save.ruin[id] && out.after) change(out);
+    for (const e of past) join(out, e, { fade: 1 });
+    dress(out); // last, so that the shadows of new things are in the picture
     return out;
   }
   const aThing = (t, i) => {
@@ -129,40 +137,94 @@
     return o;
   };
 
-  // ---- what a restored ruin changes for good (h.after) ----
-  // Joins the new place to the land: its things, flowers, ground and ways. Safe to call twice.
-  function change(h) {
-    const a = h.after;
-    if (!a || h.changed) return;
-    h.changed = true;
-    h.fadeIn = G.save.changed[h.id] ? 1 : 0;
-    h.showAt = G.clock + (G.cur === h ? CONFIG.change.delay : CONFIG.change.delayLoaded);
-    const add = [];
-    for (const t of a.things || []) contactShadow(t, h.paints.ground, h.paints.deepC); // seen from the next painting on
+  // ---- what changes the land for good: a restored ruin (h.after) and the events (h.events) ----
+  // Joins a new part to the land: its things, flowers, ground, water and ways, and takes away what it removes.
+  // part.fade runs from 0 to 1 while it appears. Parts may come in any order.
+  function join(h, a, part) {
+    h.parts = h.parts || [];
+    h.covers = h.covers || [];
+    h.waiting = h.waiting || []; // ways that lead to a place another part brings
+    part.a = a;
+    h.parts.push(part);
+    const add = [],
+      gone = new Set(a.removes || []);
+    if (part.fade < 1 && h.dressed) part.shades = { ground: [], deep: [], on: h.ground, under: h.deepNow && h.deepNow(), done: 0 };
+    for (const t of a.things || []) contactShadow(t, h.paints.ground, h.paints.deepC, part.shades);
     (a.things || []).forEach((t, i) => add.push(aThing(t, i + 0.5)));
-    (a.spots || []).forEach(([k, x, y, z, dp], i) => add.push(flowerThing(k, x, y, z, !!dp, h.id + 'after' + i)));
+    (a.spots || []).forEach(([k, x, y, z, dp], i) => add.push(flowerThing(k, x, y, z, !!dp, h.id + (a === h.after ? 'after' : a.id + '-') + i)));
     const o = a.overlay;
     if (o) {
-      const px = (h.cover = o.paint()),
+      const px = o.paint(),
         w = o.w || px.w,
         hh = o.h || px.h;
+      h.covers.push((x, y) => px.has(x - o.x + px.ox, y - o.y + px.oy));
       add.push({ x: o.x + w / 2, y: o.y + hh, w, h: hh, z: o.z ?? -1e6, deep: o.deep || isDeep(o.y) || undefined, px, what: 'ground', cover: true, frames: [], ph: 0, shake: 0 });
     }
     if (a.pool) h.pool = a.pool; // the water of the depths, [x, y, reach across, reach up and down]
-    h.newWater = a.water; // more still water, a list of the same
-    for (const t of add) t.late = true;
+    if (a.water) h.newWater = (h.newWater || []).concat(a.water); // more still water, a list of the same
+    for (const t of add) {
+      t.late = true;
+      t.part = part;
+    }
     h.things.push(...add);
-    h.masses = h.things.filter(t => t.mass && !t.deep);
+    for (const p of h.parts) for (const id of p.a.removes || []) gone.add(id);
+    for (const t of h.things) if (t.id && gone.has(t.id) && !t.leaves) t.leaves = h.parts.find(p => (p.a.removes || []).includes(t.id));
+    clear(h);
     for (const t of h.things) if (t.planted) t.z = standZ(h, t.x, t.y) + 0.1;
     sortThings(h);
     Object.assign(h.nodes, a.nodes);
-    for (const l of a.links || []) {
-      if (!h.nodes[l[0]] || !h.nodes[l[1]]) continue;
+    h.waiting = h.waiting.concat(a.links || []).filter(l => {
+      if (!h.nodes[l[0]] || !h.nodes[l[1]]) return true;
       const p = pathOf(l, h.nodes, h);
       p.i = h.paths.length; // only ever added at the end: creatures remember ways by number
       h.links.push(l);
       h.paths.push(p);
-    }
+      return false;
+    });
+    return part;
+  }
+  // Things that a part took away leave the list once they have faded.
+  function clear(h) {
+    h.things = h.things.filter(t => !t.leaves || t.leaves.fade < 1);
+    h.masses = h.things.filter(t => t.mass && !t.deep);
+  }
+  // How much of a thing can be seen while the land changes, 0 to 1.
+  const shown = t => (t.part ? t.part.fade : 1) * (t.leaves ? 1 - t.leaves.fade : 1);
+  // New shadows darken the picture of the ground a little at a time, so that it need not be painted again.
+  function shadeIn(h, part) {
+    const s = part.shades;
+    if (!s) return;
+    const upTo = Math.floor(part.fade * CONFIG.land.shadeSteps);
+    for (; s.done < upTo; s.done++)
+      for (const [list, pic, now, x0, y0] of [
+        [s.ground, s.on, h.ground, 0, h.groundY],
+        [s.deep, s.under, h.deepNow(), 0, DEEP_TOP],
+      ]) {
+        if (!pic || pic !== now) continue; // painted anew since then: the shadow is already in it
+        const c = Style.pen(pic);
+        c.save();
+        c.globalCompositeOperation = 'source-atop';
+        c.fillStyle = `rgba(30,34,74,${CONFIG.land.shade / CONFIG.land.shadeSteps})`;
+        for (const [x, y, rx, ry] of list)
+          for (const k of [1, 0.75]) {
+            c.beginPath();
+            c.ellipse(x - x0, y - y0, Math.max(1, rx * k), Math.max(1, ry * k), 0, 0, 7);
+            c.fill();
+          }
+        c.restore();
+      }
+    if (part.fade >= 1) part.shades = null;
+  }
+  function change(h) {
+    if (!h.after || h.changed) return;
+    h.changed = true;
+    h.fadeIn = G.save.changed[h.id] ? 1 : 0;
+    h.showAt = G.clock + (G.cur === h ? CONFIG.change.delay : CONFIG.change.delayLoaded);
+    join(h, h.after, {
+      get fade() {
+        return h.fadeIn;
+      },
+    });
   }
   // Once a second: brings the change about, and shows it the first time the player can see it.
   function changes(h) {
@@ -171,7 +233,7 @@
     const a = h.after,
       s = G.save.changed;
     if (!s[h.id]) {
-      if (G.clock < h.showAt || G.held || G.next || UI.busy() || mistAt(h, a.x, a.y)) return;
+      if (G.clock < h.showAt || G.held || G.next || UI.busy() || LandEvents.running() || mistAt(h, a.x, a.y)) return;
       s[h.id] = 1;
       h.goSee = true;
       G.look(a.x, a.y);
@@ -184,11 +246,23 @@
   }
   const fade = (h, dt) => {
     if (h.fadeIn < 1 && G.save.changed[h.id]) h.fadeIn = Math.min(1, h.fadeIn + dt / CONFIG.change.fade);
+    for (const p of h.parts || []) {
+      if (p.a !== h.after && p.fade < 1) {
+        p.fade = Math.min(1, p.fade + dt / CONFIG.change.fade);
+        if (p.fade >= 1) clear(h);
+      }
+      shadeIn(h, p);
+    }
   };
-  function contactShadow(t, ground, deep) {
+  // later: also lists the shadow there, for a picture that is already painted
+  function contactShadow(t, ground, deep, later) {
+    const dark = (into, x, y, rx, ry) => {
+      into.shade(x, y, rx, ry);
+      if (later) later[into === deep ? 'deep' : 'ground'].push([x, y, rx, ry]);
+    };
     if (t.noShade || (t.z && !t.mass && !t.deep)) return;
     if (t.mass) {
-      if (t.foot) ground.shade(t.foot[0] + 5, Math.round(t.z) + 4, t.foot[1] | 0, 7);
+      if (t.foot) dark(ground, t.foot[0] + 5, Math.round(t.z) + 4, t.foot[1] | 0, 7);
       return;
     }
     let l = t.w,
@@ -199,7 +273,7 @@
           l = Math.min(l, x);
           m = Math.max(m, x);
         }
-    if (m > l) (t.deep ? deep : ground).shade(t.x - t.w / 2 + (l + m) / 2 + 3, t.y - 5, (m - l) / 2 + 5, Math.max(3, Math.min(10, (m - l) / 7)));
+    if (m > l) dark(t.deep ? deep : ground, t.x - t.w / 2 + (l + m) / 2 + 3, t.y - 5, (m - l) / 2 + 5, Math.max(3, Math.min(10, (m - l) / 7)));
   }
   // A link as a line of points a creature can follow. A fourth entry {pts} gives the line itself.
   function pathOf([from, to, kind, how], nodes, out) {
@@ -265,7 +339,7 @@
       y0 = Math.max(h.waterY[0], HZ + 24),
       y1 = Math.min(h.waterY[1], DEEP_AT() - 12);
     for (let y = y0; y < y1; y += 8) for (let x = 0; x < W; x += 8) if (!ground.has(x, y)) set.add((x >> 3) + ',' + (y >> 3));
-    const dry = (x, y) => h.cover && h.cover.has(x - h.after.overlay.x + h.cover.ox, y - h.after.overlay.y + h.cover.oy); // ground that came later
+    const dry = (x, y) => (h.covers || []).some(has => has(x, y)); // ground that came later
     return (x, y) =>
       [h.pool, ...(h.newWater || [])].some(([px, py, rx, ry]) => Math.hypot((x - px) / rx, (y - py) / ry) < 1) || (set.has((x >> 3) + ',' + (y >> 3)) && !dry(x, y));
   }
@@ -542,7 +616,7 @@
     g.fillStyle = h.water;
     g.fillRect(0, h.waterY[0] - y0, 300, 200);
     g.drawImage(h.ground, -x0, h.groundY - y0);
-    for (const t of h.things) if (!t.flower && !t.ruin && !t.deep && !(t.late && h.fadeIn < 1) && t.x + t.w / 2 > x0 && t.x - t.w / 2 < x0 + 215 && t.y > y0 && t.y - t.h < y0 + 156) g.drawImage(dressed(t, id).frames[0], t.x - t.w / 2 - x0, t.y - t.h - y0);
+    for (const t of h.things) if (!t.flower && !t.ruin && !t.deep && shown(t) >= 1 && t.x + t.w / 2 > x0 && t.x - t.w / 2 < x0 + 215 && t.y > y0 && t.y - t.h < y0 + 156) g.drawImage(dressed(t, id).frames[0], t.x - t.w / 2 - x0, t.y - t.h - y0);
   }
 
   window.World = {
@@ -553,6 +627,9 @@
     thumb,
     ready,
     trial,
+    trialEvents,
+    join,
+    shown,
     at,
     nearest,
     route,

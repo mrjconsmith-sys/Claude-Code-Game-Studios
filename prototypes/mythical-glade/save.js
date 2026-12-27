@@ -9,6 +9,7 @@ const Save = {
       v: Save.VERSION,
       light: 0,
       sound: false,
+      endless: '', // 'on' or 'off' once chosen in the clock panel; empty means CONFIG.endlessLight
       style: '', // the look chosen in the clock panel; empty means CONFIG.style
       hinted: false,
       seen: 0,
@@ -18,6 +19,10 @@ const Save = {
       ruin: {},
       changed: {}, // habitat -> 1: the player has been shown what the ruin opened
       pairs: {}, // stones that work together, once found
+      land: {}, // events that change the land: id -> 1 earned and waiting, 2 happened
+      landAt: 0, // when the last one happened
+      played: 0, // seconds spent in the glade
+      sky: {}, // habitat -> { rain: 1, stars: 1, bloom: 1 }: the weather seen there
       rest: {},
       bag: { ...CONFIG.startBag },
       relic: {},
@@ -89,5 +94,17 @@ const Save = {
     try {
       localStorage.setItem(Save.KEY, JSON.stringify(G.save));
     } catch (e) {}
+  },
+};
+
+// Flower light: what things cost, and whether it runs out. ?light=count in the address always counts it (the tests use this).
+const Light = {
+  free() {
+    if (/[?&]light=count/.test(location.search)) return false;
+    return G.save.endless ? G.save.endless === 'on' : CONFIG.endlessLight;
+  },
+  has: n => Light.free() || G.save.light >= n,
+  spend(n) {
+    if (!Light.free()) G.save.light -= n;
   },
 };

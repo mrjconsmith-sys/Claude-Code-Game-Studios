@@ -32,7 +32,7 @@ const { chromium } = require('playwright'),
       });
       await p.goto('about:blank');
     }
-    await p.goto('file://' + dir + '/index.html');
+    await p.goto('file://' + dir + '/index.html?light=count');
     await p.waitForFunction(() => window.glade && Object.keys(World.ready).length === 4);
     await ev(() => {
       glade.stop();

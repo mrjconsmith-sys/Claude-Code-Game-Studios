@@ -52,10 +52,10 @@
   }
   let nudges = 0;
   function nudge() {
-    if (Goals.needsLight() && !G.save.light && ++nudges % 3 === 0) say('Tap the flower twice, quickly.');
+    if (Goals.needsLight() && !Light.has(1) && ++nudges % 3 === 0) say('Tap the flower twice, quickly.');
   }
   function hud(pop) {
-    $('lightN').textContent = G.save.light;
+    $('lightN').textContent = Light.free() ? '\u221e' : G.save.light;
     const n = Object.values(G.save.bag).reduce((a, b) => a + b, 0);
     $('bagN').textContent = n;
     $('bagN').hidden = !n;
@@ -318,9 +318,9 @@
       s = G.save,
       whole = s.ruin[id],
       cost = CONFIG.ruinCost,
-      enough = s.light >= cost;
+      enough = Light.has(cost);
     const mend = () => {
-      s.light -= cost;
+      Light.spend(cost);
       closeSheet();
       s.ruin[id] = 1;
       const h = G.cur,
@@ -533,6 +533,14 @@
       Save.keep();
       Sound.audio();
       Sound.chime(3);
+    };
+    const lightText = () => ($('endless').textContent = 'Endless flower light is ' + (Light.free() ? 'on' : 'off'));
+    lightText();
+    $('endless').onclick = () => {
+      G.save.endless = Light.free() ? 'off' : 'on';
+      lightText();
+      hud();
+      Save.keep();
     };
     const look = () => ($('look').textContent = 'Look: ' + (Style.now.label || Style.name));
     look();

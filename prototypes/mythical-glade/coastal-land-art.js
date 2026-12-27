@@ -151,7 +151,60 @@ LAND.coastal = () => {
     nodes: { x1: [road(376) | 0, 376], x2: [road(348) | 0, 348], x3: [152, 368] },
     links: [Q('g2', 'x1', [[96, 408], [road(392) | 0, 392]]), Q('x1', 'x2', [[road(362) | 0, 362]]), Q('x1', 'x3', [[110, 376]]), Q('x3', 'g1', [[158, 390], [166, 410]])],
   };
-  return { after, ground: p, things, deep, wetDeep: 1, water: true, nodes: n, links, spots: [
+  // ---- marks that permanent events leave (h.events): each has the shape of h.after and works alone, in any order ----
+  const SH = ramp('4a3a80 7454a8 a474c4 d49ad0 f4c4d0 ffe8dc'), brass = ramp('3a2028 6c3c28 a86428 dc9a38 ffd470');
+  const CR = ramp('6c1c50 a8306c dc5480 f88a94 ffc4b4'), CO = ramp('7c2c30 b84c34 e87c40 fcb060 ffe0a0');
+  // a tall whale shell, wound like a horn and set upright in the sand
+  const singer = (x, y, h, r) => thing(x, y, h * .62 + 14, h + 12, (q, c, b) => { for (let i = 0; i < h; i++) { const t = i / h, turn = Math.pow(1 - t, .8) * 7, f = turn % 1, w = (h * .2 * Math.pow(1 - t, .8) + 1.4) * (.8 + .32 * Math.sin(f * 3.14)), m = c + Math.sin(t * 2.4) * h * .07; for (let k = -w; k <= w; k += .5) q.put(m + k, b - i + k * .24, r, .56 - k / w * .28 + (f < .16 ? -.34 : 0) + f * .16, .3); }
+    const w = h * .15, my = b - h * .17; for (let j = -w * 1.25; j <= w * 1.25; j++) for (let k = -w; k <= w; k++) { const d = Math.hypot(k / w, j / w / 1.25); if (d < 1) q.put(c + w * .5 + k, my + j, d > .72 ? SH : ramp('2a2050 4c3a7c 7a5cae'), d > .72 ? .98 : .7 - d * .6, .3); }
+  }, { tap: 'crystal', glow: shine((a, g, b) => b > 200 || g > 205), halo: [0, -h * .5, h * .5, '#7a50b0'] });
+  const shells = [[452, 432, 34], [476, 422, 52], [508, 420, 74], [542, 426, 56], [564, 436, 36]];
+  // their song: rings of pale light that open above them, one shell after the other
+  const song = alive(508, 460, 200, 130, (a, q, t, gx, oy, L) => { a.lineWidth = 1.4; shells.forEach(([x, y, h], i) => { const k = (t * .32 + i * .2) % 1; for (const o of [0, .16]) { const u = k - o; if (u <= 0 || u > .8) continue; const r = 5 + u * 32; a.strokeStyle = `rgba(${L && L.night > .5 ? '226,200,255' : '255,252,255'},${.85 * (1 - u / .8)})`; a.beginPath(); a.ellipse(x + gx, y - h - 2 + oy, r, r * .42, 0, 0, 6.3); a.stroke(); } }); }, { z: 445 });
+  // the lamp of the Little Heron and the small lights along her ropes
+  const sagged = (a, b, s, n) => Array.from({ length: n }, (_, i) => { const t = (i + .5) / n; return [lerp(a[0], b[0], t), lerp(a[1], b[1], t) + Math.sin(t * 3.14) * s]; }), ropes = [[[549, -34], [474, 90], 16, 7], [[549, -34], [662, 74], 20, 8]];
+  const events = [
+    { id: 'whale-song', name: 'The Singing Shells', says: 'A whale sang to the cove and left five tall shells. They still hum her song.', x: 508, y: 410, moment: 'whale',
+      overlay: { x: 420, y: 396, w: 176, h: 72, z: -3000, paint: () => {
+        const q = new Paint(176, 72, 420, 396); reseed(5303); const wetS = ramp('6c5c88 947c9c bc9ca8 dcc0b4 f0dcc4');
+        for (let y = 396; y < 468; y++) for (let x = 420; x < 596; x++) { const d = Math.hypot((x - 508) / 84, (y - 432) / 32) + (noise(x / 10, y / 6) - .5) * .1; if (d < 1 && p.has(x, y)) q.put(x, y, wetS, .72 + Math.sin(d * 26) * .2 - (d > .92 ? .25 : 0), .5); }
+        for (let i = 0; i < 26; i++) { const a = rr(0, 6.283), k = rr(.5, 1); for (let j = 0; j < 3; j++) q.put(508 + Math.cos(a) * 80 * k + j, 434 + Math.sin(a) * 30 * k, SH, rr(.5, 1)); }
+        return q;
+      } },
+      paintThings: () => [...shells.map(([x, y, h], i) => singer(x, y, h, [TEAL, SH, PINK, SH, TEAL][i])), song, motes(508, 440, 80, 90, '236,214,255', { n: 12, z: 446 }), lamp(508, 440, 60, '#5a3c90')],
+      spots: [['tidestar', 436, 452], ['tidestar', 582, 458]],
+      nodes: { ws1: [508, 446] },
+      links: [Q('g5', 'ws1', [[474, 454]]), Q('ws1', 'g6', [[540, 456], [570, 466]])] },
+    { id: 'wreck-light', name: 'The Heron\'s Lamp', says: 'The lamp of the old wreck burns again. Climb the mast and look out.', x: 566, y: 30, moment: 'storm',
+      overlay: { x: 466, y: -46, w: 204, h: 142, z: -3000, paint: () => {
+        const q = new Paint(204, 142, 466, -46);
+        for (const [a, b, s] of ropes) for (let i = 0; i < 400; i++) for (let e = 0; e < 2; e++) { const t = (i >> 1) / 200; q.put(e + lerp(a[0], b[0], t), lerp(a[1], b[1], t) + Math.sin(t * 3.14) * s, wood, .25, .3); }
+        // a lookout basket round the mast
+        for (let j = 0; j < 17; j++) { const w = 19 - j * .32; for (let k = -w; k <= w; k++) q.put(556 + k, 2 + j, wood, .8 - (k / w + 1) * .22 - (j % 5 === 4 ? .28 : 0) + (j < 2 ? .2 : 0), .3); }
+        return q;
+      } },
+      paintThings: () => [thing(550, -14, 46, 58, (q, c, b) => { // the great lamp on the mast head
+          for (let j = 0; j < 44; j++) { const t = j / 43, w = j < 5 ? 11 : j < 32 ? 12 + Math.sin((j - 5) / 27 * 3.14) * 4 : (44 - j) * 1.05; for (let k = -w; k <= w; k++) { const glass = j >= 5 && j < 32, bar = Math.abs(k) > w - 1.6 || Math.abs(k) < .8; q.put(c + k, b - j, glass && !bar ? ramp('d8561c f08428 ffb43c ffdc78') : brass, glass && !bar ? .95 - Math.hypot(k / 15, (j - 17) / 17) : .75 - k / w * .3, .3); } }
+        }, { tap: 'crystal', glow: shine((a, g) => a > 235 && g > 150), halo: [0, -20, 92, '#ffc05a'] }),
+        ...ropes.flatMap(([a, b, s, n]) => sagged(a, b, s, n).map(([x, y], i) => hung(x, y + 13, 1, 5, i % 2 ? brass : PINK, i % 2 ? '#ffc05a' : '#ff9fb0'))),
+        alive(550, 90, 460, 200, (a, q, t, gx, oy, L) => { const n = L ? L.night : 0, turn = Math.sin(t * .22) * .5; for (const s of [-1, 1]) { const g = a.createLinearGradient(550 + gx, 0, 550 + s * 190 + gx, 0); g.addColorStop(0, `rgba(255,226,150,${.16 + n * .34})`); g.addColorStop(1, 'rgba(255,226,150,0)'); a.fillStyle = g; a.beginPath(); a.moveTo(550 + gx, -40 + oy); a.lineTo(550 + s * 190 + gx, -66 + s * turn * 46 + oy); a.lineTo(550 + s * 190 + gx, -8 + s * turn * 46 + oy); a.lineTo(550 + gx, -30 + oy); a.fill(); } }, { z: -20 }),
+        lamp(566, 64, 80, '#ffb765', { z: 0 })],
+      spots: [],
+      nodes: { wl1: [560, 4] },
+      links: [Q('s1', 'wl1', [[562, 86], [562, 40]], 'climb')] },
+    { id: 'coral-spring', name: 'The Coral Fountain', says: 'A spring broke through the sea floor, and coral grew around it in a day.', x: 66, y: 656, moment: 'quake',
+      overlay: { x: 12, y: 664, w: 110, h: 46, z: -3000, deep: true, paint: () => {
+        const q = new Paint(110, 46, 12, 664); reseed(5909); for (let i = 0; i < 15; i++) { const a = i / 15 * 6.283; q.rock(66 + Math.cos(a) * 42, 687 + Math.sin(a) * 11 + 4, rr(11, 18), rr(7, 12), i % 2 ? CR : CO); } for (let y = 672; y < 702; y++) for (let x = 24; x < 108; x++) { const d = Math.hypot((x - 66) / 39, (y - 686) / 9); if (d < 1) q.put(x, y, SEA, .8 - d * .5 + Math.sin(d * 22) * .12, .4); } return q;
+      } },
+      paintThings: () => under(thing(66, 690, 110, 96, (q, c, b) => { // branching coral that holds three bowls of light, one above the other
+          for (const [x, y, w] of [[0, -58, 4], [-28, -34, 3], [27, -44, 3], [-42, -14, 2], [42, -18, 2], [-14, -66, 2], [16, -74, 2]]) { tube(q, [[c + x * .1, b], [c + x * .9, b + y * .45], [c + x, b + y]], w + 2, w, x < 0 ? CR : CO); if (w === 2) for (const d of [-1, 1]) tube(q, [[c + x, b + y + 6], [c + x + d * 5, b + y], [c + x + d * 6, b + y - 8]], 1.8, 1, x < 0 ? CR : CO); }
+          for (const [x, y, w] of [[-28, -36, 12], [27, -46, 13], [0, -64, 17]]) { for (let j = 0; j < w * .7; j++) { const e = w * Math.sqrt(1 - (j / (w * .7)) ** 2); for (let k = -e; k <= e; k++) q.put(c + x + k, b + y + j, x > 0 ? CO : CR, .72 - k / e * .22 - j / w * .4, .3); } for (let k = -w; k <= w; k++) for (let j = -2; j <= 2; j++) if ((k / w) ** 2 + (j / 2.6) ** 2 < 1) q.put(c + x + k, b + y + j, SEA, .75 - j * .06, .3); }
+        }, { tap: 'crystal', glow: shine((a, g, b) => g > 185 && b > 170), halo: [0, -46, 56, '#c05878'] }),
+        ...[[0, 66, 15], [-28, 38, 9], [27, 48, 9]].map(([dx, up, w]) => motes(66 + dx, 690 - up, w, 44, '200,255,244', { n: 9, z: 691 })), lamp(66, 650, 60, '#b04c70')),
+      spots: [['tidestar', 116, 700, 700, 1]],
+      nodes: { cs1: [96, 697] }, links: [Q('d7', 'cs1', [[76, 698]])] },
+  ].map(paintedLate);
+  return { after, events, ground: p, things, deep, wetDeep: 1, water: true, nodes: n, links, spots: [
     ['seapink', 128, 428], ['tidestar', 92, 470], ['seapink', 246, 456], ['tidestar', 188, 450], ['seapink', 52, 486], ['tidestar', 300, 440], ['seapink', ...pt(H5, 250, .7)], ['tidestar', ...pt(H4, 290, .92)], ['seapink', ...pt(H4, 220, .7)], ['tidestar', ...pt(H3, 120, .8)], ['seapink', ...pt(H3, 60, .85)], ['tidestar', ...pt(H3, 240, .7)], ['seapink', 330, 484],
     ['seapink', ...pt(H4, 440, .8)], ['tidestar', ...pt(H4, 600, .8)], ['tidestar', ...pt(H5, 470, .85)], ['seapink', ...pt(H5, 640, .8)], ['tidestar', 500, 450], ['seapink', 540, 480], ['tidestar', ...pt(H3, 520, .8)], ['seapink', ...pt(H2, 510, .7)], ['tidestar', ...pt(H2, 650, .75)], ['seapink', ...pt(H1, 672, .85)], ['seapink', ...pt(dune, 700, .8)],
     ['tidestar', 90, 690, 690, 1], ['tidestar', 344, 632, 632, 1], ['tidestar', 640, 742, 742, 1], ['tidestar', 180, 792, 792, 1], ['tidestar', 420, 796, 796, 1]],
