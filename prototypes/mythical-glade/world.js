@@ -226,6 +226,16 @@
       },
     });
   }
+  // A restored ruin always shows what it did: the mist over that place leaves with it.
+  function openOver(h, x, y) {
+    if (h.mistGone >= 1) return;
+    const r = h.regions.find(r => r.gone < 0.01 && inside(r, x, y));
+    if (!r || !mistAt(h, x, y)) return;
+    (G.save.open[h.id] = G.save.open[h.id] || {})[r.id] = 1;
+    if (r.ruin) G.save.mist[h.id] = 1;
+    r.gone = 0.01;
+    Save.keep();
+  }
   // Once a second: brings the change about, and shows it the first time the player can see it.
   function changes(h) {
     if (!h.after || !G.save.ruin[h.id]) return;
@@ -233,13 +243,14 @@
     const a = h.after,
       s = G.save.changed;
     if (!s[h.id]) {
+      openOver(h, a.x, a.y);
       if (G.clock < h.showAt || G.held || G.next || UI.busy() || LandEvents.running() || mistAt(h, a.x, a.y)) return;
       s[h.id] = 1;
       h.goSee = true;
       G.look(a.x, a.y);
       G.burst(a.x, a.y, '#fff2b8', 40, { w: 80, h: 40, up: 1.2, glow: true });
       [0, 2, 3, 5].forEach((n, i) => setTimeout(() => Sound.chime(n), i * 190));
-      UI.say(`${a.name}. ${a.says}`, 6500);
+      UI.say(`${a.name}. ${a.says}`, 6500, (a.overlay ? a.overlay.y + a.overlay.h : a.y) > G.goalY + G.VH * 0.7); // the words keep off a place that lies low in the view
       Save.keep();
     }
     if (h.goSee && h.fadeIn >= 1 && Critters.goSee(h, a.x, a.y)) h.goSee = false;
@@ -367,7 +378,11 @@
       // a very wide mist becomes two, the side nearer the way in first
       const most = CONFIG.mistWidest;
       if (!i || r.open || r.x1 - r.x0 <= most) return [r];
-      const m = (r.x0 + r.x1) / 2,
+      const o = v.after && v.after.overlay,
+        mid = (r.x0 + r.x1) / 2,
+        // not through the place that the ruin opens: beside it, on the side nearer the middle
+        cut = o && o.x < mid && o.x + o.w > mid && inside(r, v.after.x, v.after.y) ? (mid - o.x < o.x + o.w - mid ? o.x - 6 : o.x + o.w + 6) : mid,
+        m = clamp(cut, r.x0 + 120, r.x1 - 120),
         a = { ...r, x1: m },
         b = { ...r, x0: m },
         two = h.gap === undefined || h.gap < m ? [a, b] : [b, a];

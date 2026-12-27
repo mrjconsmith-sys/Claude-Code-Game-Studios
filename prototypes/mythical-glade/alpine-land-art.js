@@ -54,7 +54,7 @@ LAND.alpine = () => {
     for (const [x, y] of pts) if (y > lip(x) + 8 && fbm(x / 30, y / 13) > .53) p.blade(x, y, rr(3, 7), RAMP.meadow, rr(.2, .55), rr(-2, 2));
     for (let i = 0; i < 260; i++) { const x = rr(0, W), y = rr(384, 500); if (y > lip(x) + 8 && fbm(x / 30, y / 13) > .56) p.flower(x, y, rr(3, 6), pick([[170, 180, 250], [250, 250, 255], [230, 170, 225]])); }
     pool(p, 318, 414, 78, 16, I, N); for (let i = 0; i < 9; i++) { let x = 318 + rr(-50, 50), y = 414 + rr(-8, 8); for (let j = 0; j < 22; j++) { x += 1; y += rr(-.7, .7); if (((x - 318) / 74) ** 2 + ((y - 414) / 13) ** 2 < 1) p.put(x, y, IT, .98); } }
-    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; p.rock(318 + Math.cos(a) * 82, 418 + Math.sin(a) * 18, rr(8, 20), rr(5, 10), RAMP.slate, { cap: N }); }
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; p.rock(318 + Math.cos(a) * 82, 418 + Math.sin(a) * 18, rr(8, 20), rr(5, 10), RAMP.slate, { cap: N, pow: .9 }); }
   } });
   const w3 = trail(p, [[226, 390], [262, 352], [320, 312], [346, 272]], { mat: 'ice', top: IT, face: I, w: 13, h: 8 });
 
@@ -64,11 +64,11 @@ LAND.alpine = () => {
     T.crystals(148, -238, RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(...pt(S1, 330, .15), RAMP.violet, RAMP.ice, '#c4a0ff'), Pn(S1, 104, 52, 26), Pn(S1, 140, 40, 20, .3), Pn(S1, 14, 58, 28), Pn(S1, 226, 34, 18),
     Pn(S2, 100, 66, 32), Pn(S2, 134, 48, 24, .25), Pn(S2, 224, 50, 24), T.tuft(...pt(S2, 90, .7), 9, GR),
     Pn(G, 660, 40, 20, .2), T.crystals(...pt(G, 474, .2), RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(572, 138, RAMP.ice, RAMP.ice, '#86c8ff'), T.crystals(478, 142, RAMP.violet, RAMP.ice, '#c4a0ff'),
-    T.crystals(...pt(I1, 290, .2), RAMP.ice, RAMP.ice, '#86c8ff'), T.crystals(...pt(I2, 324, .2), RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(...pt(I3, 238, .25), RAMP.violet, RAMP.ice, '#c4a0ff'), T.rock(...pt(I1, 250, .4), 26, 16, RAMP.slate, N),
-    Pn(P1, 486, 40, 20, .1), T.rock(...pt(P1, 590, .1), 30, 18, RAMP.slate, N), Pn(P2, 706, 52, 26, .05), T.rock(...pt(P2, 440, .3), 30, 20, RAMP.slate, N), T.bush(...pt(P2, 572, .05), GR, .8), Pn(P3, 706, 70, 34, .02), T.bush(...pt(P3, 484, .1), GR, .9), T.tuft(...pt(P3, 640, .1), 10, GR), T.tuft(...pt(P2, 666, .1), 9, GR),
-    Pn(S3, 6, 78, 36), Pn(S3, 194, 46, 24, .3), T.tuft(...pt(S3, 30, .6), 9, GR), Pn(S4, 18, 96, 42, .05), Pn(S4, 142, 58, 28, .1), T.rock(...pt(S4, 74, .1), 34, 20, RAMP.slate, N),
+    T.crystals(...pt(I1, 290, .2), RAMP.ice, RAMP.ice, '#86c8ff'), T.crystals(...pt(I2, 324, .2), RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(...pt(I3, 238, .25), RAMP.violet, RAMP.ice, '#c4a0ff'), T.alpine.rock(...pt(I1, 250, .4), 26, 16, RAMP.slate, N),
+    Pn(P1, 486, 40, 20, .1), T.alpine.rock(...pt(P1, 590, .1), 30, 18, RAMP.slate, N), Pn(P2, 706, 52, 26, .05), T.alpine.rock(...pt(P2, 440, .3), 30, 20, RAMP.slate, N), T.bush(...pt(P2, 572, .05), GR, .8), Pn(P3, 706, 70, 34, .02), T.bush(...pt(P3, 484, .1), GR, .9), T.tuft(...pt(P3, 640, .1), 10, GR), T.tuft(...pt(P2, 666, .1), 9, GR),
+    Pn(S3, 6, 78, 36), Pn(S3, 194, 46, 24, .3), T.tuft(...pt(S3, 30, .6), 9, GR), Pn(S4, 18, 96, 42, .05), Pn(S4, 142, 58, 28, .1), T.alpine.rock(...pt(S4, 74, .1), 34, 20, RAMP.slate, N),
     T.pine(28, 420, 104, 46, true), T.pine(64, 412, 78, 36, true), T.pine(444, 398, 92, 42, true), T.pine(478, 406, 120, 52, true), T.pine(694, 414, 118, 52, true), T.pine(716, 432, 96, 44, true), T.pine(650, 384, 70, 34, true),
-    T.crystals(140, 428, RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(408, 432, RAMP.violet, RAMP.ice, '#c4a0ff'), T.crystals(540, 408, RAMP.ice, RAMP.violet, '#86c8ff'), T.rock(200, 404, 40, 25, RAMP.slate, N), T.rock(66, 474, 48, 27, RAMP.slate, N), T.rock(470, 474, 42, 24, RAMP.slate, N), T.tuft(170, 462, 12, RAMP.meadow), T.tuft(296, 470, 12, RAMP.meadow), T.tuft(560, 480, 14, RAMP.meadow),
+    T.crystals(140, 428, RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(408, 432, RAMP.violet, RAMP.ice, '#c4a0ff'), T.crystals(540, 408, RAMP.ice, RAMP.violet, '#86c8ff'), T.alpine.rock(200, 404, 40, 25, RAMP.slate, N), T.alpine.rock(66, 474, 48, 27, RAMP.slate, N), T.alpine.rock(470, 474, 42, 24, RAMP.slate, N), T.tuft(170, 462, 12, RAMP.meadow), T.tuft(296, 470, 12, RAMP.meadow), T.tuft(560, 480, 14, RAMP.meadow),
     ...hp.map(q => twinkle(...q)), ...hp.map(q => steam(q[0], q[1], q[2] * .8, 56, { z: q[1] + 4 })), waterfall(520, 224, 286, 7, 10, { ramp: '57d0c0 a8f0dc d8fff0 ffffff', z: -90 }), waterfall(636, 130, 194, 6, 9, { ramp: '57d0c0 a8f0dc d8fff0 ffffff', z: -100 }), waterfall(566, 300, 372, 8, 12, { ramp: '57d0c0 a8f0dc d8fff0 ffffff', z: -80 }),
     lamp(530, 104, 54, '#86c8ff', { z: 0 }), lamp(106, 146, 46, '#ffb765', { z: 0 })];
 
@@ -93,7 +93,7 @@ LAND.alpine = () => {
     terrace(q, { f: [[-5, 846], [725, 846]], d: via([[0, 74], [230, 78], [400, 70], [560, 66], [720, 80]]), top: N, face: ck, foot: 846 });
     pool(q, 270, 802, 74, 11, ramp('1b3f7e 2d6fae 5aa9dc b8ecfa'), N); icicles(q, 0, 180, x => roof(x) - 3, 16, 26); icicles(q, 250, 720, x => roof(x) - 3, 42, 30);
   } };
-  things.push(...under(T.crystals(18, 640, RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(120, 790, RAMP.violet, RAMP.ice, '#c4a0ff'), T.crystals(20, 790, RAMP.ice, RAMP.ice, '#86c8ff'), T.crystals(360, 788, RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(700, 634, RAMP.violet, RAMP.ice, '#c4a0ff'), T.crystals(690, 798, RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(480, 598, RAMP.ice, RAMP.ice, '#86c8ff'), T.rock(424, 800, 40, 20, RAMP.slate, N), T.crystals(600, 772, PINK, RAMP.violet, '#ff9fd0'), lamp(516, 700, 110, '#b08cff'), lamp(500, 740, 50, '#e6d2ff')));
+  things.push(...under(T.crystals(18, 640, RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(120, 790, RAMP.violet, RAMP.ice, '#c4a0ff'), T.crystals(20, 790, RAMP.ice, RAMP.ice, '#86c8ff'), T.crystals(360, 788, RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(700, 634, RAMP.violet, RAMP.ice, '#c4a0ff'), T.crystals(690, 798, RAMP.ice, RAMP.violet, '#86c8ff'), T.crystals(480, 598, RAMP.ice, RAMP.ice, '#86c8ff'), T.alpine.rock(424, 800, 40, 20, RAMP.slate, N), T.crystals(600, 772, PINK, RAMP.violet, '#ff9fd0'), lamp(516, 700, 110, '#b08cff'), lamp(500, 740, 50, '#e6d2ff')));
 
   const Q = (a, b, pts, kind) => [a, b, kind, { pts }];
   const n = {

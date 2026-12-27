@@ -175,6 +175,13 @@
     } else if (f.kind === 'glint') {
       S().traces[h.id].list = S().traces[h.id].list.filter(q => q !== f);
       prize(f, f.x, f.y - 8);
+    } else if (f.kind === 'gift') {
+      S().traces[h.id].list = S().traces[h.id].list.filter(q => q !== f);
+      const [k, w] = f.prize.split(':'),
+        n = k === 'light' ? +w : 1,
+        item = k === 'light' ? k : f.prize;
+      fly(f.x, f.y - 8, item, n);
+      say(k === 'light' ? `${f.from} left you ${n} light.` : `${f.from} left you a ${lower(itemName(item))}.`);
     } else if (f.kind === 'secret') return UI.secretSheet(f);
     Save.keep();
   }
@@ -213,7 +220,7 @@
         text: Light.has(CONFIG.mistCost) ? 'Flower light will clear the way.' : 'Flower light will clear it. Tap an open flower twice to gather some.',
         button: Light.has(CONFIG.mistCost) ? `Lift the mist (${CONFIG.mistCost} light)` : `Needs ${CONFIG.mistCost} light. You have ${s.light}.`,
       };
-    if (l.by === 'lead') return { ok: false, text: 'This mist gives way to someone who knows the land. Carry a friend to its edge and set it down.' };
+    if (l.by === 'lead') return { ok: false, text: leader(h) ? 'This mist gives way to a friend who knows the land.' : 'This mist gives way to a friend who knows the land. Win the trust of someone here first.' };
     if (l.by === 'bloom') {
       const w = s.wakes[h.id] || {},
         n = Math.min(l.n, l.when === 'any' ? (w.day || 0) + (w.night || 0) : w[l.when] || 0);
@@ -286,6 +293,31 @@
     for (const p of h.paths) if (p.kind !== 'burrow' && World.usable(h, p)) for (const q of p.pts) m = Math.min(m, edge(r, q[0], q[1]));
     return Math.max(CONFIG.leadDistance, m + 30);
   }
+  // Where a friend can stand to lead the way into a mist: the open, reachable place nearest its edge. Null when there is none.
+  function leadSpot(h, r, b) {
+    let best = null,
+      bd = leadReach(h, r);
+    for (const p of h.paths)
+      if (p.kind !== 'burrow' && p.kind !== 'climb' && World.usable(h, p))
+        for (const q of p.pts) {
+          const d = edge(r, q[0], q[1]);
+          if (d < bd && !World.mistAt(h, q[0], q[1])) {
+            bd = d;
+            best = q;
+          }
+        }
+    const to = best && World.nearest(h, best[0], best[1]);
+    return to && edge(r, to.x, to.y) <= leadReach(h, r) && World.route(h, b, to) ? to : null;
+  }
+  // The mist that this friend could lead you to now, or null.
+  const leadable = (h, b) =>
+    (!b.wild && !b.work && Critters.levelOf(b.d) > 0 && h.regions.find(r => !r.home && r.gone < 0.01 && r.lift.by === 'lead' && leadSpot(h, r, b))) || null;
+  const leader = h => Critters.herd(h.id).filter(b => !b.wild && !b.work && Critters.levelOf(b.d) > 0).sort((a, b) => b.d.bond - a.d.bond)[0] || null;
+  function lead(h, r, b) {
+    const q = leadSpot(h, r, b);
+    if (!q || !Critters.leadTo(b, h, q, () => led(h, b))) return say(`${b.d.name} can not find a way there. Carry it closer.`);
+    say(`${b.d.name} sets off for the mist.`);
+  }
   function led(h, b) {
     for (const r of h.regions)
       if (r.gone < 0.01 && r.lift.by === 'lead' && edge(r, b.x, b.y) <= leadReach(h, r)) {
@@ -324,7 +356,7 @@
     const T = (s.traces[h.id] = s.traces[h.id] || { at: t, list: [] });
     n = Math.floor(minutes(t - T.at) / CONFIG.traces.minutes);
     if (n > 0) T.at = t;
-    for (n = Math.min(n, CONFIG.traces.most - T.list.length); n > 0; n--) addTrace(h);
+    for (n = Math.min(n, CONFIG.traces.most - T.list.filter(f => f.kind !== 'gift').length); n > 0; n--) addTrace(h);
   }
   function addTrace(h, o = {}) {
     const T = (S().traces[h.id] = S().traces[h.id] || { at: G.now(), list: [] }),
@@ -576,6 +608,9 @@
     lift,
     open,
     led,
+    leadable,
+    leader,
+    lead,
     leadReach,
     edge,
     teaseOf,

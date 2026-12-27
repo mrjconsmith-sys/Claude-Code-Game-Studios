@@ -23,6 +23,7 @@ const G = {
   save: null,
   run: true,
   held: null,
+  follow: null, // a friend the view goes along with, until you touch the land
   calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
 
   $: id => document.getElementById(id),

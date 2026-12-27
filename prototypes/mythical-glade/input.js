@@ -171,6 +171,7 @@
     ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientX, lastY: e.clientY, moved: 0 };
     G.vel = G.velY = 0;
     G.goalX = G.goalY = null;
+    G.follow = null;
     try {
       cv.setPointerCapture(e.pointerId);
     } catch (x) {}
@@ -257,6 +258,7 @@
   cv.addEventListener(
     'wheel',
     e => {
+      G.follow = null;
       G.goalX = G.goalY = null;
       G.velY = clamp(e.deltaY * 0.12, -14, 14);
       G.vel = clamp(e.deltaX * 0.12, -14, 14);
@@ -288,6 +290,10 @@
       return;
     }
     if (ptr) return;
+    if (G.follow) {
+      if (!G.follow.route && !G.follow.fly) G.follow = null;
+      else G.look(G.follow.x, G.follow.y - 10);
+    }
     if (G.goalX !== null) {
       G.cam += (G.goalX - G.cam) * 0.12;
       if (Math.abs(G.goalX - G.cam) < 0.6) {

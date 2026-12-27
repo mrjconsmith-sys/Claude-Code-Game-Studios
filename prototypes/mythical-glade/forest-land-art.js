@@ -86,7 +86,7 @@ LAND.forest = () => {
     for (let i = 0; i < 9; i++) { const x = 330 + rr(-44, 44), y = 430 + rr(-9, 9); for (let a = -5; a <= 5; a++) for (let b = -1.6; b <= 1.6; b++) if ((a / 5) ** 2 + (b / 1.8) ** 2 < 1 && !(a > 0 && Math.abs(b) < .6)) p.put(x + a, y + b, RAMP.leaf, .7 - b * .15); if (i % 3 === 0) p.flower(x, y, 1, [245, 180, 210]); }
   } });
 
-  const pt = (T, x, q) => at(T, x, q), S = T, leaf = '#a5c75e', capA = (x, y) => S.shrooms(x, y, glowCap.t, capT), capB = (x, y) => S.shrooms(x, y, glowCap.v, capV);
+  const pt = (T, x, q) => at(T, x, q), S = T.forest, leaf = '#a5c75e', capA = (x, y) => S.shrooms(x, y, glowCap.t, capT), capB = (x, y) => S.shrooms(x, y, glowCap.v, capV);
   const cr = (x, y, a, b, r, lf) => { const t = crown(y + 400, x, y, a, b, r, lf || leaf); t.z = -900 + y; return t; };
   const things = [ ...shineLayer(p, lit),
     cr(96, -168, 74, 40, RAMP.leaf), cr(8, -146, 46, 30, RAMP.leafB, '#9dcb86'), cr(232, -300, 92, 40, RAMP.leafB, '#9dcb86'), cr(92, -272, 84, 42, RAMP.leaf), cr(168, -300, 70, 34, RAMP.leaf), cr(322, -296, 80, 38, RAMP.leaf), cr(408, -262, 80, 40, RAMP.leaf), cr(392, -134, 40, 24, RAMP.leafB, '#9dcb86'), cr(476, -104, 46, 26, RAMP.leaf),

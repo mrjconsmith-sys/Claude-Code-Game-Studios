@@ -365,7 +365,7 @@
       b.legOn = b.leg;
       b.s = leg.a;
     }
-    let v = b.sp.speed * b.tr.speed * (stageOf(b.d) === 'baby' ? 0.85 : 1) * (b.act === 'chase' || b.act === 'flee' || b.act === 'food' || b.act === 'see' ? 1.6 : 1),
+    let v = b.sp.speed * b.tr.speed * (stageOf(b.d) === 'baby' ? 0.85 : 1) * (b.act === 'chase' || b.act === 'flee' || b.act === 'food' || b.act === 'see' ? 1.6 : b.act === 'lead' ? C().leadSpeed : 1),
       hop = 0;
     if (b.far) b.under = b.under ? b.air > 0 : b.air > CONFIG.dig.start;
     if (p.kind === 'burrow') {
@@ -413,7 +413,8 @@
     const p = h.paths[b.li];
     return !b.fly && p.kind === 'climb' && Math.abs(World.at(p, b.s)[3]) > CONFIG.stand.hang;
   }
-  const leanFor = a => clamp(a, -CONFIG.stand.tilt, CONFIG.stand.tilt) * lerp(1, CONFIG.stand.faded, smooth(...CONFIG.stand.level, Math.abs(a)));
+  const heavy = b => b.sp.gait === 'plod';
+  const leanFor = (a, most) => clamp(a, -most, most) * lerp(1, CONFIG.stand.faded, smooth(...CONFIG.stand.level, Math.abs(a)));
   // The body leans with the ground under it, a little late and never too far.
   function lean(b, h, dt) {
     const S = CONFIG.stand,
@@ -425,7 +426,7 @@
         dx = r[0] - q[0],
         dy = r[1] - q[1];
       // straight up or down there is no left or right: keep the lean it has
-      to = Math.abs(dx) < Math.abs(dy) * 0.12 ? b.tilt || 0 : leanFor(Math.atan(dy / (dx || 1e-6)));
+      to = Math.abs(dx) < Math.abs(dy) * 0.12 ? b.tilt || 0 : leanFor(Math.atan(dy / (dx || 1e-6)), heavy(b) ? S.heavyTilt : S.tilt);
     }
     b.tilt = b.tilt === null ? to : lerp(b.tilt, to, 1 - Math.exp(-S.ease * dt));
   }
@@ -439,6 +440,8 @@
     friend: 'best friend',
     rain: 'how it takes the rain',
   };
+  // Fed, but nothing about it is known yet.
+  const unread = b => !b.wild && !Object.keys(b.d.known).length && !!Object.keys(b.d.tried).length;
   function offer(b, fact, icon) {
     if (b.wild || b.moment || (b.nextMoment > 0 && b.d.known[fact])) return;
     b.moment = { fact, icon, t: C().momentLasts };
@@ -465,7 +468,8 @@
     }
     return s.rain === 'love' ? `${n} loves the ${h.snow ? 'snowfall' : 'rain'}.` : `${n} hides when it ${h.snow ? 'snows hard' : 'rains'}.`;
   }
-  function notice(b) {
+  // What a telling bubble says. Returns the sentence; quiet leaves showing it to the caller.
+  function notice(b, quiet) {
     const m = b.moment,
       d = b.d,
       isNew = !d.known[m.fact];
@@ -474,8 +478,10 @@
     burst(b.x, b.y - 22, '#ffe48a', 14, { v: 1.8, up: 1.2, glow: true });
     chime(4);
     bond(b, B().notice);
-    say(isNew ? `You noticed: ${factText(d, m.fact)}` : `${factText(d, m.fact)} Still true.`);
+    const text = isNew ? `You noticed: ${factText(d, m.fact)}` : `${factText(d, m.fact)} Still true.`;
+    if (!quiet) say(text);
     Save.keep();
+    return text;
   }
 
   // ---- bond ----
@@ -505,7 +511,8 @@
       if (b.act !== 'food' && b.act !== 'eat') flee(b, G.cur);
       return;
     }
-    const d = b.d;
+    const d = b.d,
+      told = b.moment ? notice(b, true) : ''; // one tap gives the hello and the fact
     b.under = false;
     if (!d.greeted && !b.work) {
       // the first hello is always a warm one, whatever its temper
@@ -519,18 +526,17 @@
       chime(4);
       burst(b.x, b.y - 24, '#ff9ab0', 7, { w: 26, v: 2, up: 1.6 });
       bondDaily(b);
-      return UI.card(b);
+      return UI.card(b, told);
     }
-    if (b.moment) return notice(b);
-    if (b.act === 'work') return UI.card(b);
+    if (b.act === 'work') return UI.card(b, told);
     if (!awakeEnough(b)) {
       bubble(b, 'sleep');
-      return UI.card(b);
+      return UI.card(b, told);
     }
     if (b.tr.shy && levelOf(d) < 1) {
       rest(b, 'hide', 2.5, 'sleep');
       b.route = null;
-      UI.card(b);
+      UI.card(b, told);
       bondDaily(b);
       return;
     }
@@ -544,7 +550,7 @@
     chime(1 + (d.sp.length % 4), 0.8);
     burst(b.x, b.y - 20, '#ff9ab0', 5, { up: 1, glow: true });
     bondDaily(b);
-    UI.card(b);
+    UI.card(b, told);
   }
   const settleHere = b => {
     if (b.fly) settle(b, G.cur, b.x, b.y);
@@ -735,6 +741,20 @@
     }
     return null;
   }
+  // Walks to a mist by itself, and the view goes along. Returns false when there is no way.
+  function leadTo(b, h, q, then) {
+    b.stir = 60;
+    b.route = b.fly = null;
+    b.gone = 0;
+    settle(b, h, b.x, b.y);
+    if (!go(b, h, q, 'lead', () => {
+      if (G.follow === b) G.follow = null;
+      rest(b, 'happy', C().happy, 'happy');
+      then();
+    })) return false;
+    if (b.route || b.fly) G.follow = b;
+    return true;
+  }
   function working(b) {
     const a = b.sp.able,
       w = b.work,
@@ -845,13 +865,18 @@
       b.pose = 'happy';
       return;
     }
+    if (unread(b)) {
+      // the goal is to learn something about it, so it does not keep you waiting, awake or asleep
+      b.nextMoment = Math.min(b.nextMoment, C().goalMoment);
+      if (b.nextMoment <= 0 && !b.moment && !b.gone && b.act !== 'eat') offer(b, b.act === 'sleep' ? 'bed' : 'trait', b.act === 'sleep' ? 'sleep' : 'light');
+    }
     if (!b.work && b.act !== 'eat' && !b.route && !b.fly && Finds.lure(h, b)) return;
     if (b.route || b.fly) {
       move(b, h, dt);
       return;
     }
     if (b.act === 'work') working(b);
-    if (b.act === 'greet' || b.act === 'happy') b.hop = Math.abs(Math.sin(G.clock * 9 + b.ph)) * 4;
+    if (b.act === 'greet' || b.act === 'happy') b.hop = Math.abs(Math.sin(G.clock * 9 + b.ph)) * 4 * (heavy(b) ? CONFIG.stand.heavyHop : 1);
     else if (b.act !== 'work') b.hop = 0;
     if (!b.wild && !b.d.known.trait && b.nextMoment <= 0 && b.act !== 'sleep') {
       b.nextMoment = 0;
@@ -906,6 +931,7 @@
         eat: 'is eating',
         food: 'smells food',
         see: 'is off to see the new place',
+        lead: 'is leading the way',
         bed: 'is off to bed',
         look: 'is staring at something',
         chase: 'is chasing a friend',
@@ -1033,6 +1059,7 @@
     errand,
     helper,
     goSee,
+    leadTo,
     finishAll,
     setDown,
     flowerWoken,

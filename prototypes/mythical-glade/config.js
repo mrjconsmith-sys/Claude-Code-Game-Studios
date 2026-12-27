@@ -71,9 +71,12 @@ Object.assign(CONFIG, {
     pause: [1.4, 4.5], sniff: 3.6, greet: 2.6, eat: 2.8, happy: 1.5, nap: [16, 34], stir: [14, 26], sleepBout: [50, 90],
     smell: 260,             // how far off dropped food is noticed, along the path
     shyDistance: 70, momentEvery: [16, 34], momentLasts: 11, firstMoment: 7,
-    errandSeconds: 3.2, flowerReach: 46, awayCaredFor: .5,
+    errandSeconds: 3.2, goalMoment: 6, // goalMoment: at most this long to the next telling bubble while the goal asks for one
+    leadSpeed: 2.6,         // times its usual pace, when it walks to a mist you asked it to
+    flowerReach: 46, awayCaredFor: .5,
   },
   stand: {
+    heavyTilt: .15, heavyHop: .35, // a broad, slow body leans less (about 9 degrees) and barely leaves the ground when it is glad
     tilt: .5,               // most a body leans with a slope, in radians (about 29 degrees)
     level: [.95, 1.35],     // ways steeper than this lead up a broad face, not over a slope: between these the lean fades
     faded: .3,              // to this share of itself
@@ -117,6 +120,6 @@ Object.assign(CONFIG, {
     shade: .34, shadeSteps: 4,        // new ground shadows
   },
   event: { every: 6, lasts: 1.6, chance: .75 },       // minutes: rain, falling stars, a bloom
-  away: { from: 10, most: 720, giftEvery: 45, gifts: 3 }, // minutes
+  away: { from: 10, most: 720, giftEvery: 45, gifts: 3, workLight: 4, aside: 26 }, // minutes
   startBag: { berry: 2 },
 });

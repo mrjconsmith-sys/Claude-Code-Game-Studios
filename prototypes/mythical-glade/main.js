@@ -29,7 +29,7 @@
     }
     G.cur = World.build(id);
     G.save.last = id;
-    G.held = null;
+    G.held = G.follow = null;
     G.vel = G.velY = 0;
     G.goalX = G.goalY = null;
     G.parts.length = 0;
@@ -141,7 +141,7 @@
       const l = Away.run(min);
       Save.keep();
       UI.hud();
-      return l;
+      return l.map(t => t.text);
     }, // jump ahead; returns the summary lines
     give(item, n = 1) {
       Finds.give(item, n);

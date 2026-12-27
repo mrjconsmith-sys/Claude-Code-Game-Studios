@@ -50,9 +50,8 @@
         top.append(UI.pic(Sprites.portrait(d.sp, Critters.stageOf(d)), 72, 'framed'), t);
         c.append(top, el('p', '', sp.about));
         const l = el('ul', 'facts');
-        for (const f in Critters.facts)
-          l.append(el('li', d.known[f] ? 'known' : '', d.known[f] ? Critters.factText(d, f) : `Still a mystery: ${Critters.facts[f]}`));
-        c.append(l);
+        for (const f in Critters.facts) if (d.known[f]) l.append(el('li', 'known', Critters.factText(d, f)));
+        c.append(l.children.length ? l : el('p', 'small', 'Watch it, and tap the bubbles over its head.'));
         const tried = Object.entries(d.tried);
         if (tried.length) {
           const r = el('div', 'tried');
@@ -119,16 +118,7 @@
           l = el('ul', 'facts');
         c.append(el('h3', '', HABITATS[id].name));
         for (const r of h.regions)
-          if (!r.home)
-            l.append(
-              el(
-                'li',
-                r.gone ? 'known' : '',
-                r.gone
-                  ? r.name + (h.finds.some(f => f.r === r && f.kind !== 'burrow') ? ': something is still there' : ': explored')
-                  : `${r.name}: under mist. ${Finds.teaseOf(r)}`,
-              ),
-            );
+          if (!r.home && r.gone) l.append(el('li', 'known', r.name + (h.finds.some(f => f.r === r && f.kind !== 'burrow') ? ': something is still there' : ': explored')));
         l.append(
           el('li', s.ruin[id] ? 'known' : '', s.ruin[id] ? `${h.ruin.name}: restored` : `${h.ruin.name}: broken`),
           ...(s.changed[id] && h.after ? [el('li', 'known', `${h.after.name}: opened by ${h.ruin.name.replace('The', 'the')}`)] : []),
@@ -165,11 +155,8 @@
     },
   };
   function visit(d) {
-    const b = Critters.find(d.id) || d,
-      there = () => G.look(b.x, b.y - 10);
-    if (d.hab === G.cur.id) return there();
-    UI.go(d.hab);
-    setTimeout(there, CONFIG.mistSeconds * 1000 + 500);
+    const b = Critters.find(d.id) || d;
+    UI.show({ hab: d.hab, x: b.x, y: b.y });
   }
   window.Journal = { show, close };
 }

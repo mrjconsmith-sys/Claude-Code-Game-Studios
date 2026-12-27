@@ -87,7 +87,8 @@
       c.globalCompositeOperation = 'lighter';
       halo(c, x, y - 10, 46, p.c, 0.3 + 0.08 * Math.sin(t * 1.5));
       c.globalCompositeOperation = 'source-over';
-      DRAW[p.key](c, p, x, y, t, halo);
+      if (p.key === 'food+warm' && Style.now.fire) Style.now.fire(c, x, y, t);
+      else DRAW[p.key](c, p, x, y, t, halo);
     }
   }
   window.Pairs = { active, near, update, draw };

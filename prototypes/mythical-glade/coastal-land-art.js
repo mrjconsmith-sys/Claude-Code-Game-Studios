@@ -50,7 +50,7 @@ LAND.coastal = () => {
     for (let x = 0; x < 236; x++) for (let y = shore(x) | 0; y < shore(x) + 12; y++) if (p.has(x, y)) p.put(x, y, ramp('a37a68 b98f74 cfa884 e0bf95'), .15 + (y - shore(x)) / 13, .8);
     for (let i = 0; i < 280; i++) { const x = rr(0, W), y = rr(400, 520); if (pw(x, y) < -.08) p.put(x, y, pick([RAMP.shell, RAMP.stone, S]), rr(.3, 1)), p.put(x + 1, y, S, .15); }
     for (let i = 0; i < 12; i++) { const x = rr(10, W - 10), y = rr(410, 490); if (pw(x, y) > -.1) continue; for (let a = 0; a < 5; a++) for (let q = 0; q < 5; q++) { p.put(x + Math.cos(a * 1.257) * q, y + Math.sin(a * 1.257) * q * .7, RAMP.shell, .75 - q * .1); p.put(x + Math.cos(a * 1.257) * q + 1, y + Math.sin(a * 1.257) * q * .7, RAMP.shell, .5 - q * .08); } }
-    for (const [cx, cy, rx, ry] of [[150, 456, 32, 10], [360, 446, 38, 11]]) for (let i = 0; i < 17; i++) { const a = i / 17 * 6.283 + rr(-.1, .1); p.rock(cx + Math.cos(a) * rx * 1.08, cy + Math.sin(a) * ry * 1.2 + 4, rr(8, 18), rr(5, 11), C, { cap: R() < .4 ? P : null }); }
+    for (const [cx, cy, rx, ry] of [[150, 456, 32, 10], [360, 446, 38, 11]]) for (let i = 0; i < 17; i++) { const a = i / 17 * 6.283 + rr(-.1, .1); p.rock(cx + Math.cos(a) * rx * 1.08, cy + Math.sin(a) * ry * 1.2 + 4, rr(8, 18), rr(5, 11), C, { cap: R() < .4 ? P : null, pow: 1.7 }); }
     tube(p, [[240, 470], [270, 462], [316, 474], [340, 470]], 5, 2, ramp('55403f 7f6a62 a89684 cfc0a8 ece2cc'));
   } });
 
@@ -61,7 +61,7 @@ LAND.coastal = () => {
     for (const d of [-4, 1, 5]) q.clump(tx + d, ty + 5, 3.5, RAMP.dirt, .45); }, { sway: 1, tap: 'leaves', leaf: green });
   // the Gull Lamp, an old beacon on the crest
   const beacon = thing(...pt(H1, 640, .4), 54, 104, (q, c, b) => { const st = RAMP.shell.slice(2).concat([[255, 255, 250]]); for (let i = 0; i < 66; i++) { const w = 15 - i * .11; for (let k = -w; k <= w; k++) { const u = (k / w + 1) / 2, red = (i / 13 | 0) % 2; q.put(c + k, b - i, red ? RAMP.red : ramp('8a7f8e b5aab0 d8d0cc f2ece0 fffdf4'), .86 - u * .6 + (fbm((c + k) / 4, i / 3) - .5) * .4 - (i % 7 < 1 ? .12 : 0), .4); } } for (let i = 0; i < 4; i++) for (let k = -13; k <= 13; k++) q.put(c + k, b - 66 - i, wood, .8 - k / 30 - i * .1); for (let i = 0; i < 13; i++) for (let k = -7; k <= 7; k++) q.rgb(c + k, b - 70 - i, Math.abs(k) === 7 || k === 0 ? [90, 64, 66] : [255, 232, 160]); for (let i = 0; i < 9; i++) for (let k = -10 + i; k <= 10 - i; k++) q.put(c + k, b - 83 - i, RAMP.red, .8 - k / 20); for (let i = 0; i < 13; i++) for (let k = -4; k <= 4; k++) if (i < 10 || Math.abs(k) < 3) q.rgb(c + k - 2, b - i, [67, 48, 58]); }, { tap: 'stone', glow: shine((r, g, b) => r > 250 && g === 232 && b === 160), halo: [0, -76, 60, '#ffe2a0'] });
-  const cr = (T, x, r, c2, h) => T_CR(...pt(T, x, .25), r, c2, h), T_CR = T.crystals, S2 = T;
+  const cr = (T, x, r, c2, h) => T_CR(...pt(T, x, .25), r, c2, h), T_CR = T.coastal.crystals, S2 = T.coastal;
   let shoreX = null; const surf = alive(118, 420, 240, 60, (a, q, t, gx, oy, L) => { shoreX = shoreX || Array.from({ length: 240 }, (_, x) => shore(x) + noise(x / 10, 5) * 4); const glow = window.glade && glade.save.ruin.coastal ? L.night : L.night * .35;
     if (Style.now.smooth) { // brushed: two thin washes that slide up the sand, and a broken line of foam
       const e = x => shoreX[x] + ((Math.sin(t * .55 + x * .012) * .5 + .5) * 9 + Math.sin(x * .11 + t * .8) * 1.6) * Math.min(1, (238 - x) / 40) + oy;

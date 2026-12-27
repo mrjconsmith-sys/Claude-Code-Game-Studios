@@ -662,7 +662,7 @@
         if (q.rise < 1) q.rise = Math.min(1, q.rise + 0.012);
         ctx.globalAlpha = clamp((0.35 + N * 0.65) * pulse * q.rise);
         const c = Math.round(q.h * q.rise);
-        ctx.drawImage(q.wholeGlow, 0, q.h - c, q.w, c, x, y + q.h - c, q.w, c);
+        ctx.drawImage(World.dressed(q, G.cur.id).wholeGlow, 0, q.h - c, q.w, c, x, y + q.h - c, q.w, c);
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'lighter';
         halo(
@@ -1025,6 +1025,66 @@
       ctx.drawImage(p, X - (Style.w(p) >> 1), Y - (Style.h(p) >> 1));
     }
   }
+  // The pictures in bubbles get a dark rim, so that pale ones can be read on the pale ground.
+  const rims = new Map();
+  function rimmed(icon) {
+    const key = Style.name + icon;
+    if (rims.has(key)) return rims.get(key);
+    const p = Sprites.item(icon),
+      k = p.width / Style.w(p),
+      dark = G.mk(p.width, p.height),
+      o = G.mk(p.width, p.height),
+      d = dark.getContext('2d');
+    d.drawImage(p, 0, 0);
+    d.globalCompositeOperation = 'source-in';
+    d.fillStyle = '#5a3a1c';
+    d.fillRect(0, 0, p.width, p.height);
+    const c = o.getContext('2d');
+    for (const [x, y] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) c.drawImage(dark, x * k, y * k);
+    c.drawImage(p, 0, 0);
+    if (icon === 'light') {
+      c.globalCompositeOperation = 'multiply';
+      c.fillStyle = '#e8a040';
+      c.fillRect(0, 0, p.width, p.height);
+      c.globalCompositeOperation = 'destination-in';
+      c.drawImage(p, 0, 0);
+      c.globalCompositeOperation = 'destination-over';
+      for (const [x, y] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) c.drawImage(dark, x * k, y * k);
+    }
+    rims.set(key, o);
+    return o;
+  }
+  // Signs drawn as bold shapes, because the painted ones are too soft to read this small.
+  const SIGN_INK = { light: '#e59a2c', sleep: '#7f86c8', rain: '#4f9ac4', high: '#7db35c', ground: '#c8944e', deep: '#8a70b8' },
+    arrow = (c, x, y, d) => {
+      for (const [i, j] of [[0, -7], [6, 0], [2.5, 0], [2.5, 6], [-2.5, 6], [-2.5, 0], [-6, 0]]) c.lineTo(x + i, y + j * d);
+      c.closePath();
+    },
+    SIGNS = {
+      light: (c, x, y) => {
+        for (let i = 0; i < 8; i++) c.lineTo(x + Math.cos((i * Math.PI) / 4) * (i % 2 ? 2.4 : 7), y + Math.sin((i * Math.PI) / 4) * (i % 2 ? 2.4 : 7));
+        c.closePath();
+      },
+      sleep: (c, x, y) => {
+        c.arc(x, y, 6.5, 0.2, 4.5);
+        c.quadraticCurveTo(x + 0.5, y + 2.5, x + 6.4, y + 1.3);
+        c.closePath();
+      },
+      rain: (c, x, y) => {
+        for (const [i, j] of [[-4, -2], [3.5, -3], [0.5, 4]]) {
+          c.moveTo(x + i, y + j - 4);
+          c.quadraticCurveTo(x + i + 4, y + j + 3, x + i, y + j + 3);
+          c.quadraticCurveTo(x + i - 4, y + j + 3, x + i, y + j - 4);
+        }
+      },
+      high: (c, x, y) => arrow(c, x, y, 1),
+      deep: (c, x, y) => arrow(c, x, y, -1),
+      ground: (c, x, y) => {
+        c.moveTo(x - 7, y + 4);
+        c.quadraticCurveTo(x - 2, y - 7, x + 7, y + 4);
+        c.closePath();
+      },
+    };
   function thought(x, y, icon, gold) {
     const w = 22,
       h = 20,
@@ -1041,7 +1101,16 @@
       ctx.strokeStyle = gold ? 'rgba(200,135,40,.8)' : 'rgba(70,110,115,.6)';
       ctx.lineWidth = 0.7;
       ctx.stroke();
-      return void ctx.drawImage(Sprites.item(icon), X + 3, Y + 2);
+      if (SIGNS[icon]) {
+        ctx.beginPath();
+        SIGNS[icon](ctx, X + 11, Y + 10);
+        ctx.fillStyle = SIGN_INK[icon];
+        ctx.fill();
+        ctx.strokeStyle = '#4a3420';
+        ctx.lineWidth = 1.1;
+        return void ctx.stroke();
+      }
+      return void ctx.drawImage(rimmed(icon), X + 3, Y + 2, 16, 16);
     }
     ctx.fillStyle = gold ? '#e0a23c' : '#4d7a78';
     ctx.fillRect(X + 2, Y, w - 4, h);
@@ -1053,7 +1122,7 @@
     ctx.fillRect(X + 1, Y + 2, w - 2, h - 4);
     ctx.fillRect(x - 2, y - 5, 4, 3);
     ctx.fillRect(x - 1, y - 2, 2, 2);
-    ctx.drawImage(Sprites.item(icon), X + 3, Y + 2);
+    ctx.drawImage(rimmed(icon), X + 3, Y + 2, 16, 16);
   }
   // A thin mark at the edge while you move up or down: where you are, and where your creatures are. It takes no touches.
   let railFor = 0,

@@ -38,7 +38,8 @@
     return b;
   };
 
-  function say(s, ms = 3600) {
+  function say(s, ms = 3600, high = false) {
+    $('say').classList.toggle('high', high);
     $('hint').classList.remove('on');
     $('say').textContent = s;
     $('say').classList.add('on');
@@ -47,7 +48,8 @@
   }
   function hint(on) {
     if (!on) G.save.hinted = true;
-    else $('hint').textContent = G.save.beasts.length || G.save.eggs.length ? 'Drag to look around.' : Goals.now().text + '.';
+    $('hint').textContent = 'Drag to look around.';
+    if (on && !G.save.beasts.length && !G.save.eggs.length) return; // the goal line already says what to do
     $('hint').classList.toggle('on', on);
   }
   let nudges = 0;
@@ -105,7 +107,7 @@
     return h;
   };
 
-  function card(b) {
+  function card(b, told) {
     // a creature you know
     const d = b.d,
       lv = Critters.levelOf(d),
@@ -117,10 +119,12 @@
         .join(' and ');
     top.append(hearts(lv), line);
     line.textContent = `${d.known.trait ? b.tr.name + ' ' : ''}${d.known.trait ? b.sp.name.toLowerCase() : b.sp.name}. ${d.name} ${Critters.doing(b)}.`;
-    const wish = Critters.wishText(d);
+    const wish = Critters.wishText(d),
+      mist = Finds.leadable(G.cur, b);
     sheet(
       [
         h,
+        told ? el('p', 'told', told) : null,
         wish ? el('p', '', wish) : null,
         loves ? el('p', 'small', `Loves ${loves}.`) : null,
         row(
@@ -132,6 +136,16 @@
             },
             { id: 'shGo' },
           ),
+          mist
+            ? button(
+                `Ask ${d.name} to lead you into the mist`,
+                () => {
+                  closeSheet();
+                  Finds.lead(G.cur, mist, b);
+                },
+                { id: 'shLead', quiet: true },
+              )
+            : null,
           button(
             'Journal',
             () => {
@@ -250,7 +264,8 @@
   }
   function mistSheet(r) {
     const h = G.cur,
-      a = Finds.asks(h, r);
+      a = Finds.asks(h, r),
+      guide = r.lift.by === 'lead' ? Finds.leader(h) : null;
     sheet(
       [
         head(null, r.name),
@@ -266,7 +281,16 @@
                 },
                 { id: 'shGo', off: !a.ok },
               )
-            : null,
+            : guide
+              ? button(
+                  `Ask ${guide.d.name} to come`,
+                  () => {
+                    closeSheet();
+                    Finds.lead(h, r, guide);
+                  },
+                  { id: 'shGo' },
+                )
+              : null,
           close(),
         ),
       ],
@@ -319,6 +343,10 @@
       whole = s.ruin[id],
       cost = CONFIG.ruinCost,
       enough = Light.has(cost);
+    if (!s.sawRuin[id]) {
+      s.sawRuin[id] = 1;
+      Save.keep();
+    }
     const mend = () => {
       Light.spend(cost);
       closeSheet();
@@ -377,11 +405,37 @@
       'note',
     );
   }
+  // Looks at a place, in this habitat or another one.
+  function show({ hab, x, y }) {
+    const there = () => G.look(x, y - 10);
+    if (hab === G.cur.id) return there();
+    go(hab);
+    setTimeout(there, CONFIG.mistSeconds * 1000 + 500);
+  }
   function awaySheet(words, lines) {
     const l = el('ul');
-    lines.forEach(t => l.append(el('li', '', t)));
+    let shown = false;
+    lines.forEach(t => {
+      const li = el('li', '', t.text);
+      if (t.at && !shown) {
+        shown = true;
+        li.append(
+          row(
+            button(
+              'Show me',
+              () => {
+                closeSheet();
+                show(t.at);
+              },
+              { id: 'shShow' },
+            ),
+          ),
+        );
+      }
+      l.append(li);
+    });
     hint(false);
-    sheet([head(null, `You were away ${words}`), l, row(button('Good to be back', closeSheet, { id: 'shGo' }))], 'away');
+    sheet([head(null, `You were away ${words}`), l, row(button('Good to be back', closeSheet, { id: 'shGo', quiet: true }))], 'away');
   }
 
   // ---- the bag ----
@@ -581,6 +635,7 @@
     fly,
     goal,
     go,
+    show,
     mark,
     timeText,
     tick,

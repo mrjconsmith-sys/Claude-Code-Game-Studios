@@ -120,6 +120,47 @@ const T = { // small standing things shared by the habitats
   crystals: (x, y, r, c2, halo) => thing(x, y, 48, 46, (p, c, b) => { p.crystal(c - 8, b, 22, 4, -.2, c2); p.crystal(c + 10, b, 18, 4, .3, r); p.crystal(c, b, 36, 6, .03, r); p.crystal(c + 5, b, 13, 3.5, .1, c2); }, { tap: 'crystal', glow: shine((a, g, b) => b > 170), halo: [0, -18, 26, halo] }),
   pine: (x, y, h, w, snow) => thing(x, y, w + 14, h + 10, (p, c, b) => p.pine(c, b, h, w, RAMP.pine, snow), { sway: 1, tap: snow ? 'snow' : 'leaves' }),
 };
+// The same places hold a different kind of stone and of glowing growth in each habitat. Same arguments, same size, so the
+// layout never changes. T itself keeps the ice crystals, and pointed rock goes to Alpine.
+{
+  const glowing = o => ({ tap: 'crystal', glow: shine((a, g, b) => Math.max(a, g, b) > 200), ...o });
+  // one rounded form, lit from the upper left; tex(u, w) may change the shade
+  const lump = (p, cx, cy, rx, ry, r, v = 0, tex) => {
+    for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) { const u = x / rx, w = y / ry, q = u * u + w * w; if (q <= 1) p.put(cx + x, cy + y, r, .52 - u * .22 - w * .34 + (1 - q) * .1 + v + (tex ? tex(u, w) : 0), .3); }
+  };
+  const branch = (p, x, y, a, L, w, r, deep) => { // coral: arms that fork and end in round pale tips
+    const X = x + Math.sin(a) * L, Y = y - Math.cos(a) * L; p.limb(x, y, X, Y, w + .7, w * .8 + .7, r.map(q => q.map((v, i) => v * [.72, .6, .7][i])).slice(0, 3)); p.limb(x, y, X, Y, w * .7, w * .6, r);
+    if (deep) { branch(p, X, Y, a - rr(.35, .6), L * .72, w * .8, r, deep - 1); branch(p, X, Y, a + rr(.35, .6), L * .66, w * .8, r, deep - 1); } else lump(p, X, Y, w + .8, w + .8, r, .4);
+  };
+  // Forest: a round stone split open, with a hollow of light inside, and its other half lying by it.
+  T.forest = { ...T,
+    crystals: (x, y, r, c2, halo) => thing(x, y, 48, 46, (p, c, b) => {
+      lump(p, c + 13, b - 5, 8, 6, RAMP.stone, 0, (u, w) => (noise(u * 4 + 9, w * 4 + 9) - .5) * .4); lump(p, c - 3, b - 13, 14, 14, RAMP.stone, 0, (u, w) => (noise(u * 5 + 20, w * 5 + 20) - .5) * .45);
+      for (let j = -9; j <= 9; j++) for (let i = -7; i <= 7; i++) { const d = Math.hypot(i / 7, j / 9), n = noise(Math.atan2(j, i) * 3 + 20, 3) * .25; if (d > 1 - n * .5) continue; p.put(c - 2 + i, b - 13 + j, d > .74 ? c2 : r, d > .74 ? .35 : 1.05 - d * .8 + (Math.abs(Math.sin(Math.atan2(j, i) * 5)) < .3 ? -.25 : 0), .2); }
+      for (let i = -12; i < 7; i++) for (let k = 0; k < 3 + noise(i / 3, 5) * 4; k++) if (Math.abs(i + 3) < 11) p.put(c + i, b - 13 - Math.sqrt(Math.max(0, 196 - (i + 3) ** 2)) + k, RAMP.meadow, .8 - k * .12);
+    }, glowing({ halo: [0, -14, 26, halo] })),
+    // a low boulder, round as a loaf, under a cushion of moss
+    rock: (x, y, w, h, r, cap) => thing(x, y, w + 6, h + 4, (p, c, b) => { const n = (u, v) => (fbm(u * 3 + 9, v * 3 + 9) - .5) * .6; lump(p, c + w * .3, b - h * .24, w * .2, h * .26, r, -.06, n); lump(p, c - w * .06, b - h * .46, w * .42, h * .5, r, 0, n); for (let i = -w * .4; i < w * .34; i++) { const u = (i + w * .06) / (w * .42), top = b - h * .46 - h * .5 * Math.sqrt(Math.max(0, 1 - u * u)); if (Math.abs(u) < .86) for (let k = 0; k < h * (.2 + noise(i / 4, 7) * .3); k++) p.put(c + i, top + k, cap || RAMP.meadow, .86 - k / h - u * .15); } }, { tap: 'stone' }),
+  };
+  // Coastal: branching coral, and banded stones the sea has rolled smooth.
+  T.coastal = { ...T,
+    crystals: (x, y, r, c2, halo) => thing(x, y, 48, 46, (p, c, b) => { branch(p, c + 9, b, .35, 9, 2, c2, 1); branch(p, c - 9, b, -.35, 10, 2, c2, 1); branch(p, c, b, .03, 13, 2.6, r, 2); }, glowing({ halo: [0, -18, 26, halo] })),
+    rock: (x, y, w, h, r, cap) => thing(x, y, w + 6, h * 1.2 + 4, (p, c, b) => {
+      const band = (u, v) => Math.abs(Math.sin(v * 5 + u * 1.4)) < .28 ? -.2 : .04; // pale bands, as in a stone rolled by the tide
+      lump(p, c + w * .3, b - h * .2, w * .2, h * .22, RAMP.sand, -.12); lump(p, c - w * .08, b - h * .48, w * .4, h * .5, r, .04, band); lump(p, c + w * .06, b - h * .92, w * .16, h * .17, RAMP.sand, -.08, band);
+      lump(p, c - w * .4, b - h * .1, w * .1, h * .13, RAMP.shell, .1); lump(p, c - w * .27, b - h * .07, w * .07, h * .1, RAMP.shell, .2);
+    }, { tap: 'stone' }),
+  };
+  // Alpine: ice crystals, and slabs that frost has split into upright blades.
+  T.alpine = { ...T,
+    rock: (x, y, w, h, r, cap) => thing(x, y, w + 6, h * 1.5 + 4, (p, c, b) => { for (const [d, k, ww, lean] of [[.16, .85, .1, .12], [-.2, 1.1, .11, -.1], [.36, .55, .1, .3], [-.4, .5, .09, -.3], [.0, 1.45, .12, .03]]) { const H = h * k, W0 = w * ww; for (let i = 0; i < H; i++) for (let e = -W0; e <= W0; e++) { const u = e / W0, top = H * (u < -.2 ? 1 + (u + .2) * .35 : 1 - (u + .2) * .5); if (i > top) continue; const snowy = cap && top - i < 2 + noise((c + e) / 2, d * 9 + 9) * 3; p.put(c + d * w + e + lean * i, b - i, snowy ? cap : r, snowy ? .95 - u * .2 : (u < -.2 ? .85 : u < .75 ? .36 : .1) - (1 - i / H) * .14, .3); } } }, { tap: 'stone' }),
+  };
+  // Mesa: desert roses, whorls of flat blades, and flat stones stacked by the wind.
+  T.mesa = { ...T,
+    crystals: (x, y, r, c2, halo) => thing(x, y, 48, 46, (p, c, b) => { const rose = (X, Y, R0, q) => { for (const [n, k, v] of [[6, 1, -.12], [5, .62, .14]]) for (let i = 0; i < n; i++) { const a = .2 + (Math.PI - .4) * i / (n - 1), L = R0 * k * (1 - .16 * (i % 2)), ca = Math.cos(a), sa = Math.sin(a); for (let j = 0; j < L; j += .4) { const t = j / L, W0 = (t < .55 ? .5 + t * .9 : (1 - t) * 2.2) * R0 * .105 + .4; for (let e = -W0; e <= W0; e += .4) p.put(X + ca * j - sa * e, Y - sa * j - ca * e, q, (e < 0 ? .3 : .62) + v + t * .16, .1); } } }; rose(c + 13, b, 13, c2); rose(c - 4, b, 26, r); }, glowing({ halo: [0, -12, 26, halo] })),
+    rock: (x, y, w, h, r, cap) => thing(x, y, w + 6, h + 4, (p, c, b) => { let Y = b; const n = Math.max(3, Math.round(h / 7)), H = h / n; for (let i = 0; i < n; i++) { const hw = w * .5 * (1 - i / n * .42) * rr(.82, 1), o = rr(-.05, .05) * w * i; for (let j = 0; j < H; j++) { const e = hw - (j < 1 || j > H - 2 ? 2 : 0); for (let k = -e; k <= e; k++) p.put(c + o + k, Y - j, i % 2 ? RAMP.dune : r, .34 + j / H * .42 - k / hw * .16 - (j < 1 ? .2 : 0) + (noise((k + i * 9) / 5, j) - .5) * .2, .3); } Y -= H; } }, { tap: 'stone' }),
+  };
+}
 // Shared by the places a restored ruin brings (h.after in the *-land-art.js files).
 // A lamp of paper and wood on a cord. y: where the cord is tied. dark: not lit yet, painted straight into the land.
 function lanternPaint(p, x, y, len, r, rmp) {

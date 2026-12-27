@@ -144,14 +144,12 @@ const { chromium } = require('playwright'),
     a.x = (Math.max(0, r.x0) + Math.min(W, r.x1)) / 2;
     a.y = (r.y0 + r.y1) / 2;
     h.after = a;
+    const shut = !!World.mistAt(h, a.x, a.y);
     glade.save.ruin.alpine = 1;
-    go(12);
-    const held = !glade.save.changed.alpine;
-    h.mistGone = 1;
-    go(3);
-    return held && glade.save.changed.alpine === 1;
+    go(10);
+    return shut && !World.mistAt(h, a.x, a.y) && glade.save.changed.alpine === 1;
   });
-  say(misty, 'a new place under mist is only shown once the mist has gone');
+  say(misty, 'a new place under mist is shown within ten seconds, and the mist over it goes');
 
   // ---- two stones ----
   await p.waitForTimeout(2600); // the words about the ruin come on a real timer

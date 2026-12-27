@@ -79,6 +79,7 @@
     glow: { fine: 1, broad: 2, hue: 2, warp: 1.1, load: 0.5, lift: 0.1, sober: 0, gap: 1 },
     lamp: { fine: 2, broad: 3, hue: 4, warp: 0.7, load: 0.55, lift: 0.1, sober: 0, gap: 1 },
     sprite: { fine: 1, broad: 1, hue: 1, warp: 0.5, load: 1, sober: 0.5, gap: 1 },
+    food: { fine: 1, broad: 2, hue: 2, warp: 0.2, load: 1.35, lift: -0.04, sober: 0.3, rim: 0.4, gap: 1 },
     beast: { fine: 2, broad: 4, hue: 6, warp: 0.35, load: 1.3, lift: -0.06, sober: 0.4, rim: 0.25, gap: 1 },
   };
   // Darkness at which each wash begins, and how much pigment it lays down.
@@ -485,6 +486,38 @@
     return S.paint(G.word(id) * 300);
   }
 
+  // Foods and finds: smooth forms and small brush touches, so that they can be named at the size of a thumbnail.
+  function item(id) {
+    const [what, mark, hab] = id.split(':'),
+      S = new Brush(what === 'mark' ? { w: 32, h: 26, foot: 24 } : { w: 16, h: 16, foot: 15 });
+    if (what === 'mark') drawMark(S, mark, hab);
+    else drawItem(S, id);
+    const late = S.late;
+    S.late = [];
+    const c = S.paint(G.word(id) * 300, 'food'),
+      g = c.getContext('2d'),
+      p = S.p;
+    // over the washes, a second careful layer of the true colour, with a darker line where it dried at the edge
+    for (let y = 0; y < p.h; y++)
+      for (let x = 0; x < p.w; x++) {
+        if (!p.has(x, y)) continue;
+        let rim = 0;
+        for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!p.has(x + i, y + j)) rim = 1;
+        const k = (y * p.w + x) * 4,
+          v = (rim ? 0.42 : 0.9) * (1 - Math.max(0, tooth[(y << 9) | x]) * 0.22);
+        for (let j = 0; j < 3; j++) p.d[k + j] *= v + (j === 2 && rim ? 0.08 : 0);
+      }
+    g.globalCompositeOperation = 'source-atop';
+    g.globalAlpha = 0.72;
+    g.drawImage(p.canvas(), 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = 1;
+    g.setTransform(Q, 0, 0, Q, 0, 0);
+    for (const f of late) f(g);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    return c;
+  }
+
   // ---- flowers, one petal at a time ----
   const petal = (g, L, w, c, dark) => {
     const s = g.createLinearGradient(0, 0, L, 0);
@@ -650,56 +683,205 @@
     ctx.globalCompositeOperation = 'source-over';
   }
   function water(ctx, L, y0, y1, h, t) {
-    const g = ctx.createLinearGradient(0, y0, 0, y1);
-    g.addColorStop(0, G.css(G.mix(hex(h.water), [205, 240, 236], 0.72)));
+    const pale = G.mix(hex(h.water), [205, 240, 236], 0.72),
+      far = h.waterY[0] < 300, // the open sea; ponds inside the land hide their own edge
+      soft = far ? 16 : 0,
+      g = ctx.createLinearGradient(0, y0 - soft * 0.4, 0, y1);
+    // the far edge was laid on wet paper: it fades into the sky and wanders, there is no ruled line
+    g.addColorStop(0, G.css(pale, far ? 0 : 1));
+    if (far) {
+      g.addColorStop(Math.min(0.2, 5 / (y1 - y0)), G.css(pale, 0.5));
+      g.addColorStop(Math.min(0.4, 22 / (y1 - y0)), G.css(pale, 0.95));
+    }
     g.addColorStop(1, G.css(G.mix(hex(h.water), [150, 205, 215], 0.45)));
     ctx.fillStyle = g;
-    ctx.fillRect(0, y0, G.VW, y1 - y0);
-    ctx.fillStyle = 'rgba(255,253,246,.7)'; // slivers of bare paper
-    for (let i = 0; i < 60; i++) {
+    ctx.beginPath();
+    ctx.moveTo(0, y1);
+    for (let x = 0; x <= G.VW + 8; x += 8) ctx.lineTo(x, y0 - (far ? 6 * noise((x + G.cam * 0.5) / 26, 4) : 0));
+    ctx.lineTo(G.VW + 8, y1);
+    ctx.fill();
+    // long brush strokes: broad blue ones first, then slivers of bare paper, all tapering to nothing
+    for (let i = 0; i < 44; i++) {
       const z = hash(i, 7),
-        y = y0 + 2 + z * z * (y1 - y0 - 3),
+        y = y0 + 6 + z * z * (y1 - y0 - 8),
+        w = (7 + z * 26) * (0.7 + 0.3 * Math.sin(t * 0.7 + i)),
         x = ((((hash(i, 3) * 640 + t * (1 + z * 3) - G.cam * (0.5 + z * 0.5)) % 640) + 640) % 640) - 40,
-        w = (3 + z * 9) * (0.6 + 0.4 * Math.sin(t + i));
-      if (x < G.VW) ctx.fillRect(x, y, w, 0.8);
+        thick = (i % 3 ? 0.5 : 1.1) + z * 0.9;
+      if (x - w > G.VW || x + w < 0) continue;
+      ctx.fillStyle = i % 3 ? 'rgba(255,253,246,.5)' : 'rgba(40,120,150,.2)';
+      ctx.beginPath();
+      ctx.moveTo(x - w, y);
+      ctx.quadraticCurveTo(x - w * 0.2, y - thick * 1.6, x + w, y + 0.4);
+      ctx.quadraticCurveTo(x + w * 0.1, y + thick * 0.9, x - w, y);
+      ctx.fill();
     }
   }
 
-  // A waterfall: one pale wash, darker at its sides, with strokes of blue and bare paper running down it.
+  // Falling water. Three sheets of streaks are painted once and slide down at different speeds; the shape of the fall is
+  // a soft mask with a wandering edge, worn thin by the tooth of the paper, that does not move. It fades into its pool.
+  let streaks;
+  function streakSheets() {
+    if (streaks) return streaks;
+    fields();
+    const W = 128,
+      H = 256;
+    streaks = [
+      [[108, 168, 200], 0.44, 0.75, 6, 0],
+      [[52, 118, 164], 0.57, 0.55, 5, 90],
+      [[255, 253, 246], 0.55, 1, 4, 170],
+    ].map(([c, from, most, fine, k]) => {
+      const im = new ImageData(W, H);
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++) {
+          const v = y / H, // blended with itself so that the sheet repeats
+            f = w => noise(x / fine + k, w / 46 + k) * 0.65 + noise(x / (fine * 0.45) + k, w / 22) * 0.35,
+            n = lerp(f(y), f(y - H), v),
+            i = (y * W + x) * 4;
+          im.data[i] = c[0];
+          im.data[i + 1] = c[1];
+          im.data[i + 2] = c[2];
+          im.data[i + 3] = 255 * most * smooth(from, from + 0.2, n + tooth[((y & 511) << 9) | x] * 0.12);
+        }
+      const o = document.createElement('canvas');
+      o.width = W;
+      o.height = H;
+      o.getContext('2d').putImageData(im, 0, 0);
+      return o;
+    });
+    return streaks;
+  }
+  const falls = new Map();
+  function fallMask(H0, w0, w1, lean) {
+    const key = [H0, w0, w1, lean].join();
+    if (falls.has(key)) return falls.get(key);
+    fields();
+    const q = Math.min(Q, 2),
+      pad = Math.max(w0, w1) + 8,
+      W = Math.ceil((pad * 2 + Math.abs(lean)) * q),
+      H = Math.ceil((H0 + 8) * q),
+      im = new ImageData(W, H),
+      left = pad + Math.max(0, -lean);
+    for (let y = 0; y < H; y++) {
+      const k = clamp(y / q / H0),
+        c = left + lean * Math.sqrt(k),
+        w = lerp(w0, w1, k * k),
+        ends = smooth(0, 4, y / q) * (1 - smooth(H0 - 5, H0 + 6, y / q));
+      for (let x = 0; x < W; x++) {
+        const at = (((y + (H0 | 0) * 3) & 511) << 9) | (x & 511),
+          far = w - Math.abs(x / q - c + wob[at] * 4) + wob2[at] * 7, // the sides wander, and thin out in places
+          v = smooth(-1.6, 3.2, far) * ends * (0.9 + tooth[at] * 0.7);
+        im.data[(y * W + x) * 4 + 3] = 255 * clamp(v);
+      }
+    }
+    const mask = document.createElement('canvas'),
+      own = document.createElement('canvas');
+    mask.width = own.width = W;
+    mask.height = own.height = H;
+    own.q = q;
+    mask.getContext('2d').putImageData(im, 0, 0);
+    const m = { mask, own, left, q };
+    falls.set(key, m);
+    return m;
+  }
   function fall(a, x, y0, y1, w0, w1, lean, t, speed) {
-    const H0 = y1 - y0,
-      at = k => x + lean * Math.sqrt(k),
-      wide = k => lerp(w0, w1, k * k) * (1 + 0.1 * Math.sin(k * 17 + x));
-    a.beginPath();
-    for (let i = 0; i <= 12; i++) a.lineTo(at(i / 12) - wide(i / 12), y0 + (H0 * i) / 12);
-    for (let i = 12; i >= 0; i--) a.lineTo(at(i / 12) + wide(i / 12), y0 + (H0 * i) / 12);
-    a.closePath();
-    a.fillStyle = 'rgba(200,230,240,.9)';
-    a.fill();
-    a.strokeStyle = 'rgba(70,135,175,.45)';
-    a.lineWidth = 0.7;
-    a.stroke();
-    a.lineCap = 'round';
-    const n = 8 + ((w0 + w1) * 0.7) | 0;
-    for (let i = 0; i < n; i++) {
-      const u = (hash(i, 21) - 0.5) * 1.7,
-        L = 12 + hash(i, 22) * 26,
-        j = ((hash(i, 23) * (H0 + L) + t * speed * (0.5 + hash(i, 24) * 0.35)) % (H0 + L)) - L,
-        a0 = clamp(j / H0),
-        a1 = clamp((j + L) / H0);
-      if (a1 <= a0) continue;
-      a.strokeStyle = i % 3 ? 'rgba(96,160,196,.5)' : 'rgba(255,253,246,.9)';
-      a.lineWidth = 0.7 + hash(i, 25) * 1.1;
+    if (y1 < -10 || y0 > G.VH + 10) return;
+    const { mask, own, left, q } = fallMask(y1 - y0, w0, w1, lean),
+      g = own.getContext('2d'),
+      W = own.width,
+      H = own.height;
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = 'rgba(206,232,238,.72)'; // the rock behind shows through a little
+    g.fillRect(0, 0, W, H);
+    streakSheets().forEach((s, i) => {
+      const down = (t * speed * q * [0.55, 0.75, 0.95][i]) % 256;
+      for (let y = down - 256; y < H; y += 256) for (let X = -((i * 37) % 60); X < W; X += 128) g.drawImage(s, X, y);
+    });
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(mask, 0, 0);
+    a.drawImage(own, x - left, y0, W / q, H / q);
+    // spray where it lands: soft puffs of bare paper
+    for (let i = 0; i < 7; i++) {
+      const k = (t * (0.35 + hash(i, 31) * 0.3) + hash(i, 32)) % 1,
+        r = 2 + k * 5;
+      a.fillStyle = `rgba(255,253,246,${0.42 * Math.sin(k * 3.14)})`;
       a.beginPath();
-      a.moveTo(at(a0) + u * wide(a0), y0 + a0 * H0);
-      a.lineTo(at(a1) + u * wide(a1), y0 + a1 * H0);
-      a.stroke();
+      a.ellipse(x + lean + (hash(i, 33) - 0.5) * w1 * 2.4, y1 - 1 - k * 7, r, r * 0.7, 0, 0, 7);
+      a.fill();
+    }
+  }
+
+  // A small fire, painted wet: each tongue is a wash of colour that fades into the paper, warm red outside and bare paper within.
+  // Twelve sheets are painted once. It is narrow and low, so that a stone on either side stays in view.
+  let flames;
+  function fire(ctx, x, y, t) {
+    fields();
+    const q = Q,
+      W = 34,
+      H = 36,
+      N0 = 12;
+    flames = flames || slow(N0, n => {
+      const im = new ImageData(W * q, H * q),
+        ph = (n / N0) * 6.283;
+      for (let Y = 0; Y < H * q; Y++)
+        for (let X = 0; X < W * q; X++) {
+          const at = ((Y + 40) << 9) | (X + n * 7),
+            u = X / q - W / 2 + wob[at] * 2,
+            up = (H - 5 - Y / q) / 24; // 0 at the embers, 1 at the highest tip
+          if (up < -0.1) continue;
+          let v = 0;
+          for (const [cx, h, w, k] of [[0, 1, 5.4, 0], [-4.4, 0.62, 3.6, 2], [4.6, 0.7, 3.5, 4]]) {
+            const e = h * (0.9 + 0.12 * Math.sin(ph + k)),
+              s = up / e;
+            if (s > 1.05) continue;
+            const sway = Math.sin(ph + k + up * 5) * 2.4 * up,
+              half = w * Math.pow(Math.max(0, 1 - s), 0.62) * (0.62 + 0.75 * Math.sin(Math.min(1, s * 1.6 + 0.35) * 2.2));
+            v = Math.max(v, (half - Math.abs(u - cx - sway)) / w);
+          }
+          v = v * smooth(-0.1, 0.06, up) + (wob2[at] * 0.1);
+          if (v <= 0.02) continue;
+          const c = v < 0.3 ? G.mix([206, 74, 52], [240, 128, 58], v / 0.3) : v < 0.6 ? G.mix([240, 128, 58], [253, 204, 104], (v - 0.3) / 0.3) : G.mix([253, 204, 104], PAPER, Math.min(1, (v - 0.6) / 0.3)),
+            i = (Y * W * q + X) * 4;
+          for (let j = 0; j < 3; j++) im.data[i + j] = c[j] * (1 - Math.max(0, tooth[at]) * 0.18);
+          im.data[i + 3] = 255 * smooth(0.02, 0.2, v) * (0.92 + tooth[at] * 0.35);
+        }
+      const c = document.createElement('canvas');
+      c.width = W * q;
+      c.height = H * q;
+      c.q = q;
+      c.getContext('2d').putImageData(im, 0, 0);
+      return c;
+    });
+    // two small logs and the embers under them
+    ctx.lineCap = 'round';
+    for (const [a, b, c, w] of [[-7, 6, '#5b4048', 3], [6, -7, '#765348', 2.6]]) {
+      ctx.strokeStyle = c;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(x + a, y);
+      ctx.quadraticCurveTo(x, y - 3.4, x + b, y - 2);
+      ctx.stroke();
+    }
+    const at = t * 9,
+      n = Math.floor(at) % N0,
+      k = at % 1;
+    ctx.drawImage(flames[n], x - W / 2, y - H + 3, W, H);
+    ctx.globalAlpha = k; // one sheet melts into the next
+    ctx.drawImage(flames[(n + 1) % N0], x - W / 2, y - H + 3, W, H);
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 5; i++) {
+      const z = (t * 0.3 + hash(i, 2)) % 1;
+      ctx.fillStyle = `rgba(240,150,70,${0.8 * (1 - z)})`;
+      ctx.beginPath();
+      ctx.ellipse(x + Math.sin(t + i * 2) * (3 + z * 5), y - 18 - z * 30, 0.9, 0.9, 0, 0, 7);
+      ctx.fill();
     }
   }
 
   Style.add('watercolour', {
     label: 'watercolour',
     fall,
+    fire,
     res: Q,
     smooth: true,
     veil: 0.62, // thinner mist: pale paint hides more than dark pixels do
@@ -707,6 +889,7 @@
     roundDots: true,
     washes,
     picture(p, what, habitat) {
+      if (p.item) return item(p.item);
       const kind = KINDS[what] ? what : 'thing',
         q = Math.min(Q, KINDS[kind].res || Q); // the distance is soft anyway, so it needs fewer pixels
       const c = washes(p.part ? relief(p, habitat) : p.d, p.w, p.h, q, kind, p.w * 7 + p.h, q);
