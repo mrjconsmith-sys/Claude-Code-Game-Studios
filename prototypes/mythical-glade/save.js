@@ -9,6 +9,7 @@ const Save = {
       v: Save.VERSION,
       light: 0,
       sound: false,
+      style: '', // the look chosen in the clock panel; empty means CONFIG.style
       hinted: false,
       seen: 0,
       skew: 0,

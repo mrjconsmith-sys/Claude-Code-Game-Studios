@@ -516,6 +516,18 @@
       Sound.audio();
       Sound.chime(3);
     };
+    const look = () => ($('look').textContent = 'Look: ' + (Style.now.label || Style.name));
+    look();
+    $('look').onclick = () => {
+      const all = Object.keys(Style.list);
+      G.save.style = all[(all.indexOf(Style.name) + 1) % all.length];
+      $('look').textContent = 'Painting…';
+      setTimeout(() => {
+        glade.style(G.save.style);
+        look();
+        Save.keep();
+      }, 60);
+    };
     $('bag').onclick = () => bag(!$('tray').classList.contains('on'));
     $('book').onclick = () => Journal.show();
     document.querySelectorAll('[data-h]').forEach(b => (b.onclick = () => go(b.dataset.h)));

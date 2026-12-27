@@ -53,6 +53,23 @@
     Render.draw();
   }
 
+  // Changes how everything is painted. Where things are, and what they do, stays as it is.
+  function style(name) {
+    if (!name) return Style.name;
+    if (!Style.use(name)) return 'Styles: ' + Object.keys(Style.list).join(', ');
+    document.body.classList.toggle('smooth', Style.now.smooth);
+    Sprites.restyle();
+    World.restyle();
+    Render.common();
+    Render.size();
+    if (G.cur) {
+      World.build(G.cur.id);
+      World.thumb(G.cur.id);
+    }
+    return Style.name;
+  }
+  if (!Style.use(Style.first())) Style.use('pixel');
+  document.body.classList.toggle('smooth', Style.now.smooth);
   Render.size();
   addEventListener('resize', Render.size);
   Render.common();
@@ -60,7 +77,8 @@
   const first = HABITATS[G.save.last] ? G.save.last : CONFIG.startHabitat;
   enter(first);
   UI.mark(first);
-  World.thumb(first);
+  if (Style.now.res === 1) World.thumb(first);
+  else setTimeout(() => World.thumb(first), 120);
   UI.hud();
   requestAnimationFrame(frame);
   if (!G.save.hinted) setTimeout(() => UI.hint(true), 1500);
@@ -99,14 +117,14 @@
   });
   // Paints the next picture a creature here will need, a little at a time, so that nothing stutters later.
   setInterval(() => {
-    if (!G.run || document.hidden) return;
+    if (!G.run || document.hidden || World.dressMore(G.cur)) return;
     const next = Critters.herd(G.cur.id)
       .map(b => [b.d.sp, Critters.stageOf(b.d)])
       .concat(Eggs.here(G.cur.id).map(e => [e.sp, 'baby']));
     for (const [sp, stage] of next)
       for (const pose of ['idle', 'walk', 'climb', 'sleep', 'happy', 'eat'])
         if (!Sprites.has(sp, stage, pose)) return void Sprites.creature(sp, stage, pose);
-  }, 90);
+  }, 60);
 
   // ---- for the tools and for testing by hand ----
   const open = r => {
@@ -204,6 +222,7 @@
   };
   window.glade = {
     go: UI.go,
+    style,
     step,
     draw: Render.draw,
     save: G.save,

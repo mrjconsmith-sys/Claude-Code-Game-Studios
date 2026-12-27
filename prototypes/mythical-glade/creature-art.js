@@ -225,6 +225,9 @@ const KIN = {
   },
 };
 
+// For the styles: the same forms, movements and drawing table, to be painted another way.
+window.creatureKit = { Rig, KIN, POSES, motion, BABY, GROWN, drawEgg: (S, id) => drawEgg(S, id) };
+
 // ---- the painter: one creature, one stage, one pose, kept once painted ----
 const kept = {};
 function paintAll(id, stage, pose) {
@@ -244,9 +247,10 @@ window.portraitPaint = (id, stage) => { const k = paintAll(id, stage, 'idle'); i
   const sx = Math.min(f.w - 40, Math.max(0, stage === 'baby' ? 3 : x1 - 36)), sy = Math.max(0, stage === 'baby' ? k.foot - 36 : y0 - 6); for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) if (f.has(x + sx, y + sy) && Math.hypot(x - 19.5, y - 19.5) < 18.4) { const i = ((y + sy) * f.w + x + sx) * 4; p.rgb(x, y, [f.d[i], f.d[i + 1], f.d[i + 2]]); } return p; };
 
 // Eggs. Each one hints at who is inside.
-window.eggPaint = id => { if (kept['egg' + id]) return kept['egg' + id]; const S = new Rig({ w: 26, h: 32, foot: 29 });
+window.eggPaint = id => { if (kept['egg' + id]) return kept['egg' + id]; const S = new Rig({ w: 26, h: 32, foot: 29 }); drawEgg(S, id); S.finish(); return kept['egg' + id] = S.p; };
+const drawEgg = (S, id) => {
   const spec = { mossback: [C.plate, (u, w, X, Y) => w < -.1 + Math.sin(u * 7) * .16 ? [C.moss, (noise(X / 2, Y / 2) - .5) * .3] : null], wickertail: [C.fur, (u, w) => [Math.floor((w + 1) * 5 + (Math.floor((u + 1) * 4) % 2) * .5) % 2 ? C.cream : null, 0]], shellop: [C.coral, (u, w) => { const a = Math.atan2(w, u), d = Math.hypot(u, w); return [null, (d * 2.6 - a / TAU + 4) % 1 < .2 ? -.3 : .06]; }], skerrit: [C.white, (u, w, X, Y) => noise(X / 2.4, Y / 2 + 7) > .62 ? [C.ink, .1] : null], frostram: [C.wool, (u, w) => Math.abs(w - .2 - Math.abs(((u * 2.4 + 9) % 1) - .5) * .7) < .1 ? [C.ice, 0, 1] : null], glimmole: [C.velvet, (u, w, X, Y) => hash(X, Y) > .93 && w < .7 ? [C.star, .3, 1] : null], emberlope: [C.tawny, (u, w, X, Y) => Math.abs(noise(X / 4, Y / 4 + 3) - .5) < .055 ? [C.ember, .1, 1] : null], sailskink: [C.skink, (u, w) => { const t = w + Math.sin(u * 5) * .1; return t > -.3 && t < .3 ? [C.sail, t * 1.1] : null; }] }[id] || [C.cream, () => null];
-  S.ball(0, -11.6, 9.4, 11.6, spec[0], { tex: (u, w, X, Y) => w < -.2 && u * u > (1 - w * w) * (.78 + (w + 1) * .2) ? 0 : spec[1](u, w, X, Y) }); S.spot(-4, -18, [255, 255, 250], 2, 2).spot(-5, -16, [255, 255, 250], 1, 2); S.finish(); return kept['egg' + id] = S.p; };
+  S.ball(0, -11.6, 9.4, 11.6, spec[0], { tex: (u, w, X, Y) => w < -.2 && u * u > (1 - w * w) * (.78 + (w + 1) * .2) ? 0 : spec[1](u, w, X, Y) }); S.spot(-4, -18, [255, 255, 250], 2, 2).spot(-5, -16, [255, 255, 250], 1, 2); };
 
 // ---- food, finds and icons, 16 by 16 ----
 const ITEMS = {

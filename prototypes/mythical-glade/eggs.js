@@ -160,15 +160,15 @@
               ? Math.sin(t * 3) * 2
               : 0),
       lean = leanOf(h, e) * (t % 4 < 1.4 ? 1 : 0);
-    const x = Math.round(e.x - p.width / 2 + wob + gx),
-      y = Math.round(e.y - p.height + 2 + oy + (lean < 0 ? -2 : lean > 0 ? 1 : 0));
+    const x = Math.round(e.x - Style.w(p) / 2 + wob + gx),
+      y = Math.round(e.y - Style.h(p) + 2 + oy + (lean < 0 ? -2 : lean > 0 ? 1 : 0));
     c.fillStyle = 'rgba(60,40,40,.35)';
     c.fillRect(Math.round(e.x) - 8 + gx, Math.round(e.y) - 1 + oy, 16, 3);
     c.drawImage(p, x, y);
     if (ready) {
       c.fillStyle = '#4b3340';
       const n = 3 + (e.taps || 0) * 3;
-      for (let i = 0; i < n; i++) c.fillRect(x + 3 + i, (y + p.height * 0.45 + (i % 2) * 2) | 0, 1, 2);
+      for (let i = 0; i < n; i++) c.fillRect(x + 3 + i, (y + Style.h(p) * 0.45 + (i % 2) * 2) | 0, 1, 2);
     }
   }
   window.Eggs = { warmthAt, likes, feels, isReady, grow, update, mood, rub, tap, hatch, add, here, draw, leanOf };

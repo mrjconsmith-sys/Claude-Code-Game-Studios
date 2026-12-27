@@ -33,6 +33,12 @@ const DAY = [
   [24,   '#0b1033', '#1b2458', '#33457f', '#5b72bc', '#5b74c4', .30],
 ];
 
+// How it looks. 'pixel' or 'watercolour'; glade.style(name) switches while playing. res: painted pixels per art pixel.
+Object.assign(CONFIG, {
+  style: 'pixel',
+  watercolour: { res: 2 },
+});
+
 // The first small loop: wake flowers, lift the mist, restore what you find.
 Object.assign(CONFIG, {
   flowerRestSeconds: 60,  // how long a flower rests after giving its light (short, for this first version)

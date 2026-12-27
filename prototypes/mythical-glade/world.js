@@ -6,11 +6,66 @@
     ready = {},
     blooms = {};
   const DEEP_AT = () => (typeof DEEP_TOP === 'number' ? DEEP_TOP : 496) + 12;
-  const bloomFrames = kind => blooms[kind] || (blooms[kind] = [0, 0.2, 0.4, 0.6, 0.8, 1].map(o => bloomFrame(FLOWERS[kind], o).canvas()));
+  const bloomFrames = kind =>
+    blooms[kind] ||
+    (blooms[kind] = [0, 0.2, 0.4, 0.6, 0.8, 1].map(o => (Style.now.bloom && Style.now.bloom(kind, o)) || Style.picture(bloomFrame(FLOWERS[kind], o))));
+
+  // ---- pictures, made again when the style changes. The land itself does not change. ----
+  function dress(h) {
+    if (h.dressed === Style.name) return;
+    h.dressed = Style.name;
+    for (const k of ['far', 'mid', 'ground']) h[k] = Style.picture(h.paints[k], k, h.id);
+    let deep;
+    Object.defineProperty(h, 'deepC', { get: () => deep || (deep = Style.picture(h.paints.deepC, 'deep', h.id)), configurable: true, enumerable: true });
+    if (Style.now.res === 1) {
+      for (const t of h.things) dressThing(t, h.id); // quick at this size, so nothing is left for the first frames
+      return h.deepC;
+    }
+  }
+  // Things get their picture when they first come into view, or in a quiet moment before that.
+  function dressed(t, id) {
+    if (t.dressed !== Style.name) dressThing(t, id);
+    return t;
+  }
+  function dressMore(h) {
+    if (h.dressed !== Style.name) return dress(h), true;
+    const t = h.things.find(t => t.dressed !== Style.name);
+    if (t) dressThing(t, h.id);
+    return !!t;
+  }
+  function dressThing(t, id) {
+    t.dressed = Style.name;
+    if (t.flower) return void (t.frames = bloomFrames(t.flower));
+    if (t.ruin) {
+      t.frames = [Style.picture(t.paints[0], 'ruin', id)];
+      t.whole = Style.picture(t.paints[1], 'ruin', id);
+      t.wholeGlow = Style.picture(t.paints[2], 'glow', id);
+      return;
+    }
+    const base = Style.picture(t.px, 'thing', id),
+      q = base.q || 1;
+    t.frames = [base];
+    if (t.sway && !Style.now.smooth)
+      for (const s of [-2, -1, 1, 2]) {
+        const c = mk(base.width, base.height),
+          g = c.getContext('2d');
+        c.q = base.q;
+        for (let y = 0; y < c.height; y++)
+          g.drawImage(base, 0, y, c.width, 1, Math.round(s * q * Math.pow(1 - y / c.height, 1.4) * t.sway), y, c.width, 1);
+        t.frames.push(c);
+      }
+    t.glowC = t.glowPx && Style.picture(t.glowPx, 'glow', id);
+  }
+  function restyle() {
+    for (const k in blooms) delete blooms[k];
+  }
 
   // ---- building ----
   function build(id) {
-    if (ready[id]) return ready[id];
+    if (ready[id]) {
+      dress(ready[id]);
+      return ready[id];
+    }
     const h = HABITATS[id],
       r = h.paint(),
       v = ((Paint.climbs = []), LEVELS[id]());
@@ -23,11 +78,8 @@
       ...h,
       ruin: { ...h.ruin, ...v.ruin },
       id,
-      far: r.far.canvas(),
-      mid: r.mid.canvas(),
-      ground: r.ground.canvas(),
+      paints: { far: r.far, mid: r.mid, ground: r.ground, deepC: deep },
       groundY: r.ground.oy || 0,
-      deepC: deep.canvas(),
       pool: v.deep.pool,
       gap: v.deep.gap,
       wet: v.water,
@@ -38,16 +90,7 @@
     out.paths.forEach((p, i) => (p.i = i));
     out.isWater = v.isWater || waterMap(r.ground, out);
     out.things = r.things.map((t, i) => {
-      const base = t.p.canvas(),
-        frames = [base];
-      if (t.sway)
-        for (const s of [-2, -1, 1, 2]) {
-          const c = mk(t.w, t.h),
-            g = c.getContext('2d');
-          for (let y = 0; y < t.h; y++) g.drawImage(base, 0, y, t.w, 1, Math.round(s * Math.pow(1 - y / t.h, 1.4) * t.sway), y, t.w, 1);
-          frames.push(c);
-        }
-      const o = { ...t, frames, glowC: t.glowPaint && t.glowPaint.canvas(), px: t.p, ph: i * 1.7, shake: 0 };
+      const o = { ...t, frames: [], glowPx: t.glowPaint, px: t.p, ph: i * 1.7, shake: 0 };
       delete o.p;
       delete o.glowPaint;
       return o;
@@ -55,8 +98,7 @@
     out.masses = out.things.filter(t => t.mass && !t.deep);
     (r.spots || []).concat(v.spots || []).forEach(([k, x, y, z, dp], i) => out.things.push(flowerThing(k, x, y, z, !!dp, id + i)));
     for (const f of G.save.planted[id] || []) out.things.push(plantedThing(out, f));
-    const broken = ruinPaint(id, false)[0].canvas(),
-      [wp, wg] = ruinPaint(id, true);
+    const paints = [ruinPaint(id, false)[0], ...ruinPaint(id, true)];
     out.things.push({
       x: out.ruin.x,
       y: out.ruin.y,
@@ -64,9 +106,8 @@
       w: 96,
       h: 124,
       ruin: true,
-      frames: [broken],
-      whole: wp.canvas(),
-      wholeGlow: wg.canvas(),
+      frames: [],
+      paints,
       shake: 0,
       ph: 0,
       rise: G.save.ruin[id] ? 1 : 0,
@@ -78,6 +119,7 @@
     out.wisps = [];
     for (let i = 0; i < CONFIG.wisps; i++) out.wisps.push({ at: null, to: null, k: 0, trail: [] });
     ready[id] = out;
+    dress(out);
     Finds.layout(out);
     return out;
   }
@@ -418,12 +460,12 @@
   function thumb(id) {
     const h = ready[id],
       c = document.querySelector(`[data-h=${id}] canvas`),
-      g = c.getContext('2d'),
       x0 = { forest: 130, coastal: 240, alpine: 170, mesa: 175 }[id],
       y0 = 170;
     c.width = 132;
     c.height = 96;
-    const k = 0.62;
+    const g = Style.pen(c),
+      k = 0.62;
     g.scale(k, k);
     g.imageSmoothingEnabled = true;
     const s = g.createLinearGradient(0, 0, 0, 110);
@@ -437,11 +479,14 @@
     g.fillStyle = h.water;
     g.fillRect(0, h.waterY[0] - y0, 300, 200);
     g.drawImage(h.ground, -x0, h.groundY - y0);
-    for (const t of h.things) if (!t.flower && !t.ruin && !t.deep) g.drawImage(t.frames[0], t.x - t.w / 2 - x0, t.y - t.h - y0);
+    for (const t of h.things) if (!t.flower && !t.ruin && !t.deep && t.x + t.w / 2 > x0 && t.x - t.w / 2 < x0 + 215 && t.y > y0 && t.y - t.h < y0 + 156) g.drawImage(dressed(t, id).frames[0], t.x - t.w / 2 - x0, t.y - t.h - y0);
   }
 
   window.World = {
     build,
+    restyle,
+    dressed,
+    dressMore,
     thumb,
     ready,
     at,

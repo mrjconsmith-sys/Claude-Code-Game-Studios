@@ -503,7 +503,7 @@
     const t = G.clock,
       X = Math.round(f.x) + gx,
       Y = Math.round(f.y) + oy,
-      spr = p => c.drawImage(p, Math.round(X - p.width / 2), Math.round(Y - p.height + 2)),
+      spr = p => c.drawImage(p, Math.round(X - Style.w(p) / 2), Math.round(Y - Style.h(p) + 2)),
       small = (id, up = 0) => c.drawImage(Sprites.item(id), X - 8, Math.round(Y - 15 - up));
     if (f.food) return small(f.food, f.fall || 0);
     if (f.does) return spr(Sprites.mark('totem', f.id));

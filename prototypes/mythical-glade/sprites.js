@@ -6,6 +6,7 @@
   const flipped = c => {
     const o = mk(c.width, c.height),
       g = o.getContext('2d');
+    o.q = c.q;
     g.translate(c.width, 0);
     g.scale(-1, 1);
     g.drawImage(c, 0, 0);
@@ -150,11 +151,13 @@
   }
   const creature = (sp, stage, pose) =>
     once(`c.${sp}.${stage}.${pose}`, () => {
+      const drawn = Style.now.creature && Style.now.creature(sp, stage, pose);
+      if (drawn) return drawn;
       const own = typeof creaturePaint === 'function' && attempt(() => creaturePaint(sp, stage, pose)),
         set = own && own.frames && own.frames.length ? own : standIn(sp, stage, pose);
       const glow = set === own ? typeof creatureGlow === 'function' && attempt(() => creatureGlow(sp, stage, pose)) : standInGlow(sp, set);
-      const frames = set.frames.map(p => p.canvas()),
-        shining = glow && glow.map(p => p && p.canvas());
+      const frames = set.frames.map(p => Style.picture(p, 'beast')),
+        shining = glow && glow.map(p => p && Style.picture(p, 'glow'));
       return {
         frames,
         flip: frames.map(flipped),
@@ -170,20 +173,21 @@
   // ---- eggs, portraits, items ----
   const egg = sp =>
     once('e.' + sp, () => {
+      if (Style.now.egg) return Style.now.egg(sp);
       const own = typeof eggPaint === 'function' && attempt(() => eggPaint(sp));
-      if (own) return own.canvas();
+      if (own) return Style.picture(own);
       const p = new Paint(18, 22),
         r = shades(SPECIES[sp].tint);
       for (let y = -9; y <= 9; y++) {
         const w = Math.sqrt(1 - (y / 9.5) ** 2) * (y < 0 ? 6 + y * 0.14 : 7);
         for (let x = -w; x <= w; x++) p.put(9 + x, 11 + y, r, 0.72 - x / 16 - y / 34 + (noise((x + 20) / 3, (y + 20) / 3) > 0.62 ? -0.3 : 0), 0.3);
       }
-      return p.canvas();
+      return Style.picture(p);
     });
   const portrait = (sp, stage = 'grown') =>
     once(`p.${sp}.${stage}`, () => {
       const own = typeof portraitPaint === 'function' && attempt(() => portraitPaint(sp, stage));
-      if (own) return own.canvas();
+      if (own) return Style.picture(own);
       const c = mk(40, 40),
         s = creature(sp, stage, 'idle');
       c.getContext('2d').drawImage(s.frames[0], (20 - s.w / 2) | 0, 34 - s.foot);
@@ -333,20 +337,20 @@
     once('i.' + id, () => {
       const [kind, what] = id.split(':');
       if (kind === 'flower') {
-        const c = mk(16, 16),
+        const c = Style.sheet(16, 16),
           F = FLOWERS[what],
-          f = bloomFrame(F, 1).canvas();
-        c.getContext('2d').drawImage(f, 9, 39 - F.h - 8, 16, 16, 0, 0, 16, 16);
+          f = (Style.now.bloom && Style.now.bloom(what, 1)) || Style.picture(bloomFrame(F, 1));
+        Style.pen(c).drawImage(f, 9, 39 - F.h - 8, 16, 16, 0, 0, 16, 16);
         return c;
       }
       const own =
         typeof itemPaint === 'function' &&
         !(kind in { sleep: 1, rain: 1, friend: 1, light: 1, high: 1, deep: 1, ground: 1 }) &&
         attempt(() => itemPaint(kind));
-      if (own) return own.canvas();
+      if (own) return Style.picture(own);
       const p = new Paint(16, 16);
       (DRAW[kind] || DRAW.relic)(p);
-      return p.canvas();
+      return Style.picture(p);
     });
 
   // ---- things only a creature can deal with, burrows and totems, as they stand on the land ----
@@ -438,11 +442,11 @@
   const mark = (id, what) =>
     once('m.' + id + (what || ''), () => {
       const own = typeof markPaint === 'function' && attempt(() => markPaint(id, what));
-      if (own) return own.canvas();
+      if (own) return Style.picture(own);
       const p = new Paint(32, 26);
       reseed(id.length * 91 + 3);
       MARK[id](p, 16, 24, what);
-      return p.canvas();
+      return Style.picture(p);
     });
-  window.Sprites = { has: (sp, stage, pose) => `c.${sp}.${stage}.${pose}` in cache, creature, egg, portrait, item, mark };
+  window.Sprites = { has: (sp, stage, pose) => `c.${sp}.${stage}.${pose}` in cache, creature, egg, portrait, item, mark, restyle: () => Object.keys(cache).forEach(k => delete cache[k]) };
 }

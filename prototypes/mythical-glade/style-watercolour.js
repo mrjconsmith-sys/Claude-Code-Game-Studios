@@ -1,0 +1,676 @@
+'use strict';
+// Watercolour. White paper, transparent washes that darken where they overlap, pigment that gathers at the edges,
+// colours that run into each other, and the grain of the paper. Every picture is opaque paper plus paint inside its shape.
+{
+  const Q = CONFIG.watercolour.res,
+    N = 512,
+    PAPER = [253, 250, 242];
+  // Ready-made fields, looked up millions of times: tooth of the paper, a slow wobble, and pools where water dried.
+  let tooth, wob, wob2, pool;
+  const EXP = new Float32Array(4097);
+  for (let i = 0; i <= 4096; i++) EXP[i] = Math.exp(-i / 512);
+  function fields() {
+    if (tooth) return;
+    const tile = f => {
+      const a = new Float32Array(N * N);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) a[y * N + x] = f(x, y);
+      return a;
+    };
+    // noise that repeats every N, so that tiles meet
+    const loop = (x, y, s, k) => {
+      const m = N / s - 1,
+        i = (x / s) | 0,
+        j = (y / s) | 0,
+        i1 = (i + 1) & m,
+        r0 = (((j & m) + k * 37) & 255) << 8,
+        r1 = ((((j + 1) & m) + k * 37) & 255) << 8,
+        c = k * 91;
+      let u = x / s - i,
+        v = y / s - j;
+      u = u * u * (3 - 2 * u);
+      v = v * v * (3 - 2 * v);
+      const p = NOISE[r0 | ((i + c) & 255)],
+        q = NOISE[r1 | ((i + c) & 255)],
+        t = p + (NOISE[r0 | ((i1 + c) & 255)] - p) * u;
+      return t + (q + (NOISE[r1 | ((i1 + c) & 255)] - q) * u - t) * v;
+    };
+    tooth = tile((x, y) => loop(x, y, 2, 1) * 0.55 + loop(x, y, 4, 2) * 0.3 + hash(x, y) * 0.15 - 0.5);
+    wob = tile((x, y) => loop(x, y, 32, 3) * 0.6 + loop(x, y, 8, 4) * 0.28 + loop(x, y, 4, 5) * 0.12 - 0.5);
+    wob2 = tile((x, y) => loop(x, y, 32, 6) * 0.6 + loop(x, y, 8, 7) * 0.28 + loop(x, y, 4, 8) * 0.12 - 0.5);
+    // a bloom: water pushed the pigment outward and left a crinkled dark line
+    pool = tile((x, y) => {
+      const f = loop(x, y, 128, 9) * 0.62 + loop(x, y, 32, 10) * 0.26 + loop(x, y, 8, 11) * 0.12,
+        k = (f * 5) % 1;
+      return (f - 0.5) * 1.5 + (k > 0.8 ? (k - 0.8) * 1.6 : 0) - 0.05;
+    });
+  }
+  // A soft average of a field, weighted so that the empty parts around a shape do not leak in.
+  function blur(a, w, h, r) {
+    const n = Math.max(1, r | 0),
+      t = new Float32Array(a.length),
+      o = new Float32Array(a.length);
+    for (let y = 0; y < h; y++) {
+      let s = 0;
+      const R0 = y * w;
+      for (let x = -n; x < w; x++) {
+        if (x + n < w) s += a[R0 + x + n];
+        if (x - n - 1 >= 0) s -= a[R0 + x - n - 1];
+        if (x >= 0) t[R0 + x] = s;
+      }
+    }
+    const k = 1 / (2 * n + 1) ** 2,
+      s = new Float32Array(w);
+    for (let y = -n; y < h; y++) {
+      if (y + n < h) for (let x = 0, i = (y + n) * w; x < w; x++, i++) s[x] += t[i];
+      if (y - n - 1 >= 0) for (let x = 0, i = (y - n - 1) * w; x < w; x++, i++) s[x] -= t[i];
+      if (y >= 0) for (let x = 0, i = y * w; x < w; x++, i++) o[i] = s[x] * k;
+    }
+    return o;
+  }
+
+  const KINDS = {
+    ground: { fine: 1, broad: 4, hue: 3, warp: 2.4, load: 0.92, lift: 0.045, sober: 0.8 },
+    deep: { fine: 1, broad: 5, hue: 4, warp: 2.4, load: 0.72, lift: 0.08, sober: 0.3 },
+    far: { res: 1, fine: 2, broad: 5, hue: 6, warp: 3, load: 0.42, lift: 0.1, sober: 0 },
+    mid: { res: 1, fine: 1, broad: 4, hue: 5, warp: 2.6, load: 0.6, lift: 0.05, sober: 0 },
+    thing: { fine: 1, broad: 2, hue: 2, warp: 1.1, load: 0.95, lift: 0.0, gap: 1, rim: -0.1, sober: 0.5 },
+    cloud: { res: 1, fine: 1, broad: 4, hue: 6, warp: 3, load: 0.3, lift: 0.0, sober: 0, sheer: 0.8 },
+    mist: { res: 1, fine: 2, broad: 5, hue: 6, warp: 4, load: 0.4, lift: 0.12, sober: 0, sheer: 0.9 },
+    glow: { fine: 1, broad: 2, hue: 2, warp: 1.1, load: 0.5, lift: 0.1, sober: 0, gap: 1 },
+    lamp: { fine: 2, broad: 3, hue: 4, warp: 0.7, load: 0.55, lift: 0.1, sober: 0, gap: 1 },
+    sprite: { fine: 1, broad: 1, hue: 1, warp: 0.5, load: 1, sober: 0.5, gap: 1 },
+    beast: { fine: 2, broad: 4, hue: 6, warp: 0.35, load: 1.3, lift: -0.06, sober: 0.4, rim: 0.25, gap: 1 },
+  };
+  // Darkness at which each wash begins, and how much pigment it lays down.
+  const WASHES = [
+    [0.3, 0.34],
+    [0.46, 0.42],
+    [0.6, 0.5],
+    [0.74, 0.6],
+    [0.86, 0.5],
+  ];
+
+  // Repaints a w by h picture as washes. s: how many painted pixels one source pixel becomes.
+  function washes(src, w, h, s, kind, seed = 0, q = Q) {
+    fields();
+    const o = KINDS[kind] || KINDS.sprite,
+      n = w * h,
+      A = new Float32Array(n),
+      D = new Float32Array(n),
+      C = [new Float32Array(n), new Float32Array(n), new Float32Array(n)];
+    for (let i = 0, k = 0; i < n; i++, k += 4) {
+      const a = src[k + 3] / 255;
+      if (!a) continue;
+      A[i] = a;
+      D[i] = (1 - (src[k] * 0.32 + src[k + 1] * 0.52 + src[k + 2] * 0.16) / 255) * a;
+      C[0][i] = src[k] * a;
+      C[1][i] = src[k + 1] * a;
+      C[2][i] = src[k + 2] * a;
+    }
+    const af = blur(A, w, h, o.fine),
+      ab = blur(A, w, h, o.broad),
+      ah = blur(A, w, h, o.hue),
+      df = blur(blur(D, w, h, o.fine), w, h, o.fine),
+      af2 = blur(af, w, h, o.fine),
+      db = blur(D, w, h, o.broad),
+      [c0, c1, c2] = C.map(c => blur(c, w, h, o.hue));
+    // how strongly each of red, green and blue is swallowed by the pigment
+    const gx = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      if (ab[i] < 0.004) {
+        df[i] = -1;
+        continue;
+      }
+      df[i] = (af2[i] > 0.004 ? df[i] / af2[i] : 0.5) - (o.lift || 0);
+      db[i] = db[i] / ab[i] - (o.lift || 0);
+      const grey = (c0[i] + c1[i] + c2[i]) * 0.09 + ah[i] * 9, // earthier than a screen: real pigments are never pure
+        m = 1 / (Math.max(c0[i], c1[i], c2[i]) + grey + 1e-3);
+      c0[i] = -Math.log(Math.min(1, (c0[i] + grey) * m)) * 0.98 + 0.21;
+      c1[i] = -Math.log(Math.min(1, (c1[i] + grey) * m)) * 0.98 + 0.2;
+      c2[i] = -Math.log(Math.min(1, (c2[i] + grey) * m)) * 0.98 + 0.17;
+      const k = smooth(0.62, 0.86, db[i] + (o.lift || 0)) * o.sober; // the darkest paint is one quiet blue-grey, whatever was there
+      c0[i] += (0.5 - c0[i]) * k;
+      c1[i] += (0.49 - c1[i]) * k;
+      c2[i] += (0.41 - c2[i]) * k;
+    }
+    // carry colours a little past the edge, where the brush wobbles outside
+    for (let i = 0; i < n; i++) if (df[i] < 0 && df[i] === -1) {
+      const j = i % w && df[i - 1] !== -1 ? i - 1 : i >= w && df[i - w] !== -1 ? i - w : -1;
+      if (j >= 0) { df[i] = df[j]; db[i] = db[j]; c0[i] = c0[j]; c1[i] = c1[j]; c2[i] = c2[j]; }
+      else df[i] = 0.5;
+    }
+    for (let y = 1; y < h - 1; y++)
+      for (let x = 1; x < w - 1; x++) {
+        const i = y * w + x;
+        gx[i] = Math.abs(df[i + 1] - df[i - 1]) + Math.abs(df[i + w] - df[i - w]) + (0.035 * s) / q;
+      }
+    const ww = Math.round(w * s),
+      hh = Math.round(h * s),
+      out = new ImageData(ww, hh),
+      px = out.data,
+      zoom = s === 1 ? 1 : q / 2,
+      sx0 = (seed * 173) & 511,
+      sy0 = (seed * 311) & 511,
+      edgeW = s === q ? 1.5 : 0.8,
+      load = o.load,
+      sheer = 255 * (o.sheer || 1);
+    for (let y = 0; y < hh; y++) {
+      const ty = y / zoom + sy0;
+      for (let x = 0; x < ww; x++) {
+        const at = ((ty & 511) << 9) | ((x / zoom + sx0) & 511),
+          a = wob[at],
+          b = wob2[at];
+        // where the brush really went
+        let u = (x + 0.5) / s - 0.5 + (a * o.warp * q) / s,
+          v = (y + 0.5) / s - 0.5 + (b * o.warp * q) / s;
+        if (u < 0) u = 0;
+        else if (u > w - 1.01) u = w - 1.01;
+        if (v < 0) v = 0;
+        else if (v > h - 1.01) v = h - 1.01;
+        const i = u | 0,
+          j = v | 0,
+          e = j * w + i;
+        u -= i;
+        v -= j;
+        const k0 = (1 - u) * (1 - v),
+          k1 = u * (1 - v),
+          k2 = (1 - u) * v,
+          k3 = u * v,
+          al = af2[e] * k0 + af2[e + 1] * k1 + af2[e + w] * k2 + af2[e + w + 1] * k3;
+        if (al < 0.3) continue;
+        const f = df[e] * k0 + df[e + 1] * k1 + df[e + w] * k2 + df[e + w + 1] * k3,
+          g = db[e] * k0 + db[e + 1] * k1 + db[e + w] * k2 + db[e + w + 1] * k3,
+          sl = gx[e] * k0 + gx[e + 1] * k1 + gx[e + w] * k2 + gx[e + w + 1] * k3,
+          big = pool[(((ty >> 1) & 511) << 9) | (((x / zoom) >> 1) + sx0) & 511];
+        let d = 0.2 + big * 0.22 + f * 0.25;
+        const wet = big > 0.04 ? 1 + (big - 0.04) * 26 : 1; // where the paper was still wet, edges are lost
+        for (let z = 0; z < 5; z++) {
+          const F = z < 2 ? f * 0.45 + g * 0.55 : f,
+            t = F - WASHES[z][0] - a * 0.07;
+          if (t <= 0) break;
+          const far = (t / sl) * 2 * (s / q); // steps inside the edge of this wash
+          d += WASHES[z][1] * (far * 3 < wet ? (far * 3) / wet : 1) * (1 + big * 0.35);
+          if (far < edgeW && wet < 2) d += WASHES[z][1] * 0.55 * (1 - far / edgeW) * (0.6 + b);
+        }
+        // the outline of the whole shape: a sliver of bare paper here and there, then pooled pigment
+        let alpha = (al - 0.4) * (s === 1 ? 4 : 6);
+        if (al < 0.97) {
+          if (al < 0.6 && b > (o.gap ?? -0.02)) d *= 0.2;
+          else if (al < 0.86) d += 0.42 + (o.rim || 0);
+        }
+        d *= load * (1 + tooth[at] * 0.5);
+        if (d < 0.02) d = 0.02;
+        if (alpha > 1) alpha = 1;
+        else if (alpha <= 0) continue;
+        const r0 = c0[e] * k0 + c0[e + 1] * k1 + c0[e + w] * k2 + c0[e + w + 1] * k3,
+          r1 = c1[e] * k0 + c1[e + 1] * k1 + c1[e + w] * k2 + c1[e + w + 1] * k3,
+          r2 = c2[e] * k0 + c2[e + 1] * k1 + c2[e + w] * k2 + c2[e + w + 1] * k3,
+          p = (y * ww + x) * 4,
+          cool = d > 1 ? (d - 1) * 0.06 : 0, // deep shadows lean to indigo
+          run = b * 0.16, // warm runs into cool
+          dd = d * 512;
+        let m = dd * (r0 + cool + run);
+        px[p] = PAPER[0] * EXP[m > 4096 ? 4096 : m < 0 ? 0 : m | 0];
+        m = dd * (r1 + cool * 0.5);
+        px[p + 1] = PAPER[1] * EXP[m > 4096 ? 4096 : m | 0];
+        m = dd * (r2 - cool * 0.6 - run);
+        px[p + 2] = PAPER[2] * EXP[m > 4096 ? 4096 : m < 0 ? 0 : m | 0];
+        px[p + 3] = alpha * sheer;
+      }
+    }
+    const c = document.createElement('canvas');
+    c.width = ww;
+    c.height = hh;
+    c.q = q;
+    c.getContext('2d').putImageData(out, 0, 0);
+    return c;
+  }
+
+  // ---- creatures: the same forms as ever, laid down smoothly at full size, then washed; faces are drawn by brush ----
+  const { Rig, KIN, POSES, motion, BABY, GROWN, drawEgg } = creatureKit;
+  const INK = '#33283d';
+  const shadeAt = (r, v) => {
+    const f = clamp(v) * (r.length - 1),
+      i = Math.min(r.length - 2, f | 0),
+      t = f - i;
+    return [0, 1, 2].map(k => lerp(r[i][k], r[i + 1][k], t));
+  };
+  class Brush extends Rig {
+    constructor(size) {
+      super({ w: size.w, h: size.h, foot: size.foot });
+      this.p = new Paint(size.w * Q, size.h * Q);
+      this.g = new Paint(size.w * Q, size.h * Q);
+      this.late = []; // small touches, painted last
+    }
+    shade(X, Y, r, v, glow) {
+      this.dot(X, Y, shadeAt(r, v + 0.06), glow);
+    }
+    ball(x, y, rx, ry, r, o = {}) {
+      let [cx, cy] = this.at(x, y);
+      cx *= Q;
+      cy *= Q;
+      rx *= Q;
+      ry *= Q;
+      const a = (o.rot || 0) + this.a,
+        c = Math.cos(a),
+        s = Math.sin(a),
+        m = Math.max(rx, ry) + 1,
+        soft = (1.5 * Q) / Math.min(rx, ry);
+      for (let Y = Math.floor(cy - m); Y <= cy + m; Y++)
+        for (let X = Math.floor(cx - m); X <= cx + m; X++) {
+          const i = X + 0.5 - cx,
+            j = Y + 0.5 - cy,
+            u = (i * c + j * s) / rx,
+            w = (-i * s + j * c) / ry,
+            q = u * u + w * w;
+          if (q > 1) continue;
+          const nx = u * c - w * s,
+            ny = u * s + w * c;
+          let v = 0.5 - nx * 0.2 - ny * 0.36 + Math.sqrt(1 - q) * 0.14 + (o.v || 0),
+            R0 = r,
+            gl = o.glow;
+          if (o.tex) {
+            const t = o.tex(u, w, X / Q, Y / Q);
+            if (t === 0) continue;
+            if (t) {
+              R0 = t[0] || r;
+              v += t[1] || 0;
+              if (t[2] !== undefined) gl = t[2];
+            }
+          }
+          if (o.line !== 0 && q > 1 - soft && this.p.has(X, Y) && (nx > -0.2 || ny > 0.2)) v -= 0.3 * ((q - 1 + soft) / soft);
+          this.shade(X, Y, R0, v, gl);
+        }
+      return this;
+    }
+    limb(pts, r0, r1, r, o = {}) {
+      const q = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const P = k => pts[clamp(k, 0, pts.length - 1)],
+          [a, b, c, d] = [P(i - 1), P(i), P(i + 1), P(i + 2)],
+          n = Math.max(2, (Math.hypot(c[0] - b[0], c[1] - b[1]) * 2) | 0);
+        for (let j = 0; j < n; j++) {
+          const t = j / n,
+            g = k => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3);
+          q.push([g(0), g(1)]);
+        }
+      }
+      q.push(pts[pts.length - 1]);
+      const w = this.p.w,
+        best = new Map();
+      q.forEach(([x, y], n) => {
+        const t = n / (q.length - 1),
+          e = Math.max(0.55, lerp(r0, r1, t)) * Q;
+        let [cx, cy] = this.at(x, y);
+        cx *= Q;
+        cy *= Q;
+        for (let Y = Math.floor(cy - e); Y <= cy + e; Y++)
+          for (let X = Math.floor(cx - e); X <= cx + e; X++) {
+            const i = (X + 0.5 - cx) / e,
+              j = (Y + 0.5 - cy) / e,
+              d = i * i + j * j;
+            if (d > 1) continue;
+            const k = Y * w + X,
+              old = best.get(k);
+            if (!old || d < old[0]) best.set(k, [d, i, j, t, X, Y, old ? old[6] : this.p.has(X, Y)]);
+          }
+      });
+      for (const [d, nx, ny, t, X, Y, over] of best.values()) {
+        let v = 0.5 - nx * 0.2 - ny * 0.34 + (1 - d) * 0.12 + (o.v || 0),
+          R0 = r,
+          gl = o.glow;
+        if (o.tex) {
+          const e = o.tex(t, nx, ny);
+          if (e) {
+            R0 = e[0] || r;
+            v += e[1] || 0;
+            if (e[2] !== undefined) gl = e[2];
+          }
+        }
+        if (o.line !== 0 && over && d > 0.5 && (nx > 0.1 || ny > 0.2)) v -= 0.25 * (d - 0.5) * 2;
+        this.shade(X, Y, R0, v, gl);
+      }
+      return this;
+    }
+    spot(x, y, c, w = 1, h = 1) {
+      const [X, Y] = this.at(x, y);
+      this.late.push(g => {
+        g.globalAlpha = 0.85;
+        g.fillStyle = G.css(c);
+        g.beginPath();
+        g.ellipse(X + w / 2, Y + h / 2, w / 2 + 0.25, h / 2 + 0.2, 0, 0, 7);
+        g.fill();
+        g.globalAlpha = 1;
+      });
+      return this;
+    }
+    eye(x, y, w, h, mood, iris) {
+      const [X, Y] = this.at(x, y);
+      this.late.push(g => {
+        g.lineCap = 'round';
+        g.strokeStyle = g.fillStyle = INK;
+        if (mood === 'happy' || mood === 'shut' || mood === 'sleep') {
+          const up = mood === 'happy' ? 1 : -1;
+          g.lineWidth = 0.85;
+          g.beginPath();
+          g.moveTo(X - w * 0.55, Y + up * h * 0.12);
+          g.quadraticCurveTo(X, Y - up * h * 0.4, X + w * 0.55, Y + up * h * 0.12);
+          g.stroke();
+          return;
+        }
+        const rx = Math.max(1.05, w * 0.47),
+          ry = h * (mood === 'half' ? 0.3 : 0.5),
+          cy = Y + (mood === 'half' ? h * 0.18 : 0);
+        g.beginPath();
+        g.ellipse(X, cy, rx, ry, 0, 0, 7);
+        g.fill();
+        g.fillStyle = G.css(iris, 0.8); // light gathers at the bottom of the eye
+        g.beginPath();
+        g.ellipse(X, cy + ry * 0.48, rx * 0.66, ry * 0.36, 0, 0, 7);
+        g.fill();
+        if (mood === 'half') return;
+        g.fillStyle = '#fffdf6';
+        g.beginPath();
+        g.ellipse(X - rx * 0.25, cy - ry * 0.4, rx * 0.4, ry * 0.32, 0, 0, 7);
+        g.ellipse(X + rx * 0.4, cy + ry * 0.2, rx * 0.17, ry * 0.13, 0, 0, 7);
+        g.fill();
+      });
+      return this;
+    }
+    // Washes first, then the small touches of the brush.
+    paint(seed, kind = 'beast') {
+      const c = washes(this.p.d, this.p.w, this.p.h, 1, kind, seed),
+        g = c.getContext('2d');
+      g.setTransform(Q, 0, 0, Q, 0, 0);
+      for (const f of this.late) f(g);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      return c;
+    }
+    shine(seed) {
+      const c = washes(this.g.d, this.g.w, this.g.h, 1, 'lamp', seed);
+      return c;
+    }
+  }
+  const turned = c => {
+    const o = document.createElement('canvas');
+    o.width = c.width;
+    o.height = c.height;
+    o.q = c.q;
+    const g = o.getContext('2d');
+    g.setTransform(-1, 0, 0, 1, c.width, 0);
+    g.drawImage(c, 0, 0);
+    return o;
+  };
+  // A list that paints each frame the first time it is asked for, so that nothing stops for a whole movement.
+  const slow = (n, make) => {
+    const a = new Array(n).fill(null);
+    for (let i = 0; i < n; i++) {
+      let c;
+      Object.defineProperty(a, i, { get: () => c || (c = make(i)), enumerable: true });
+    }
+    return a;
+  };
+  function creature(id, stage, pose) {
+    const kin = KIN[id],
+      b = stage === 'baby',
+      size = b ? BABY : GROWN;
+    if (!kin) return null;
+    if (!POSES[pose]) pose = 'idle';
+    const [n, fps] = POSES[pose],
+      seed = G.word(id) * 400,
+      rig = i => {
+        const S = new Brush(size),
+          q = motion(pose, i, n);
+        if (pose === 'climb') S.turn(-0.72, b ? -5 : -9, b ? -3 : -4).move(b ? 3 : 7, b ? -2 : -5);
+        kin(S, q, b);
+        return S;
+      };
+    const lit = rig(0).lit,
+      frames = slow(n, i => rig(i).paint(seed)),
+      glow = lit ? slow(n, i => rig(i).shine(seed)) : null;
+    return { frames, flip: slow(n, i => turned(frames[i])), glow, glowFlip: glow && slow(n, i => turned(glow[i])), fps, w: size.w, h: size.h, foot: size.foot };
+  }
+  function egg(id) {
+    const S = new Brush({ w: 26, h: 32, foot: 29 });
+    drawEgg(S, id);
+    return S.paint(G.word(id) * 300);
+  }
+
+  // ---- flowers, one petal at a time ----
+  const petal = (g, L, w, c, dark) => {
+    const s = g.createLinearGradient(0, 0, L, 0);
+    s.addColorStop(0, G.css(dark, 0.95));
+    s.addColorStop(0.45, G.css(c, 0.8));
+    s.addColorStop(0.82, G.css(c, 0.6));
+    s.addColorStop(1, G.css(dark, 0.8));
+    const line = () => {
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.bezierCurveTo(L * 0.3, -w * 1.5, L * 0.85, -w * 1.25, L, -w * 0.1);
+      g.bezierCurveTo(L * 0.9, w * 1.15, L * 0.35, w * 1.4, 0, 0);
+    };
+    line();
+    g.fillStyle = 'rgba(255,253,246,.8)';
+    g.fill();
+    g.fillStyle = s;
+    g.fill();
+    g.strokeStyle = G.css(dark, 0.55);
+    g.lineWidth = 0.5;
+    g.stroke();
+  };
+  function bloom(kind, open) {
+    const k = FLOWERS[kind],
+      c = Style.sheet(34, 40, Q),
+      g = c.getContext('2d'),
+      cx = 17,
+      top = 39 - k.h,
+      n = k.rmp.length,
+      col = k.rmp[n - 2],
+      dark = k.rmp[Math.max(1, n - 4)].map((v, i) => lerp(v, k.rmp[n - 3][i], 0.6));
+    reseed(k.seed);
+    g.scale(Q, Q);
+    g.lineCap = 'round';
+    const leaf = k.leaf[3],
+      deep = k.leaf[1];
+    g.strokeStyle = G.css(leaf, 0.9);
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(cx, 39);
+    g.quadraticCurveTo(cx + 2.2, 39 - k.h * 0.5, cx, top);
+    g.stroke();
+    for (const s of [-1, 1]) {
+      g.save();
+      g.translate(cx + s * 0.4, 37);
+      g.rotate(s < 0 ? Math.PI + 0.5 : -0.62);
+      petal(g, s < 0 ? 10 : 8.5, 2, leaf, deep);
+      g.restore();
+    }
+    const L = lerp(6, k.size + 0.5, open),
+      list = [];
+    for (let i = 0; i < k.petals; i++) {
+      const a = (i / k.petals) * 6.283 + 0.3 + rr(-0.12, 0.12);
+      list.push([a, rr(0.88, 1.1)]);
+    }
+    list.sort((p, q) => Math.sin(p[0]) - Math.sin(q[0]));
+    for (const [a, z] of list) {
+      const X = Math.cos(a) * lerp(0.22, 1, open),
+        Y = Math.sin(a) * lerp(0.05, 0.55, open) - lerp(1, 0.28, open);
+      g.save();
+      g.translate(cx, top);
+      g.rotate(Math.atan2(Y, X));
+      petal(g, L * z * Math.min(1.1, Math.hypot(X, Y)), k.width * lerp(0.5, 0.95, open), col, dark);
+      g.restore();
+    }
+    if (open > 0.5)
+      for (let i = 0; i < 8; i++) {
+        const a = i * 2.4,
+          q = Math.sqrt(i) * 0.85;
+        g.fillStyle = G.css(i % 3 ? k.heart.map(v => v * 0.8) : [255, 250, 215], 0.85);
+        g.beginPath();
+        g.ellipse(cx + Math.cos(a) * q, top - 1 + Math.sin(a) * q * 0.6, 0.55, 0.5, 0, 0, 7);
+        g.fill();
+      }
+    return c;
+  }
+
+  // ---- sky and light ----
+  let skin;
+  // One sheet of uneven colour: where the wash ran thick and thin.
+  function sheet() {
+    if (skin) return skin;
+    fields();
+    const im = new ImageData(N, N);
+    for (let i = 0; i < N * N; i++) {
+      im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = 255;
+      im.data[i * 4 + 3] = clamp(0.2 + pool[i] * 0.45 + tooth[i] * 0.16) * 255;
+    }
+    skin = document.createElement('canvas');
+    skin.width = skin.height = N;
+    skin.getContext('2d').putImageData(im, 0, 0);
+    return skin;
+  }
+  // The colour of the glaze laid over everything: clear at noon, rose at dusk, indigo at night.
+  const glazeOf = L => L.land.map((v, i) => clamp(lerp(v, 255, [0.1, 0.12, 0.2][i]), 0, 255));
+  let skyC,
+    skyKey = '';
+  function sky(ctx, L, hz) {
+    const key = [G.cur.id, L.hour.toFixed(1), Math.round(hz / 6), G.VW, G.VH].join();
+    if (key !== skyKey) {
+      skyKey = key;
+      skyC = Style.sheet(G.VW, G.VH, Math.min(Q, 2));
+      const g = skyC.getContext('2d'),
+        z = glazeOf(L),
+        q = skyC.q,
+        ink = (c, t) => G.css(c.map((v, i) => clamp((lerp(v, PAPER[i], t * (1 - L.night * 0.8)) * 255) / z[i], 0, 253)));
+      g.scale(q, q);
+      const s = g.createLinearGradient(0, 0, 0, Math.max(40, hz));
+      s.addColorStop(0, ink(L.top, 0.2));
+      s.addColorStop(0.55, ink(L.mid, 0.35));
+      s.addColorStop(1, ink(L.hor, 0.55));
+      g.fillStyle = s;
+      g.fillRect(0, 0, G.VW, G.VH);
+      g.globalAlpha = 0.75 - L.night * 0.5;
+      g.drawImage(sheet(), 0, 0, 430, 430);
+      g.globalAlpha = 1;
+    }
+    ctx.drawImage(skyC, 0, 0);
+  }
+  // Night is a wash like any other: indigo over the whole sheet, lifted out with a wet brush wherever something shines.
+  const lifts = {};
+  function lift(r) {
+    if (lifts[r]) return lifts[r];
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d'),
+      s = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+    s.addColorStop(0, 'rgba(0,0,0,.95)');
+    s.addColorStop(0.35, 'rgba(0,0,0,.7)');
+    s.addColorStop(0.7, 'rgba(0,0,0,.25)');
+    s.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = s;
+    g.fillRect(0, 0, 64, 64);
+    return (lifts[r] = c);
+  }
+  function glaze(ctx, own, L, lights, below) {
+    const c = glazeOf(L);
+    if (Math.min(...c) > 246) return;
+    const g = own.getContext('2d'),
+      w = own.width,
+      h = own.height;
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = 1;
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = G.css(c);
+    g.fillRect(0, 0, w, h);
+    g.globalAlpha = 0.16;
+    const gx = -((G.cam % N) + N) % N,
+      gy = -((G.top % N) + N) % N;
+    for (let y = gy; y < h; y += N) for (let x = gx; x < w; x += N) g.drawImage(sheet(), x, y);
+    g.globalCompositeOperation = 'destination-out';
+    if (below < h) {
+      g.globalAlpha = 0.45; // the depths keep some light of their own
+      g.fillRect(0, Math.max(0, below + 6), w, h);
+    }
+    for (const [x, y, r, a] of lights) {
+      if (x < -r || x > w + r || y < -r || y > h + r || a < 0.03) continue;
+      g.globalAlpha = Math.min(1, a);
+      g.drawImage(lift(1), x - r, y - r, r * 2, r * 2);
+    }
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.drawImage(own, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  function water(ctx, L, y0, y1, h, t) {
+    const g = ctx.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, G.css(G.mix(hex(h.water), [205, 240, 236], 0.72)));
+    g.addColorStop(1, G.css(G.mix(hex(h.water), [150, 205, 215], 0.45)));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, y0, G.VW, y1 - y0);
+    ctx.fillStyle = 'rgba(255,253,246,.7)'; // slivers of bare paper
+    for (let i = 0; i < 60; i++) {
+      const z = hash(i, 7),
+        y = y0 + 2 + z * z * (y1 - y0 - 3),
+        x = ((((hash(i, 3) * 640 + t * (1 + z * 3) - G.cam * (0.5 + z * 0.5)) % 640) + 640) % 640) - 40,
+        w = (3 + z * 9) * (0.6 + 0.4 * Math.sin(t + i));
+      if (x < G.VW) ctx.fillRect(x, y, w, 0.8);
+    }
+  }
+
+  // A waterfall: one pale wash, darker at its sides, with strokes of blue and bare paper running down it.
+  function fall(a, x, y0, y1, w0, w1, lean, t, speed) {
+    const H0 = y1 - y0,
+      at = k => x + lean * Math.sqrt(k),
+      wide = k => lerp(w0, w1, k * k) * (1 + 0.1 * Math.sin(k * 17 + x));
+    a.beginPath();
+    for (let i = 0; i <= 12; i++) a.lineTo(at(i / 12) - wide(i / 12), y0 + (H0 * i) / 12);
+    for (let i = 12; i >= 0; i--) a.lineTo(at(i / 12) + wide(i / 12), y0 + (H0 * i) / 12);
+    a.closePath();
+    a.fillStyle = 'rgba(200,230,240,.9)';
+    a.fill();
+    a.strokeStyle = 'rgba(70,135,175,.45)';
+    a.lineWidth = 0.7;
+    a.stroke();
+    a.lineCap = 'round';
+    const n = 8 + ((w0 + w1) * 0.7) | 0;
+    for (let i = 0; i < n; i++) {
+      const u = (hash(i, 21) - 0.5) * 1.7,
+        L = 12 + hash(i, 22) * 26,
+        j = ((hash(i, 23) * (H0 + L) + t * speed * (0.5 + hash(i, 24) * 0.35)) % (H0 + L)) - L,
+        a0 = clamp(j / H0),
+        a1 = clamp((j + L) / H0);
+      if (a1 <= a0) continue;
+      a.strokeStyle = i % 3 ? 'rgba(96,160,196,.5)' : 'rgba(255,253,246,.9)';
+      a.lineWidth = 0.7 + hash(i, 25) * 1.1;
+      a.beginPath();
+      a.moveTo(at(a0) + u * wide(a0), y0 + a0 * H0);
+      a.lineTo(at(a1) + u * wide(a1), y0 + a1 * H0);
+      a.stroke();
+    }
+  }
+
+  Style.add('watercolour', {
+    label: 'watercolour',
+    fall,
+    res: Q,
+    smooth: true,
+    veil: 0.62, // thinner mist: pale paint hides more than dark pixels do
+    shine: 0.4, // how strongly lights bloom: most of the glow is bare paper, not added light
+    roundDots: true,
+    washes,
+    picture(p, what) {
+      const kind = KINDS[what] ? what : 'thing',
+        q = Math.min(Q, KINDS[kind].res || Q); // the distance is soft anyway, so it needs fewer pixels
+      const c = washes(p.d, p.w, p.h, q, kind, p.w * 7 + p.h, q);
+      if (q === Q) return c;
+      const o = Style.sheet(p.w, p.h, Q); // enlarged once here, so that drawing it later is a plain copy
+      o.getContext('2d').drawImage(c, 0, 0, o.width, o.height);
+      return o;
+    },
+    creature,
+    egg,
+    bloom,
+    sky,
+    glaze,
+    water,
+  });
+}

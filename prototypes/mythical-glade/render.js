@@ -2,15 +2,26 @@
 // Draws a habitat: sky, distance, water, land, the depths, then lights, weather and signs.
 {
   const { mk, css, mix, calm } = G,
-    cv = G.$('view'),
-    ctx = cv.getContext('2d');
+    cv = G.$('view');
+  let ctx = cv.getContext('2d'),
+    glaze = mk(1, 1);
+  // the view's pen again, when the style has changed
+  const fresh = c => {
+    const g = c.getContext('2d');
+    for (const k of ['artPen', 'drawImage', 'fillRect']) delete g[k];
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    return Style.pen(c);
+  };
   let A = mk(1, 1),
     B = mk(1, 1),
     sky = mk(1, 1),
     skyKey = '';
-  const halos = {};
+  const halos = {},
+    fogs = {};
 
+  let QQ = 1; // painted pixels per art pixel
   function size() {
+    QQ = Style.now.res;
     const dpr = Math.min(devicePixelRatio || 1, 4),
       h = innerHeight,
       w = Math.min(innerWidth, h * CONFIG.maxAspect),
@@ -18,14 +29,17 @@
     G.S = Math.max(1, Math.round((h * dpr) / CONFIG.artHeight));
     G.VW = Math.min(W, Math.ceil((w * dpr) / G.S));
     G.VH = Math.min(H, Math.ceil((h * dpr) / G.S));
-    cv.width = G.VW;
-    cv.height = G.VH;
+    cv.width = G.VW * QQ;
+    cv.height = G.VH * QQ;
+    cv.q = QQ;
+    ctx = fresh(cv);
     cv.style.width = (G.VW * G.S) / dpr + 'px';
     cv.style.height = (G.VH * G.S) / dpr + 'px';
     G.$('stage').style.width = w + 'px';
-    A = mk(G.VW, G.VH);
-    B = mk(G.VW, G.VH);
+    A = Style.sheet(G.VW, G.VH);
+    B = Style.sheet(G.VW, G.VH);
     sky = mk(G.VW, G.VH);
+    glaze = mk(G.VW, G.VH);
     skyKey = '';
     G.home = clamp(Math.round(Math.max(HZ - G.VH * 0.4, 458 - (G.VH - (98 * dpr) / G.S))), 0, H - G.VH); // keeps every ground flower above the buttons
     G.top = clamp(G.home + was, CONFIG.highest, CONFIG.lowest - G.VH);
@@ -105,7 +119,7 @@
       for (let j = 0; j < r * 2; j++)
         for (let i = 0; i < r * 2; i++) {
           const d = 1 - Math.hypot(i - r + 0.5, j - r + 0.5) / r,
-            v = d > 0 ? Math.floor(d * d * 7 + (BAYER[(j & 3) * 4 + (i & 3)] + 0.47) * 0.9) / 7 : 0,
+            v = Style.now.smooth ? Math.max(0, d) ** 2 * 0.8 : d > 0 ? Math.floor(d * d * 7 + (BAYER[(j & 3) * 4 + (i & 3)] + 0.47) * 0.9) / 7 : 0,
             n = (j * r * 2 + i) * 4;
           im.data[n] = k[0];
           im.data[n + 1] = k[1];
@@ -115,14 +129,15 @@
       g.putImageData(im, 0, 0);
       halos[key] = h;
     }
-    c.globalAlpha = Math.min(1, a);
+    c.globalAlpha = Math.min(1, a * (Style.now.shine || 1));
     c.drawImage(halos[key], (x - r) | 0, (y - r) | 0);
     c.globalAlpha = 1;
   }
   function grade(c, col) {
     // multiply by the light of the hour, keeping what is see-through see-through
-    const b = B.getContext('2d'),
-      g = c.getContext('2d');
+    if (Style.now.glaze) return; // painted light goes over the whole picture later
+    const b = Style.pen(B),
+      g = Style.pen(c);
     b.clearRect(0, 0, G.VW, G.VH);
     b.drawImage(c, 0, 0);
     g.globalCompositeOperation = 'multiply';
@@ -139,6 +154,9 @@
   let soft;
   const puffs = [];
   function common() {
+    clouds.length = stars.length = puffs.length = 0;
+    for (const o of [halos, fogs]) for (const k in o) delete o[k];
+    skyKey = '';
     reseed(900);
     for (let i = 0; i < 11; i++) {
       const w = 50 + (i % 3) * 26,
@@ -149,7 +167,7 @@
         p.foliage(c + u * w * 0.75, 40 - (1 - u * u) * rr(4, 16), w * 0.3, 8, RAMP.cloud, { clump: 7, lift: 0.28, fill: 3 });
       }
       for (let y = 47; y < 60; y++) for (let x = 0; x < p.w; x++) p.clear(x, y);
-      clouds.push({ c: p.canvas(), x: rr(0, 700), y: i < 7 ? rr(86, 190) : rr(-60, 80), v: rr(1.2, 3), a: rr(0.55, 0.95) });
+      clouds.push({ c: Style.picture(p, 'cloud'), x: rr(0, 700), y: i < 7 ? rr(86, 190) : rr(-60, 80), v: rr(1.2, 3), a: rr(0.55, 0.95) });
     }
     for (let i = 0; i < 420; i++) {
       const band = R() < 0.5,
@@ -166,7 +184,7 @@
         [48 + k * 4, 58, 0.9],
       ])
         p.foliage(x, y, 24 * q, 15 * q, M, { clump: 13, fill: 2.6, lift: (k % 2) * 0.06 - 0.02 });
-      puffs.push(p.canvas());
+      puffs.push(Style.picture(p, 'mist'));
     }
     soft = mk(96, 72);
     const g = soft.getContext('2d'),
@@ -175,7 +193,7 @@
       for (let x = 0; x < 96; x++) {
         const d = 1 - Math.hypot((x - 48) / 48, (y - 36) / 36),
           i = (y * 96 + x) * 4,
-          v = Math.floor(clamp(d * 1.7) * 5 + BAYER[(y & 3) * 4 + (x & 3)]) / 5;
+          v = Style.now.smooth ? clamp(d * 1.5) * 0.7 : Math.floor(clamp(d * 1.7) * 5 + BAYER[(y & 3) * 4 + (x & 3)]) / 5;
         im.data[i] = 206;
         im.data[i + 1] = 220;
         im.data[i + 2] = 240;
@@ -188,24 +206,29 @@
     const t = G.clock,
       L = light(G.hour()),
       N = L.night,
-      a = A.getContext('2d'),
+      own = !!Style.now.glaze,
+      a = own ? ctx : Style.pen(A),
       h = G.cur;
     G.L = L;
-    ctx.imageSmoothingEnabled = a.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = a.imageSmoothingEnabled = Style.now.smooth;
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     const P = CONFIG.parallax,
-      fx = Math.round(-G.cam * P.far),
-      mx = Math.round(-G.cam * P.mid),
-      gx = Math.round(-G.cam),
-      T0 = Math.round(G.top),
+      fine = v => Math.round(v * QQ) / QQ,
+      fx = fine(-G.cam * P.far),
+      mx = fine(-G.cam * P.mid),
+      gx = fine(-G.cam),
+      T0 = fine(G.top),
       up = G.home - T0,
       oy = -T0,
-      by = Math.round(-G.home + up * P.height),
+      by = fine(-G.home + up * P.height),
       sy = Math.round(-G.home + up * 0.06),
       below = Math.max(0, DEEP_TOP - T0 + 12);
-    drawSky(L);
-    ctx.drawImage(sky, 0, 0);
+    if (Style.now.sky) Style.now.sky(ctx, L, HZ - G.top + 10);
+    else {
+      drawSky(L);
+      ctx.drawImage(sky, 0, 0);
+    }
     if (N > 0.05)
       for (const [x, y, b, tw] of stars) {
         const sx = (x - G.cam * 0.06) | 0;
@@ -231,6 +254,17 @@
       ctx.globalCompositeOperation = 'lighter';
       halo(ctx, x, y, r * 6, glow, ga);
       ctx.globalCompositeOperation = 'source-over';
+      if (Style.now.smooth) {
+        ctx.fillStyle = rim;
+        ctx.beginPath();
+        ctx.arc(x, y, r + 0.6, 0, 7);
+        ctx.fill();
+        ctx.fillStyle = body;
+        ctx.beginPath();
+        ctx.arc(x - 0.6, y - 0.6, r - 1, 0, 7);
+        ctx.fill();
+        return [x, y];
+      }
       for (let j = -r; j <= r; j++) {
         const w = Math.sqrt(r * r - j * j + 1) | 0;
         ctx.fillStyle = rim;
@@ -268,7 +302,7 @@
       ctx.globalCompositeOperation = 'source-over';
     }
     // clouds, coloured by the sky
-    a.clearRect(0, 0, G.VW, G.VH);
+    if (!own) a.clearRect(0, 0, G.VW, G.VH);
     for (const c of clouds) {
       const x = ((((c.x + t * c.v - G.cam * 0.12) % 760) + 760) % 760) - 190;
       a.globalAlpha = c.a * (1 - N * 0.55);
@@ -276,25 +310,27 @@
     }
     a.globalAlpha = 1;
     grade(A, mix(mix(L.hor, [255, 255, 255], 0.55), L.mid, N * 0.8));
-    ctx.drawImage(A, 0, 0);
+    if (!own) ctx.drawImage(A, 0, 0);
     // far and middle distance
-    a.clearRect(0, 0, G.VW, G.VH);
+    if (!own) a.clearRect(0, 0, G.VW, G.VH);
     a.drawImage(h.far, fx, by);
-    a.globalCompositeOperation = 'source-atop';
-    a.fillStyle = css(L.haze, L.fog * 1.25);
-    a.fillRect(0, 0, G.VW, G.VH);
-    a.globalCompositeOperation = 'source-over';
+    if (!own) {
+      a.globalCompositeOperation = 'source-atop';
+      a.fillStyle = css(L.haze, L.fog * 1.25);
+      a.fillRect(0, 0, G.VW, G.VH);
+      a.globalCompositeOperation = 'source-over';
+    }
     a.drawImage(h.mid, mx, by);
-    a.globalCompositeOperation = 'source-atop';
+    if (!own) a.globalCompositeOperation = 'source-atop';
     const hz = a.createLinearGradient(0, 120 + by, 0, 300 + by);
     hz.addColorStop(0, css(L.haze, 0));
     hz.addColorStop(1, css(L.haze, L.fog * 1.2));
     a.fillStyle = hz;
-    a.fillRect(0, 0, G.VW, G.VH);
+    if (!own) a.fillRect(0, 0, G.VW, G.VH);
     a.globalCompositeOperation = 'source-over';
     grade(A, L.land);
-    ctx.drawImage(A, 0, 0);
-    if (h.id === 'forest' && N < 0.8) {
+    if (!own) ctx.drawImage(A, 0, 0);
+    if (h.id === 'forest' && N < 0.8 && !own) {
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 6; i++) {
         const x = i * 74 - G.cam * 0.45 + 20,
@@ -311,14 +347,14 @@
     }
     water(L, t, lx, oy, gx, by);
     // land and everything on it
-    a.clearRect(0, 0, G.VW, G.VH);
+    if (!own) a.clearRect(0, 0, G.VW, G.VH);
     a.drawImage(h.ground, gx, oy + h.groundY);
     if (h.surf) surf(a, L, t, gx, oy);
     const crowd = gather(h);
     standAll(a, h.things, crowd, false, t, gx, oy, L);
     mist(a, h, false, t, gx, oy);
     grade(A, L.land);
-    ctx.drawImage(A, 0, 0);
+    if (!own) ctx.drawImage(A, 0, 0);
     if (below < G.VH) {
       // the depths keep their own light
       ctx.drawImage(h.deepC, gx, DEEP_TOP + oy);
@@ -330,7 +366,7 @@
       ctx.beginPath();
       ctx.rect(0, below + 6, G.VW, G.VH);
       ctx.clip();
-      ctx.fillRect(0, below + 6, G.VW, 90);
+      if (!own) ctx.fillRect(0, below + 6, G.VW, 90);
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 3; i++) {
         const x = h.gap + gx,
@@ -371,6 +407,7 @@
       ctx.restore();
       mist(ctx, h, true, t, gx, oy);
     }
+    if (own) Style.now.glaze(ctx, glaze, L, lights(h, crowd, gx, oy, N, t), below);
     wisps(t, gx, oy, N);
     glows(L, t, gx, oy, N, crowd);
     ctx.save();
@@ -384,8 +421,24 @@
     finish(L, lx, by, below);
     rail(h);
   }
+  // Where light is lifted out of the night, for styles that glaze: [x, y, reach, strength]
+  function lights(h, crowd, gx, oy, N, t) {
+    const o = [];
+    for (const q of h.things) {
+      const x = q.x + gx;
+      if (x < -90 || x > G.VW + 90 || q.y + oy < -90 || q.y - q.h + oy > G.VH + 90) continue;
+      const a = N * (1 - veiled(h, q.x, q.y - 8)) * (0.88 + 0.12 * Math.sin(t * 1.3 + q.ph));
+      if (q.halo) o.push([x + q.halo[0], q.y + q.halo[1] + oy, q.halo[2] * 1.5, a]);
+      else if (q.flower && FLOWERS[q.flower].by === 'night') o.push([x, q.y - FLOWERS[q.flower].h + oy, 30, a * (q.open || 0)]);
+      else if (q.ruin && q.rise > 0) o.push([x, q.y - 60 + oy, 90, a * q.rise]);
+    }
+    for (const c of crowd) if (c.b && !c.b.gone) o.push([c.b.x + gx, c.b.y - 16 + oy, 34, N * 0.6]);
+    if (G.held) o.push([G.held.x + gx, G.held.y + oy, 40, N * 0.8]);
+    return o;
+  }
   function stand(a, q, t, gx, oy, L) {
     if (q.y + oy < 0 || q.y - q.h + oy > G.VH) return;
+    if (q.dressed !== Style.name) World.dressed(q, G.cur.id);
     q.shake *= 0.93;
     const x = Math.round(q.x - q.w / 2 + gx),
       y = q.y - q.h + oy;
@@ -399,6 +452,10 @@
         a.drawImage(q.whole, 0, q.h - c, q.w, c, x, y + q.h - c, q.w, c);
       }
       return;
+    }
+    if (q.sway && Style.now.smooth) {
+      const s = calm ? 0 : Math.sin(t * CONFIG.windSpeed + q.ph + q.x * 0.02) * 1.1 + Math.sin(t * 13) * q.shake * 2.4;
+      return leaning(a, q.frames[0], x, y, q.h, s * q.sway);
     }
     let f = 0;
     if (q.sway) {
@@ -451,6 +508,7 @@
       y0 = h.waterY[0] + (h.waterY[0] < 300 ? by : oy),
       y1 = Math.min(G.VH, h.waterY[1] + oy);
     if (y0 >= G.VH || y1 <= y0 || y1 < 0) return;
+    if (Style.now.water) return Style.now.water(ctx, L, y0, y1, h, t);
     for (let y = y0; y < y1; y++) {
       const d = y - y0,
         src = y0 - 1 - d * 0.92;
@@ -505,6 +563,13 @@
       if (noise(x / 6, t * 0.3 + 4) > 0.55) a.fillRect(sx, (b - 9 + Math.sin(t * 0.8 + x * 0.03) * 4 + oy) | 0, 1, 1);
     }
   }
+  // A picture that bends from its foot, without steps.
+  function leaning(c, p, x, y, h, s) {
+    c.save();
+    c.transform(1, 0, -s / h, 1, x + s, y);
+    c.drawImage(p, 0, 0);
+    c.restore();
+  }
   const resting = q => (G.save.rest[q.key] || 0) > G.now();
   function flowerDraw(a, q, x, y, L) {
     let o = q.deep ? 1 : flowerOpen(q.flower, L.hour);
@@ -514,12 +579,13 @@
       q.spin -= 1 / CONFIG.fps;
       o = clamp(o - Math.abs(Math.sin(q.spin * 9)) * 0.75);
     }
-    const s = calm ? 0 : Math.round(Math.sin(G.clock * 1.1 + q.ph) * 0.8 + Math.sin(G.clock * 15) * q.shake * 3),
+    const s = calm ? 0 : (Style.now.smooth ? v => v : Math.round)(Math.sin(G.clock * 1.1 + q.ph) * 0.8 + Math.sin(G.clock * 15) * q.shake * 3),
       f = q.frames[Math.round(o * 5)],
       hop = q.spin > 0 ? (Math.abs(Math.sin(q.spin * 9)) * 4) | 0 : 0;
     q.f = f;
     q.dx = s;
     q.hop = hop;
+    if (Style.now.smooth) return leaning(a, f, x, y - hop, 40, s);
     a.drawImage(f, 0, 0, 34, 28, x + s, y - hop, 34, 28);
     a.drawImage(f, 0, 28, 34, 12, x, y + 28 - hop, 34, 12 + hop);
   }
@@ -531,10 +597,11 @@
       if (cx < -110 - q.w / 2 || cx > G.VW + 110 + q.w / 2 || q.y + oy < -40 || q.y - q.h + oy > G.VH + 40) continue;
       const hid = 1 - veiled(h, q.x, q.y - 8),
         str = q.deep ? Math.max(0.8, str0) : str0,
-        pulse = 0.82 + 0.18 * Math.sin(t * 1.3 + q.ph),
+        pulse = 0.82 + 0.18 * Math.sin(t * 1.3 + q.ph), // the picture exists: stand() came first, except for lights with no body
         x = Math.round(q.x - q.w / 2 + gx),
         y = q.y - q.h + oy;
-      if (q.glowC && hid > 0.1) {
+      if (q.glowPx && hid > 0.1 && str > 0.02) {
+        World.dressed(q, h.id);
         ctx.globalAlpha = clamp(str * pulse * hid + q.shake * 0.8);
         ctx.drawImage(q.glowC, x, y);
         ctx.globalAlpha = 1;
@@ -549,7 +616,8 @@
           g = F.by === 'night' ? str * q.open * pulse : 0;
         if (g > 0.05) {
           ctx.globalAlpha = clamp(g * 0.85 * hid);
-          ctx.drawImage(q.f, 0, 0, 34, 28, x + q.dx, y - q.hop, 34, 28);
+          if (Style.now.smooth) leaning(ctx, q.f, x, y - q.hop, 40, q.dx);
+          else ctx.drawImage(q.f, 0, 0, 34, 28, x + q.dx, y - q.hop, 34, 28);
           ctx.globalAlpha = 1;
         }
         const readyNow = q.open > 0.7 && !resting(q);
@@ -754,7 +822,6 @@
     }
   }
   // ---- mist over the regions ----
-  const fogs = {};
   // Two sheets of cloud for one region, painted once.
   function fogLayers(h, r, deep) {
     const key = h.id + r.id + deep;
@@ -766,8 +833,8 @@
       hh = r.y1 - r.y0 + m * 2,
       set = [];
     for (let k = 0; k < 2; k++) {
-      const c = mk(w, hh),
-        g = c.getContext('2d');
+      const c = Style.sheet(w, hh, Math.min(Style.now.res, 1.5)),
+        g = Style.pen(c);
       for (let y = m + 6 + k * 14, n = k; y < hh - m + 12; y += 27, n++)
         for (let x = m - 4 + (n % 2) * 24; x < w - m + 24; x += 48) {
           const j = hash(x + k * 7, y + r.i * 13),
@@ -801,7 +868,7 @@
       const s = calm ? 0 : t;
       f.set.forEach((p, k) => {
         const way = k ? 1 : -1;
-        c.globalAlpha = clamp((1 - g) * CONFIG.mistVeil[k]);
+        c.globalAlpha = clamp((1 - g) * CONFIG.mistVeil[k] * (Style.now.veil || 1));
         c.drawImage(
           p,
           Math.round(x + Math.sin(s * 0.2 + r.i * 2 + k * 2) * 6 + way * g * 46),
@@ -826,7 +893,7 @@
     halo(c, X, Y - 8, (26 + u * 4) | 0, kind === 'egg' ? '#ffb066' : '#ffe2a0', (0.6 + u * 0.4) * left);
     c.globalCompositeOperation = 'source-over';
     c.globalAlpha = (0.5 + u * 0.35) * left;
-    c.drawImage(p, Math.round(X - p.width / 2), Math.round(Y - p.height));
+    c.drawImage(p, Math.round(X - Style.w(p) / 2), Math.round(Y - Style.h(p)));
     c.globalAlpha = 1;
   }
   // 1 where mist hides a place, 0 where it is clear, between while it lifts.
@@ -930,7 +997,7 @@
     if (q.beast) Critters.draw(ctx, { ...q.beast, x: q.x, y: q.y + 8, hop: 4, pose: 'happy', gone: 0 }, gx, oy);
     else {
       const p = q.egg ? Sprites.egg(q.egg.sp) : q.totem ? Sprites.mark('totem', q.totem.id) : Sprites.item(q.item);
-      ctx.drawImage(p, X - (p.width >> 1), Y - (p.height >> 1));
+      ctx.drawImage(p, X - (Style.w(p) >> 1), Y - (Style.h(p) >> 1));
     }
   }
   function thought(x, y, icon, gold) {
@@ -938,6 +1005,19 @@
       h = 20,
       X = clamp(x - 11, 1, G.VW - w - 1),
       Y = y - h - 3;
+    if (Style.now.smooth) {
+      ctx.beginPath();
+      ctx.roundRect(X + 0.5, Y + 0.5, w - 1, h - 1, 8);
+      ctx.moveTo(x - 3, y - 4);
+      ctx.lineTo(x, y - 0.5);
+      ctx.lineTo(x + 3, y - 4);
+      ctx.fillStyle = gold ? '#fff3cf' : '#fdfaf0';
+      ctx.fill();
+      ctx.strokeStyle = gold ? 'rgba(200,135,40,.8)' : 'rgba(70,110,115,.6)';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+      return void ctx.drawImage(Sprites.item(icon), X + 3, Y + 2);
+    }
     ctx.fillStyle = gold ? '#e0a23c' : '#4d7a78';
     ctx.fillRect(X + 2, Y, w - 4, h);
     ctx.fillRect(X, Y + 2, w, h - 4);
