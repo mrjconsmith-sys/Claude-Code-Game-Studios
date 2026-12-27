@@ -123,6 +123,7 @@
     out.after = trial[id] || v.after || h.after;
     out.fadeIn = 1;
     out.events = events;
+    out.beds = v.beds || h.beds || [];
     out.mystery = v.mystery || h.mystery;
     Finds.layout(out); // before any change, so that finds stay where they were
     out.waiting = [];

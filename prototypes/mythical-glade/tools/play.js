@@ -322,7 +322,7 @@ const { chromium } = require('playwright'),
         n = 0;
       for (let i = 0; i < 30 * 60; i++) {
         glade.step(1 / 30);
-        if (b.act === 'sleep') continue;
+        if (b.act === 'sleep' || b.inBed) continue; // a nest stands beside the path, and it may sit up in it before it gets out
         n++;
         const p = h.paths[b.li],
           q = World.at(p, b.s);

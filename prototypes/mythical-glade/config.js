@@ -112,6 +112,20 @@ Object.assign(CONFIG, {
   burrow: { clear: 64, flower: 26, find: 26, steepest: 0.45, every: 4 }, // how far a burrow keeps from doors, ruins, landmarks, events and the start; from flowers; from other finds
 });
 
+// Calling eggs at the Well of Lights, and the beds creatures sleep in.
+Object.assign(CONFIG, {
+  summon: {
+    cost: 8,                // flower light for one egg
+    most: 14,               // how many may live in one habitat, eggs too, before the well sends no more there
+    newKind: 4,             // a kind you have none of comes this many times as often as one you have
+    seconds: 4.4,           // the light pours, the water turns, the egg rises
+    eggSize: 2,             // how large the egg is shown there
+    quickSeconds: 25,       // while we test (CONFIG.openWorld): any egg is ready this soon, wherever it lies
+    glow: { forest: '#a4e07a', coastal: '#62d6ee', alpine: '#c3c0ff', mesa: '#ffa552' },
+  },
+  bed: { nap: 420, night: 1400, step: 15, reach: 60 }, // how far a creature walks to its bed for a nap and for the night; its pace on the last bit, off the path; a bed further from every path than reach is not used
+});
+
 // Exploring.
 Object.assign(CONFIG, {
   forage: { most: 4, minutes: 1.2 },

@@ -29,4 +29,4 @@ const doors = (p, list) => { for (const [x, y, w, h] of list) for (let j = 0; j 
 
 // The game asks for each habitat's land in two steps: HABITATS[id].paint() shapes it, then LEVELS[id]() hands over the rest.
 const LEVELS = {};
-for (const id of ['forest', 'coastal', 'alpine', 'mesa']) LEVELS[id] = () => (HABITATS[id].after = LAND.made[id].after, { ...LAND.made[id], things: [], spots: [], drop: () => false });
+for (const id of ['forest', 'coastal', 'alpine', 'mesa']) LEVELS[id] = () => (HABITATS[id].after = LAND.made[id].after, HABITATS[id].beds = LAND.made[id].beds, { ...LAND.made[id], things: [], spots: [], drop: () => false });

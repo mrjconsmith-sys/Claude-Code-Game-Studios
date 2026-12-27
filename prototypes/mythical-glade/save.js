@@ -78,6 +78,7 @@ const Save = {
         trait: 'gentle',
         bond: 0,
         known: {},
+        tried: {},
         love: {},
         x: 100,
         y: 380,

@@ -30,6 +30,7 @@
     return Math.abs(d) <= E().band ? 'right' : d < 0 ? 'cold' : 'hot';
   };
   const isReady = e => e.grow >= 1;
+  const quick = () => OpenWorld.on() && CONFIG.summon.quickSeconds; // while we test nobody waits long
   function speed(h, e) {
     return (feels(e) === 'right' ? 1 : E().poor) * lerp(1, E().likedPlace, likes(h, e) / 2) * (Pairs.near(h, e.x, e.y, 'calm+warm') ? CONFIG.pair.eggSpeed : 1);
   }
@@ -40,6 +41,7 @@
     e.warm = lerp(e.warm, at, k);
     let v = speed(h, e);
     if (away) v = Math.max(v, CONFIG.creature.awayCaredFor); // kind to eggs left alone
+    if (quick()) v = Math.max(v, (E().minutes * 60) / quick());
     const was = isReady(e);
     e.grow = Math.min(1, e.grow + (v * seconds) / (E().minutes * 60));
     if (!was && isReady(e)) {

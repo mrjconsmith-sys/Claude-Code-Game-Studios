@@ -204,7 +204,7 @@ LAND.coastal = () => {
       spots: [['tidestar', 116, 700, 700, 1]],
       nodes: { cs1: [96, 697] }, links: [Q('d7', 'cs1', [[76, 698]])] },
   ].map(paintedLate);
-  standOut(p); layWays(p, n, links, deep, { tread: ramp('b98a66 d9b084 f0d2a0 fce8c0 fff6de'), wood: ramp('9a6c4c c2946a e0ba8a f6dcb0'), stone: RAMP.stone, deep: { tread: ramp('6a7a88 90a4a4 b8c8b8 dce4cc f4f4e0') } });
+  standOut(p); const way = { tread: ramp('b98a66 d9b084 f0d2a0 fce8c0 fff6de'), deep: { tread: ramp('6a7a88 90a4a4 b8c8b8 dce4cc f4f4e0') }, worn: [.86, .78, .68] }; layWays(p, n, links, deep, way);
   doorstep(p, [[296, 371], [290, 388], [276, 408], [265, 432]], S, RAMP.stone, { r: 8, plain: 1 });
   // ---- the old keeper's sea cave: a carved stone rolled across its mouth (see h.mystery) ----
   things.push(prop(296, 364, 54, 50, S => {
@@ -232,7 +232,9 @@ LAND.coastal = () => {
       nodes: { ks1: [306, 366] }, links: [Q('door', 'ks1', [])] }),
   };
   HABITATS.coastal.mystery = mystery;
-  return { after, events, mystery, ground: p, things, deep, wetDeep: 1, water: true, nodes: n, links, spots: [
+  laterWays(p, n, [after, ...events, mystery.secret], way);
+  const beds = [{ id: 'shellop-bed-1', for: 'shellop', x: 443, y: 392 }, { id: 'shellop-bed-2', for: 'shellop', x: 357, y: 763 }, { id: 'skerrit-bed-1', for: 'skerrit', x: 616, y: -92 }, { id: 'skerrit-bed-2', for: 'skerrit', x: 532, y: 121 }]; // where the creatures of this habitat curl up, just behind the ways
+  return { beds, after, events, mystery, ground: p, things, deep, wetDeep: 1, water: true, nodes: n, links, spots: [
     ['seapink', 128, 428], ['tidestar', 92, 470], ['seapink', 288, 464], ['tidestar', 206, 420], ['seapink', 52, 486], ['tidestar', 300, 440], ['seapink', ...pt(H5, 250, .15)], ['tidestar', ...pt(H4, 290, .92)], ['seapink', ...pt(H4, 220, .15)], ['tidestar', ...pt(H3, 120, .8)], ['seapink', ...pt(H3, 60, .85)], ['tidestar', ...pt(H3, 240, .7)], ['seapink', 330, 484],
     ['seapink', ...pt(H4, 440, .8)], ['tidestar', ...pt(H4, 600, .8)], ['tidestar', ...pt(H5, 470, .85)], ['seapink', ...pt(H5, 640, .8)], ['tidestar', 500, 450], ['seapink', 540, 480], ['tidestar', ...pt(H3, 520, .8)], ['seapink', ...pt(H2, 510, .7)], ['tidestar', ...pt(H2, 650, .75)], ['seapink', ...pt(H1, 672, .85)], ['seapink', ...pt(dune, 700, .8)],
     ['tidestar', 90, 690, 690, 1], ['tidestar', 344, 632, 632, 1], ['tidestar', 640, 742, 742, 1], ['tidestar', 180, 792, 792, 1], ['tidestar', 420, 796, 796, 1]],

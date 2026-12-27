@@ -48,7 +48,7 @@ const SPECIES = {
 
 // A trait changes what a creature does. Numbers multiply the usual weights in creatures.js.
 const TRAITS = {
-  bold:    { name: 'Bold', about: 'goes further than the rest, right up to the mist', far: 3, wander: 1.5, speed: 1.15, pause: .7 },
+  bold:    { name: 'Bold', about: 'goes further than the rest, and always first', far: 3, wander: 1.5, speed: 1.15, pause: .7 },
   shy:     { name: 'Shy', about: 'keeps away from the others until it knows you well', far: .7, greet: .1, wander: 1, speed: 1, pause: 1.1, shy: true },
   sleepy:  { name: 'Sleepy', about: 'naps at any hour, anywhere soft', nap: 7, wander: .6, speed: .8, pause: 1.7 },
   curious: { name: 'Curious', about: 'sniffs everything and points out what is hidden', sniff: 2.6, look: 4, speed: 1, pause: .9 },
@@ -79,3 +79,6 @@ const ABLE = {
   warm:    { name: 'warms cold things awake', mark: 'A cold brazier', look: 'The coals are cold. A warm friend could wake them.', ask: 'warm it', doing: 'is warming it' },
   flash:   { name: 'catches the sun and throws it', mark: 'A sun disc', look: 'A polished disc, waiting for a bright beam. It works by day.', ask: 'catch the sun', doing: 'is catching the sun', day: true },
 };
+
+// Names for when a kind has used up its own.
+const MORE_NAMES = ['Acorn', 'Bean', 'Button', 'Clem', 'Dew', 'Fig', 'Fern', 'Hazel', 'Ivy', 'Jam', 'Kit', 'Lark', 'Maple', 'Minnow', 'Mochi', 'Nettle', 'Olive', 'Peach', 'Pumpkin', 'Rowan', 'Sage', 'Sesame', 'Sorrel', 'Teasel', 'Thistle', 'Toast', 'Truffle', 'Willow', 'Yarrow', 'Zinnia'];

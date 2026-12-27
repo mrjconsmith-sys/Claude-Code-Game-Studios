@@ -956,8 +956,34 @@
       painted = b.drawn = true;
       return false;
     };
+    const beds = new Map(h.beds.filter(q => seen(q.y) && !World.mistAt(h, q.x, q.y)).map(q => [q, null]));
+    for (const b of Critters.herd(h.id)) if (b.inBed && beds.has(b.inBed) && (!held || held.beast !== b) && !waits(b)) beds.set(b.inBed, b);
+    // a nest: its back, whoever sleeps in it, its near rim
+    for (const [q, b] of beds) {
+      const n = Sprites.bed(q.for),
+        half = (c, p, gx, oy) => c.drawImage(p, Math.round(q.x - n.w / 2) + gx, Math.round(q.y - n.foot) + oy);
+      l.push({
+        b,
+        z: zOf(h, q) + 0.15,
+        deep: World.isDeep(q.y),
+        draw: (c, gx, oy) => {
+          half(c, n.back, gx, oy);
+          if (b) Critters.draw(c, b, gx, oy);
+          half(c, n.front, gx, oy);
+        },
+        glow: (c, gx, oy, n) => {
+          if (!b) return;
+          c.save(); // its light stays behind the rim
+          c.beginPath();
+          c.rect(0, 0, c.canvas.width, q.y - 3 + oy);
+          c.clip();
+          Critters.glow(c, b, gx, oy, n);
+          c.restore();
+        },
+      });
+    }
     for (const b of Critters.herd(h.id))
-      if ((!held || held.beast !== b) && seen(b.y) && !waits(b))
+      if ((!held || held.beast !== b) && !(b.inBed && beds.has(b.inBed)) && seen(b.y) && !waits(b))
         l.push({
           b,
           z: b.z + 0.3,

@@ -25,7 +25,7 @@
   function enter(id) {
     LandEvents.leave();
     Mysteries.leave();
-    const guest = G.held && G.held.beast && G.held.wait ? G.held : null; // a friend in your hand comes along
+    const guest = G.held && (G.held.beast || G.held.egg) && G.held.wait ? G.held : null; // a friend or an egg in your hand comes along
     if (G.cur) {
       Critters.finishAll(G.cur.id);
       Finds.tidy(G.cur);
@@ -39,7 +39,7 @@
     G.cam = clamp(G.cur.start[0] - G.VW / 2, 0, W - G.VW);
     G.top = G.home;
     if (guest) {
-      Critters.bringTo(guest.beast, G.cur);
+      if (guest.beast) Critters.bringTo(guest.beast, G.cur);
       G.held = guest;
     }
     Critters.resettle(G.cur, 2);
@@ -82,6 +82,7 @@
   addEventListener('resize', Render.size);
   Render.common();
   UI.init();
+  Summon.init();
   TestRoom.init();
   const first = HABITATS[G.save.last] ? G.save.last : CONFIG.startHabitat;
   enter(first);
@@ -224,6 +225,11 @@
     events(id, list) {
       // tries out events: the same shape as h.events in a habitat
       World.trialEvents[id] = World.build(id).events = list;
+    },
+    beds(id, list) {
+      // tries out beds: the same shape as h.beds in a habitat
+      World.build(id).beds = list;
+      Critters.resettle(World.ready[id], 0);
     },
     landEvent: id => LandEvents.force(id), // plays one now, if its habitat has it
     clue: id => Mysteries.find(id), // looks at one old thing, by its name

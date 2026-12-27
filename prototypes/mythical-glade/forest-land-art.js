@@ -207,7 +207,7 @@ LAND.forest = () => {
       spots: [['moonpetal', 184, -192], ['sunbell', 294, -194]],
       nodes: { eb1: [212, -196] }, links: [W0('t4', 'eb1', [])] },
   ].map(paintedLate);
-  standOut(p); layWays(p, n, links, deep, { tread: ramp('6b4a3a 8f6a4a b08a5e cfae7c e6cd9c'), wood: ramp('8a5c40 b08055 d0a672 ecca94'), stone: RAMP.stone, deep: { tread: ramp('3f5a58 5f8074 86a78c b0cca4 d4e6bc') } });
+  standOut(p); const way = { tread: ramp('6b4a3a 8f6a4a b08a5e cfae7c e6cd9c'), deep: { tread: ramp('3f5a58 5f8074 86a78c b0cca4 d4e6bc') } }; layWays(p, n, links, deep, way);
   doorstep(p, [[44, 386], [50, 400], [66, 416], [88, 436]], D, RAMP.stone, { plain: 1 });
   // ---- the old keeper's burrow: a small round door between two roots, shut (see h.mystery) ----
   things.push(prop(44, 380, 54, 54, S => {
@@ -237,7 +237,9 @@ LAND.forest = () => {
       nodes: { ks1: [44, 382] }, links: [W0('door', 'ks1', [])] }),
   };
   HABITATS.forest.mystery = mystery;
-  return { after, events, mystery, ground: p, things, deep, nodes: n, links, spots: [
+  laterWays(p, n, [after, ...events, mystery.secret], way);
+  const beds = [{ id: 'mossback-bed-1', for: 'mossback', x: 352, y: 474 }, { id: 'mossback-bed-2', for: 'mossback', x: 609, y: 170 }, { id: 'wickertail-bed-1', for: 'wickertail', x: 258, y: 72 }, { id: 'wickertail-bed-2', for: 'wickertail', x: 222, y: -90 }]; // where the creatures of this habitat curl up, just behind the ways
+  return { beds, after, events, mystery, ground: p, things, deep, nodes: n, links, spots: [
     ['sunbell', 124, 405], ['moonpetal', 124, 470], ['sunbell', 284, 408], ['moonpetal', 234, 424], ['sunbell', 60, 480], ['moonpetal', 398, 440], ['sunbell', ...pt(L, 44, .15)], ['moonpetal', ...pt(C, 58, .15)], ['sunbell', ...pt(C, 100, .15)], ['moonpetal', 214, 338], ['sunbell', ...pt(E, 384, .7)], ['moonpetal', ...pt(F, 380, .8)],
     ['sunbell', ...pt(A, 84, .8)], ['moonpetal', ...pt(gard, 84, .8)], ['sunbell', 232, -192], ['moonpetal', 404, -92], ['sunbell', ...pt(E, 600, .8)], ['moonpetal', ...pt(F, 676, .8)], ['sunbell', ...pt(N, 560, .1)], ['moonpetal', 480, 470], ['sunbell', 640, 476],
     ['moonpetal', 372, 624, 624, 1], ['moonpetal', 86, 622, 622, 1], ['moonpetal', 646, 712, 712, 1], ['moonpetal', 230, 786, 786, 1], ['moonpetal', 580, 790, 790, 1]],

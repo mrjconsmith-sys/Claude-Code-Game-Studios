@@ -16,7 +16,8 @@ const OpenWorld = {
   bring() {
     const s = G.save,
       grown = sp => s.beasts.some(b => b.sp === sp && Critters.stageOf(b) === 'grown');
-    for (const e of s.eggs.splice(0)) Eggs.quietly(e); // these are yours: they stay when the mist comes back
+    const called = s.eggs.filter(e => e.called); // eggs from the well are for you to place and hatch
+    for (const e of s.eggs.splice(0, s.eggs.length, ...called).filter(e => !e.called)) Eggs.quietly(e); // these are yours: they stay when the mist comes back
     const waiting = s.lent.splice(0);
     for (const d of waiting) (grown(d.sp) ? s.lent : s.beasts).push(d);
     for (const sp in SPECIES) {

@@ -237,6 +237,7 @@
     ice: [92, 160, 224], // the body of ice
     warm: [214, 160, 160], // shade on the cream springs
     way: { forest: [214, 170, 122], coastal: [210, 158, 116], alpine: [168, 170, 210], mesa: [232, 176, 126] }, // pigment left bare on a worn way, so that it is not lost on pale ground
+    ledge: { forest: [236, 214, 176, 0.26], coastal: [250, 226, 184, 0.3], alpine: [236, 240, 252, 0.72], mesa: [252, 220, 176, 0.32] }, // the colour a ledge leans to, and how far
     timber: [222, 184, 158], // warm bark against cool rock
     quiet: [196, 184, 204], // over faces in the other habitats
   };
@@ -250,7 +251,11 @@
         const v = m[i],
           k = i * 4;
         if (!d[k + 3]) continue;
-        const flat = v === 230 ? SHADE.way[habitat] || SHADE.quiet : v === 231 ? SHADE.quiet : !v && p.wood && p.wood[i] ? SHADE.timber : null;
+        if (v === 229) { // the lit top of a ledge
+          for (let j = 0; j < 3; j++) d[k + j] = lerp(d[k + j], SHADE.ledge[habitat][j], SHADE.ledge[habitat][3]);
+          continue;
+        }
+        const flat = v === 230 ? SHADE.way[habitat] || SHADE.quiet : !v && p.wood && p.wood[i] ? SHADE.timber : null;
         if (flat) for (let j = 0; j < 3; j++) d[k + j] = (d[k + j] * flat[j]) / 255;
         if (flat || !v) continue;
         const r = d[k],

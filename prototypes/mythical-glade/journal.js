@@ -164,7 +164,7 @@
         return c;
       });
       mine.unshift(...tales);
-      if (!s.notes.length && !mine.length) return [el('p', 'empty', 'No pages yet. Someone kept a field book here once, and the wind took it into the mist.')];
+      if (!s.notes.length && !mine.length) return [el('p', 'empty', 'No pages yet. Someone kept a field book here once, and the wind took it ' + (OpenWorld.on() ? 'away.' : 'into the mist.'))];
       return mine.concat(s.notes.map(([id, i]) => {
         const c = el('article', 'friend');
         c.append(el('p', 'hand', STORY[id].notes[i]), el('p', 'small', HABITATS[id].name));

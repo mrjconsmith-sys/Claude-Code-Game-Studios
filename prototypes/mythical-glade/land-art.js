@@ -183,40 +183,84 @@ function glide(pts, step = 7, soft = 11) {
   return out;
 }
 
-// The ways of a habitat: rounds the walking lines and paints one continuous path under them. All lines go into one field,
-// so ways that meet flow into each other. o: tread, wood (ramps), w: half the width of a level way, seen from the side it is
-// SQUASH as deep. Ways of a special kind (climb, lift) keep their line and get no path, and neither do water, air or plants.
+// The ways of a habitat: rounds the walking lines and works one continuous path into the ground under them. All lines go into
+// one field, so ways that meet flow into each other, and a sharp meeting gets a small trodden place. What a way looks like
+// follows from what it crosses: a worn track on open ground, a ledge with a shaded front on rock, only light on bark.
+// o: tread (ramp of the bare soil), w: half the width of a level way, seen from the side it is SQUASH as deep.
+// Ways of a special kind (climb, lift) keep their line and get no path, and neither do water, air or plants.
 const SQUASH = .62;
+const roundWays = (nodes, links) => { for (const l of links) if (!l[2] && l[3] && l[3].pts && nodes[l[0]] && nodes[l[1]]) l[3].pts = glide([nodes[l[0]], ...l[3].pts, nodes[l[1]]]).slice(1, -1); };
+function wayLines(nodes, links) {
+  const ends = {}, lines = links.map(l => { const pts = [nodes[l[0]], ...l[3].pts, nodes[l[1]]]; for (const [id, q] of [[l[0], pts], [l[1], [...pts].reverse()]]) (ends[id] = ends[id] || []).push(q); return { pts, l }; });
+  for (const k of lines) { k.a = ends[k.l[0]].length < 2; k.b = ends[k.l[1]].length < 2; }
+  for (const id in ends) { // the direction of every way that leaves this place
+    const [x, y] = nodes[id], dir = ends[id].map(q => { const t = q.find(a => Math.hypot(a[0] - x, a[1] - y) > 16) || q[q.length - 1], l = Math.hypot(t[0] - x, t[1] - y) || 1; return [(t[0] - x) / l, (t[1] - y) / l]; });
+    dir.forEach((a, i) => dir.slice(i + 1).forEach(b => { const c = a[0] * b[0] + a[1] * b[1]; if (c < .2) return; const l = Math.hypot(a[0] + b[0], a[1] + b[1]) || 1, s = 9 + c * 9; lines.push({ pts: [[x, y], [x + (a[0] + b[0]) / l * s, y + (a[1] + b[1]) / l * s]], wide: 1.3 }); }));
+  }
+  return lines;
+}
 function layWays(p, nodes, links, deep, o) {
-  for (const l of links) if (!l[2] && l[3]) l[3].pts = glide([nodes[l[0]], ...l[3].pts, nodes[l[1]]]).slice(1, -1);
-  const count = {}; for (const l of links) for (const n of l.slice(0, 2)) count[n] = (count[n] || 0) + 1;
-  const paint = (q, under) => wayPaint(q, links.filter(l => !l[2] && !l[3].bare && (under || nodes[l[0]][1] < CRUST + 20 || nodes[l[1]][1] < CRUST + 20)).map(l => ({ pts: [nodes[l[0]], ...l[3].pts, nodes[l[1]]], a: count[l[0]] < 2, b: count[l[1]] < 2 })), { ...o, ...(under && o.deep) });
+  roundWays(nodes, links);
+  const paint = (q, under) => wayPaint(q, wayLines(nodes, links.filter(l => !l[2] && !l[3].bare && (under || nodes[l[0]][1] < CRUST + 20 || nodes[l[1]][1] < CRUST + 20))), { ...o, ...(under && o.deep) });
   paint(p); const build = deep.build; deep.build = (q, roof) => { build(q, roof); standOut(q); paint(q, true); };
 }
-function wayPaint(p, lines, o) {
-  const { w, h, ox, oy } = p, N = w * h, F = new Float32Array(N).fill(-9), S = new Float32Array(N), A = new Float32Array(N), V = new Float32Array(N), G = new Float32Array(N), Q = [], W0 = o.w || 7.5, R0 = Math.ceil(W0 * 1.9); let far = 0;
-  for (const { pts, a, b } of lines) {
-    const seen = []; let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); let s = 0;
-    for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], l = Math.hypot(x1 - x0, y1 - y0) || 1, steep = Math.abs(y1 - y0) / l;
-      const s1 = s; for (let t = 0; t < l; t += 2) {
-        s = s1 + t; const X = lerp(x0, x1, t / l), Y = lerp(y0, y1, t / l), e = Math.min(a ? s : 99, b ? L - s : 99), n0 = (Math.floor(Y) - oy) * w + Math.floor(X) - ox, hw = W0 * (.94 + noise(s / 38, L) * .14) * (.5 + .5 * smooth(0, 26, e)) * (p.wood && p.wood[n0] ? .74 : 1);
-        for (let j = Math.floor(Y - R0 * SQUASH) - oy; j <= Y + R0 * SQUASH - oy; j++) { if (j < 0 || j >= h) continue; for (let i2 = Math.floor(X - R0) - ox; i2 <= X + R0 - ox; i2++) { if (i2 < 0 || i2 >= w) continue;
-          const dx = i2 + ox + .5 - X, dy = (j + oy + .5 - Y) / SQUASH, v = 1 - Math.sqrt(dx * dx + dy * dy) / hw, n = j * w + i2; if (v < -.8) continue;
-          if (!G[n]) { G[n] = -9; seen.push(n); } if (v > G[n]) { G[n] = v; S[n] = (dy * .9 + dx * .45) / hw; if (v > F[n]) { A[n] = far + s; V[n] = steep; } } } }
-      } s = s1 + l; }
-    far += L + 50; for (const n of seen) { const g = G[n], f = F[n]; G[n] = 0; if (f < -8) { F[n] = g; Q.push(n); } else { const k = Math.max(.34 - Math.abs(f - g), 0) / .34; F[n] = Math.max(f, g) + k * k * .34 / 4; } }
+// The ways that a ruin, an event or a secret adds later: rounded like the others, and painted when they come, as part of the
+// ground they bring. What they cross is copied from the land as it is, and
+// a picture the event lays on the ground (marked 255 here: rings, a crater) is left alone. Ways in the depths are only rounded.
+function laterWays(p, nodes, parts, o) {
+  const all = Object.assign({}, nodes, ...parts.map(a => a && a.nodes));
+  for (const a of parts) {
+    if (!a || !a.links) continue; roundWays(all, a.links);
+    const links = a.links.filter(l => !l[2] && l[3] && !l[3].bare && all[l[0]] && all[l[1]] && all[l[0]][1] < CRUST - 10 && all[l[1]][1] < CRUST - 10); if (!links.length || !a.overlay || a.overlay.deep) continue;
+    const v = a.overlay, draw = v.paint;
+    v.paint = () => {
+      const q = draw(), lines = wayLines(all, links), xs = lines.flatMap(l => l.pts.map(b => b[0])), ys = lines.flatMap(l => l.pts.map(b => b[1])), x0 = Math.max(0, Math.min(q.ox, ...xs) - 16 | 0), y0 = Math.min(q.oy, ...ys) - 16 | 0, x1 = Math.min(p.w, Math.max(q.ox + q.w, ...xs) + 16), y1 = Math.min(CRUST - 4, Math.max(q.oy + q.h, ...ys) + 20);
+      const g = new Paint(x1 - x0, Math.max(y1, q.oy + q.h) - y0, x0, y0); g.part = new Uint8Array(g.w * g.h); g.wood = new Uint8Array(g.w * g.h);
+      const own = new Uint8Array(g.w * g.h);
+      for (let j = 0, n = 0; j < g.h; j++) for (let i = 0; i < g.w; i++, n++) { const X = i + x0, Y = j + y0, a = q.has(X, Y), s = a ? q : p; if (!a && !p.has(X, Y)) continue; const m = (Y - s.oy) * s.w + X - s.ox; own[n] = a ? 1 : 0; for (let c = 0; c < 4; c++) g.d[n * 4 + c] = s.d[m * 4 + c]; g.part[n] = s.part ? s.part[m] : a ? 255 : 0; if (s.wood) g.wood[n] = s.wood[m]; }
+      const was = g.q.slice(); wayPaint(g, lines, o); for (let n = 0; n < was.length; n++) if (!own[n] && g.q[n] === was[n]) g.q[n] = 0;
+      g.part.forEach((k, n) => { if (k === 255) g.part[n] = 0; });
+      v.x = x0; v.y = y0; v.w = g.w; v.h = g.h; return g;
+    };
   }
-  const part = p.part, ok = n => p.d[n * 4 + 3] && (part && part[n] || p.wood && p.wood[n]), green = n => p.d[n * 4 + 1] > p.d[n * 4] * 1.04 && p.d[n * 4 + 1] > p.d[n * 4 + 2] * 1.08, tufts = [], stones = [];
-  for (const n of Q) { if (!ok(n)) continue; const v = F[n], i = n % w, j = n / w | 0, x = i + ox, y = j + oy, low = S[n] > 0;
-    if (v <= 0) { // the bank: a soft dark edge below, a thin shade above
-      const k = low ? smooth(-.75, 0, v) * .5 : smooth(-.4, 0, v) * .3; if (k > 0) for (let c = 0; c < 3; c++) p.d[n * 4 + c] *= 1 - k * (c === 2 ? .85 : 1); if (part && k > .08) part[n] = 231;
-      if (v > -.12 && green(n) && hash(x, y) < .2) tufts.push([x, y, low, [p.d[n * 4] / (1 - k), p.d[n * 4 + 1] / (1 - k), p.d[n * 4 + 2] / (1 - k)]]); continue; }
-    const wood = p.wood && p.wood[n] && !(part && part[n]), r = wood ? o.wood || o.tread : o.tread; let s = .66 + Math.min(v, .5) * .3 + (fbm(x / 17, y / 7) - .5) * .22;
-    if (low && v < .3) s -= .34 * (1 - v / .3) + .06; else if (!low && v < .18) s -= .16;
-    if (V[n] > .8 && !wood && v > .12) { const t = A[n] % 8; if (t < 1.6) s -= .2; else if (t < 3) s += .08; } // worn steps where it is steep
-    p.put(x, y, r, s, .3); if (part) part[n] = 230;
-    if (v > .3 && !wood && hash(x * 3 + 1, y * 7) < .0035) stones.push([x, y]); }
-  const get = (x, y) => (Math.floor(y) - oy) * w + Math.floor(x) - ox;
-  for (const [x, y] of stones) { const a = 1.4 + hash(x, y + 5) * 1.8, b = a * .72; if (F[get(x + a + 1, y + 2)] < .1 || F[get(x - a - 1, y - 2)] < .1) continue; for (let j = Math.floor(-b); j <= b + 1; j++) for (let i = Math.floor(-a); i <= a; i++) { const q = Math.hypot(i / a, j / b); if (q <= 1.1) p.put(x + i, y + j, o.tread, .86 - (i + j) * .07, 0); else if (j > 0 && Math.hypot(i / a, (j - 1) / b) <= 1.1) p.put(x + i, y + j, o.tread, .12, 0); } }
-  for (const [x, y, low, c] of tufts) { const L = 2 + hash(y, x) * 3 | 0, lean = hash(x + 9, y) < .5 ? -1 : 1; for (let i = 0; i < L; i++) p.rgb(x + (i > 1 ? lean : 0), y - (low ? i : i - 1), c.map(q => Math.min(255, q * (.9 + i * .14)))); }
+}
+function wayPaint(p, lines, o) {
+  const { w, h, ox, oy } = p, N = w * h, F = new Float32Array(N).fill(-9), S = new Float32Array(N), I = new Uint16Array(N), G = new Float32Array(N), Q = [], W0 = o.w || 7.5, part = p.part, wd = p.wood, spots = [null];
+  const idx = (x, y) => { const i = Math.floor(x) - ox, j = Math.floor(y) - oy; return i < 0 || j < 0 || i >= w || j >= h ? -1 : j * w + i; };
+  const face = n => n < 0 || !part || part[n] > 100 && part[n] < 201 || !part[n] ? 1 : 0;
+  for (const { pts, a, b, wide } of lines) {
+    const seen = []; let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); const list = [];
+    let s = 0; for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], l = Math.hypot(x1 - x0, y1 - y0) || 1; for (let t = 0; t < l; t += 2) list.push({ x: lerp(x0, x1, t / l), y: lerp(y0, y1, t / l), s: s + t, dx: (x1 - x0) / l, dy: (y1 - y0) / l }); s += l; }
+    // what lies on both sides of the way: rock or open ground, and its colour, averaged along the way
+    for (const q of list) { const c = q.c = [0, 0, 0, 0]; q.f = 0; for (const e of [-15, -11, 11, 15]) { const n = idx(q.x - q.dy * e, q.y + q.dx * e * .85); q.f += face(n) / 4; if (n >= 0 && p.d[n * 4 + 3] && !(wd && wd[n])) { for (let k = 0; k < 3; k++) c[k] += p.d[n * 4 + k]; c[3]++; } } }
+    list.forEach((q, i) => { const c = [0, 0, 0, 0]; let f = 0, m = 0, st = 0; for (let k = -12; k <= 12; k++) { const r = list[i + k]; if (!r) continue; for (let j = 0; j < 4; j++) c[j] += r.c[j]; f += r.f; st += Math.abs(r.dy); m++; }
+      const g = c[3] ? c.slice(0, 3).map(v => v / c[3]) : o.tread[1]; q.rock = smooth(.4, .75, f / m); q.steep = st / m; q.green = smooth(1.02, 1.16, g[1] / (Math.max(g[0], g[2]) + 1)); q.mean = g; q.at = spots.length; spots.push(q); });
+    for (const { x: X, y: Y, s, at, rock } of list) {
+      const e = Math.min(a ? s : 99, b ? L - s : 99), n0 = idx(X, Y), far = oy > 300 ? 1 : lerp(.74, 1.16, smooth(-300, 470, Y)), hw = W0 * far * (wide || .92 + noise(s / 38, L) * .18) * (1 - rock * .14) * (.35 + .65 * smooth(0, 26, e)), R0 = hw * 1.85;
+      for (let j = Math.max(0, Math.floor(Y - R0 * SQUASH) - oy); j <= Math.min(h - 1, Y + R0 * SQUASH - oy); j++) for (let i = Math.max(0, Math.floor(X - R0) - ox); i <= Math.min(w - 1, X + R0 - ox); i++) {
+        const dx = i + ox + .5 - X, dy = (j + oy + .5 - Y) / SQUASH, v = 1 - Math.sqrt(dx * dx + dy * dy) / hw, n = j * w + i; if (v < -.8) continue;
+        if (!G[n]) { G[n] = -9; seen.push(n); } if (v > G[n]) { G[n] = v; if (v > F[n]) { S[n] = (dy * .9 + dx * .45) / hw; I[n] = at; } } }
+    }
+    for (const n of seen) { const g = G[n], f = F[n]; G[n] = 0; if (f < -8) { F[n] = g; Q.push(n); } else { const k = Math.max(.4 - Math.abs(f - g), 0) / .4; F[n] = Math.max(f, g) + k * k * .1; } }
+  }
+  const ok = n => p.d[n * 4 + 3] && !(part && part[n] === 255) && (part && part[n] || wd && wd[n]), mid = o.tread, tufts = [], lip = [], green = n => p.d[n * 4 + 1] > p.d[n * 4] * 1.04;
+  // each spot's own colour of worn ground: the soil of the habitat, more or less mixed with what lies there
+  for (const q of spots) if (q) { const soil = [0, 1, 2].map(k => lerp(mid[1][k], mid[2][k], .35)), rub = q.mean.map((v, k) => lerp(v, mid[2][k], o.rub || .55) * 1.17), worn = q.mean.map((v, k) => v * (o.worn || [.8, .76, .74])[k]); q.tone = [0, 1, 2].map(k => lerp(lerp(worn[k], soil[k], q.green), rub[k], q.rock)); }
+  const put = (n, c, v, x, y) => { const t = Math.round((v + (BAYER[(y & 3) * 4 + (x & 3)]) * .07) * 14) / 14; for (let k = 0; k < 3; k++) p.d[n * 4 + k] = c[k] * t; };
+  for (const n of Q) { if (!ok(n)) continue; const i = n % w, j = n / w | 0, x = i + ox, y = j + oy, q = spots[I[n]], low = S[n] > 0, soft = 1 - q.rock;
+    if (wd && wd[n] && !(part && part[n])) { const k = smooth(-.1, .75, F[n]); if (k > 0) { const m = 1 + (green(n) ? .16 : .42) * k; p.d[n * 4] = p.d[n * 4] * m + 12 * k; p.d[n * 4 + 1] = p.d[n * 4 + 1] * m + 8 * k; p.d[n * 4 + 2] *= 1 + .3 * k; } continue; } // bark: the light on its upper side
+    const v = F[n] += (noise(x / 4.5, y / 3) - .5) * (.26 + .14 * soft) + (q.rock > .5 && q.steep > .76 ? (hash(Math.floor(y / 13), 7) - .5) * .3 : 0); // open ground frays at the edge
+    if (v <= 0) { if (q.rock > .4 && !low) { const k = smooth(-.7, 0, v) * .3 * q.rock; for (let c = 0; c < 3; c++) p.d[n * 4 + c] *= 1 - k; } // the rock behind a ledge
+      else if (v > -.3 && q.green > .4 && soft > .4 && hash(x, y) < .2) tufts.push([x, y, low, [p.d[n * 4], p.d[n * 4 + 1], p.d[n * 4 + 2]]]); continue; }
+    let t = .97 + (fbm(x / 11, y / 4) - .5) * (.24 + .3 * q.rock) + Math.min(v, .5) * .16; // worn palest in the middle
+    if (!low) t -= .2 * soft * (1 - smooth(.06, .4, v)); else t += (.07 * soft + .2 * q.rock) * (1 - smooth(.08, .3, v)) - .1 * q.rock * smooth(.2, .8, S[n]); // sunk into soft ground; a ledge has a lit front edge
+    if (q.rock > .5 && q.steep > .76) { const a = y + noise(x / 9, y / 20) * 7, m = ((a % 12) + 12) % 12, k = smooth(.42, .62, noise(x / 6, Math.floor(a / 12) * 3.7)); t += m < 3 ? .09 * k : m > 9.6 ? -.24 * k : 0; } // cut steps
+    if (hash(x * 3 + 1, y * 7) < .012) t -= .13;
+    put(n, q.tone, t, x, y); if (part) part[n] = q.rock > .5 ? 229 : 230;
+    const d = n + w; if (j < h - 1 && F[d] + (noise(x / 4.5, (y + 1) / 3) - .5) * (.26 + .14 * soft) <= 0) lip.push([n, x, y, q]); }
+  for (const [n, x, y, q] of lip) { // the thickness of a ledge, its shaded front, and the shade it leaves on the rock below
+    if (q.rock < .25) { const m = n + w; if (ok(m) && q.green < .4) for (let c = 0; c < 3; c++) p.d[m * 4 + c] = Math.min(255, p.d[m * 4 + c] * 1.07); continue; }
+    const T = (5 + noise(x / 7, y / 30) * 5) * q.rock * (.85 + q.steep * .5), all = T + 7 * q.rock; for (let k = 1; k < all; k++) { const m = n + k * w; if (m >= N || !ok(m) || part[m] === 230 || part[m] === 229 || wd && wd[m] && !part[m]) break;
+      if (k < T) { const c = q.mean; put(m, c, .66 - k / T * .24 + (hash(x >> 2, (y + k) >> 2) - .5) * .16 + (k < 2 ? .1 : 0), x, y + k); part[m] = 101 + k; } else { const z = .62 + .38 * (k - T) / (all - T); for (let c = 0; c < 3; c++) p.d[m * 4 + c] *= z; } } }
+  for (const [x, y, low, c] of tufts) { const L = 3 + hash(y, x) * 4 | 0, lean = hash(x + 9, y) < .5 ? -1 : 1, up = low ? 0 : -2; for (let i = 0; i < L; i++) p.rgb(x + (i > 2 ? lean : 0), y - i - up, c.map(q => Math.min(255, q * (.78 + i * .13)))); }
 }

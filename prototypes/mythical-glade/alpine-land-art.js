@@ -205,8 +205,10 @@ LAND.alpine = () => {
       nodes: { ks1: [326, 234] }, links: [Q('i1', 'ks1', [])] }),
   };
   HABITATS.alpine.mystery = mystery;
-  standOut(p); layWays(p, n, links, deep, { tread: ramp('6f80a6 8a9bbd a9b8d2 c3cfe2 dbe4f0'), wood: ramp('8a7a80 b0a09c d2c6bc eee6da'), stone: RAMP.slate });
-  return { after, events, mystery, ground: p, things, deep, nodes: n, links, spots: [
+  standOut(p); const way = { tread: ramp('6f80a6 8a9bbd a9b8d2 c3cfe2 dbe4f0'), worn: [.8, .85, .93] }; layWays(p, n, links, deep, way);
+  laterWays(p, n, [after, ...events, mystery.secret], way);
+  const beds = [{ id: 'frostram-bed-1', for: 'frostram', x: 134, y: -157 }, { id: 'frostram-bed-2', for: 'frostram', x: 527, y: 132 }, { id: 'glimmole-bed-1', for: 'glimmole', x: 600, y: 595 }, { id: 'glimmole-bed-2', for: 'glimmole', x: 486, y: 782 }]; // where the creatures of this habitat curl up, just behind the ways
+  return { beds, after, events, mystery, ground: p, things, deep, nodes: n, links, spots: [
     ['snowcup', 112, 430], ['frostlily', 164, 440], ['snowcup', 250, 448], ['frostlily', 98, 478], ['snowcup', 340, 452], ['frostlily', 376, 484], ['snowcup', ...pt(S4, 50, .15)], ['frostlily', ...pt(S3, 80, .15)], ['snowcup', ...pt(I3, 300, .7)], ['frostlily', ...pt(I2, 236, .7)], ['snowcup', ...pt(S3, 10, .8)], ['snowcup', 218, 452], ['frostlily', ...pt(S4, 124, .15)],
     ['frostlily', ...pt(S2, 62, .8)], ['snowcup', ...pt(S1, 70, .8)], ['frostlily', ...pt(S1, 256, .7)], ['snowcup', ...pt(I1, 330, .7)], ['frostlily', 190, -232], ['frostlily', ...pt(G, 530, .85)], ['snowcup', ...pt(P1, 610, .95)], ['frostlily', ...pt(P2, 580, .9)], ['snowcup', ...pt(P3, 510, .95)], ['snowcup', 510, 456], ['frostlily', 670, 460],
     ['frostlily', 90, 670, 670, 1], ['frostlily', 180, 786, 786, 1], ['frostlily', 560, 594, 594, 1], ['frostlily', 550, 768, 768, 1], ['frostlily', 640, 792, 792, 1]],

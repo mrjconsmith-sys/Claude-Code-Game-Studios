@@ -123,20 +123,27 @@
   };
 
   // The bar at the bottom while a friend is in your hand. Null takes it away.
-  function hand(b) {
+  function hand(b, egg) {
     const s = $('hand');
-    s.classList.toggle('on', !!b);
-    if (!b) return;
+    s.classList.toggle('on', !!(b || egg));
+    $('wellBtn').hidden = !!(b || egg);
+    if (!b && !egg) return;
     closeSheet();
     bag(false);
     hint(false);
     $('say').classList.remove('on');
     const t = el('p', '', 'Move the land under it, or tap where it should go.');
     s.replaceChildren(
-      head(Sprites.portrait(b.d.sp, Critters.stageOf(b.d)), `You hold ${b.d.name}`, t),
-      row(button('Set down here', () => Input.setDown(), { id: 'handGo' }), button('Put back', () => Input.putBack(), { quiet: true, id: 'handNo' })),
+      egg ? head(Sprites.egg(egg.sp), 'You hold an egg', t) : head(Sprites.portrait(b.d.sp, Critters.stageOf(b.d)), `You hold ${b.d.name}`, t),
+      row(button('Set down here', () => Input.setDown(), { id: 'handGo' }), G.held && G.held.fresh ? null : button('Put back', () => Input.putBack(), { quiet: true, id: 'handNo' })),
     );
   }
+  // Where its bed is, once it has slept in one.
+  const bedText = d => {
+    const h = World.ready[d.hab],
+      bed = h && h.beds.find(q => q.id === d.nest);
+    return bed ? `Its bed is ${{ high: 'up high', ground: 'on open ground', deep: 'down deep' }[World.levelOf(bed.y)]}.` : '';
+  };
   function card(b, told) {
     // a creature you know
     const d = b.d,
@@ -156,7 +163,7 @@
         h,
         told ? el('p', 'told', told) : null,
         wish ? el('p', '', wish) : null,
-        loves ? el('p', 'small', `Loves ${loves}.`) : null,
+        loves || d.nest ? el('p', 'small', [loves && `Loves ${loves}.`, bedText(d)].filter(Boolean).join(' ')) : null,
         row(
           button(
             'Give food',
@@ -288,6 +295,16 @@
         row(
           w.do === 'warm' ? button('Warm it', () => care(1), { id: 'eggWarm' }) : null,
           w.do === 'cool' ? button('Cool it', () => care(-1), { id: 'eggCool' }) : null,
+          w.do === 'tap'
+            ? null
+            : button(
+                'Pick up',
+                () => {
+                  closeSheet();
+                  Input.takeEgg(e, true);
+                },
+                { id: 'eggPick', quiet: true },
+              ),
           close(),
         ),
       ],
@@ -513,7 +530,7 @@
     $('trayText').textContent = !all.length
       ? feeding
         ? 'No food yet. Look for it on the land.'
-        : 'Empty. Food grows on the land, and mist hides the rest.'
+        : OpenWorld.on() ? 'Empty. Food grows on the land.' : 'Empty. Food grows on the land, and mist hides the rest.'
       : feeding
         ? `What will ${feeding.d.name} like?`
         : 'Pull something up onto the land.';

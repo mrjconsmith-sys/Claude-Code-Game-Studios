@@ -149,6 +149,13 @@
     wait();
     UI.hand(b);
   }
+  // An egg goes the same way. known: it lay on the land already, so it can be put back.
+  function takeEgg(e, known) {
+    pick({ egg: e, wait: true, fresh: !known, from: { hab: e.hab, x: e.x, y: e.y } });
+    G.follow = null;
+    wait();
+    UI.hand(null, e);
+  }
   // Where it hangs while it waits.
   function wait() {
     const q = G.held;
@@ -157,18 +164,29 @@
     q.y = G.top + G.VH * CONFIG.put.high;
     q.to = World.nearest(G.cur, q.x, q.y + 10);
   }
+  // An egg can not be left where it is crowded already.
+  function noRoom(q) {
+    if (!q.egg || !Summon.full(G.cur.id, q.egg) || q.from.hab === G.cur.id) return false;
+    UI.say(`${HABITATS[G.cur.id].label} is full and happy. Try another habitat for this egg.`, 4600, true);
+    return true;
+  }
   function setDown(x, y) {
     const q = G.held;
     if (!q || !q.wait || G.next) return;
+    if (noRoom(q)) return;
     if (x !== undefined) [q.x, q.y, q.to] = [x, y - 10, World.nearest(G.cur, x, y)];
     drop(true);
   }
-  function putBack() {
+  function putBack(always) {
     const q = G.held;
-    if (!q || !q.wait || G.next) return;
+    if (!q || !q.wait || (G.next && always !== true)) return;
     G.held = null;
     UI.hand(null);
     const h = World.build(q.from.hab);
+    if (q.egg) {
+      [q.egg.hab, q.egg.x, q.egg.y] = [q.from.hab, q.from.x, q.from.y];
+      return Save.keep();
+    }
     if (q.beast.d.hab !== h.id) Critters.bringTo(q.beast, h);
     q.beast.d.bed = q.from.bed;
     Critters.settle(q.beast, h, q.from.x, q.from.y);
@@ -176,12 +194,14 @@
   }
   // Nothing may stay in the hand: something else begins.
   function letGo() {
-    if (G.held && G.held.wait) setDown();
+    if (!G.held || !G.held.wait) return;
+    if (G.held.egg && (G.next || Summon.full(G.cur.id, G.held.egg))) putBack(true);
+    else setDown();
   }
   function drop(ok) {
     const q = G.held,
       h = G.cur;
-    if (q && q.wait && !ok) return wait();
+    if (q && q.wait && (!ok || noRoom(q))) return wait();
     G.held = null;
     UI.hand(null);
     if (!q || !ok) return;
@@ -190,6 +210,7 @@
       Critters.setDown(q.beast, h, q.to ? q.to.x : q.x, q.to ? q.to.y : q.y + 10);
       Finds.led(h, q.beast);
     } else if (q.egg && p) {
+      q.egg.hab = h.id;
       q.egg.x = Math.round(p.x);
       q.egg.y = Math.round(p.y);
       q.egg.shake = 1;
@@ -385,5 +406,5 @@
       else if (G.top > hi) G.top += (hi - G.top) * f.edgeSpring;
     }
   }
-  window.Input = { take, setDown, putBack, letGo, step, targets, fromBag, tap };
+  window.Input = { take, takeEgg, setDown, putBack, letGo, step, targets, fromBag, tap };
 }

@@ -197,6 +197,30 @@
       }
       return Style.picture(p);
     });
+  // A nest in two halves, { back, front, w, h, foot }: the sleeper lies between them.
+  const bed = sp =>
+    once('b.' + sp, () => {
+      const own = typeof window.bedPaint === 'function' && attempt(() => bedPaint(sp));
+      if (own) return { ...own, back: Style.picture(own.back), front: Style.picture(own.front) };
+      const w = 46,
+        h = 22,
+        foot = 15,
+        back = new Paint(w, h),
+        front = new Paint(w, h),
+        lining = shades(SPECIES[sp] ? SPECIES[sp].tint : '#a58362');
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const X = (x - w / 2 + 0.5) / 22,
+            Y = (y - 12) / 8,
+            e = X * X + Y * Y,
+            inner = X * X * 1.75 + (Y + 0.12) ** 2 * 2.4 < 1,
+            straw = noise(x / 2.2 + y, y * 1.3 + 7) * 0.45;
+          if (e > 1 + (noise(x / 2, y / 2) - 0.5) * 0.3) continue;
+          if (inner) back.put(x, y, lining, 0.3 + straw * 0.7 + Y * 0.1, 0.3);
+          else (Y > 0.1 ? front : back).put(x, y, RAMP.dirt, 0.42 + straw - Y * 0.18 - X * 0.12 - (e > 0.88 ? 0.25 : 0), 0.3);
+        }
+      return { back: Style.picture(back), front: Style.picture(front), w, h, foot };
+    });
   const portrait = (sp, stage = 'grown') =>
     once(`p.${sp}.${stage}`, () => {
       const own = typeof portraitPaint === 'function' && attempt(() => portraitPaint(sp, stage));
@@ -461,5 +485,5 @@
       MARK[id](p, 16, 24, what);
       return Style.picture(p);
     });
-  window.Sprites = { stride, knows, has: (sp, stage, pose) => `c.${sp}.${stage}.${pose}` in cache, creature, egg, portrait, item, mark, restyle: () => Object.keys(cache).forEach(k => delete cache[k]) };
+  window.Sprites = { stride, knows, has: (sp, stage, pose) => `c.${sp}.${stage}.${pose}` in cache, creature, egg, bed, portrait, item, mark, restyle: () => Object.keys(cache).forEach(k => delete cache[k]) };
 }

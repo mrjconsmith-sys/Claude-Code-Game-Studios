@@ -24,7 +24,7 @@
   // ---- making and placing ----
   function newData(sp, x, y, o = {}) {
     const s = SPECIES[sp],
-      used = G.save.beasts.map(b => b.name),
+      used = G.save.beasts.concat(G.save.lent).map(b => b.name),
       kin = G.save.beasts.filter(b => b.sp === sp).map(b => b.trait),
       traits = Object.keys(TRAITS).filter(t => !kin.includes(t));
     if (!traits.length) traits.push(...Object.keys(TRAITS));
@@ -33,7 +33,7 @@
       id: 'b' + ++G.save.count,
       sp,
       hab: o.hab || s.habitat,
-      name: s.names.find(n => !used.includes(n)) || s.name,
+      name: s.names.concat(MORE_NAMES).find(n => !used.includes(n)) || `${s.name.slice(0, 9)} ${kin.length + 1}`,
       trait: o.trait || any(traits),
       bond: 0,
       born: G.now(),
@@ -84,6 +84,7 @@
   }
   function settle(b, h, x, y) {
     const q = World.nearest(h, x, y);
+    b.inBed = b.nest = null;
     if (!q) return false;
     b.li = q.li;
     b.s = q.s;
@@ -122,7 +123,7 @@
     b.gone = 0;
     b.legOn = -1;
     b.d.hab = h.id;
-    b.d.bed = null; // it will choose a new one
+    b.d.bed = b.d.nest = null; // it will choose a new one
     b.d.put = null;
     settle(b, h, ...h.start);
     to.push(b);
@@ -269,7 +270,7 @@
         )
       );
     },
-    nap: b => rest(b, 'sleep', span(C().nap), 'sleep'),
+    nap: (b, h) => intoBed(b, h, span(C().nap), CONFIG.bed.nap) || rest(b, 'sleep', span(C().nap), 'sleep'),
     fire: (b, h) => {
       const p = Pairs.active(h).find(p => p.key === 'food+warm'),
         to = p && World.nearest(h, p.x + (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random() * 16), p.y);
@@ -318,7 +319,64 @@
     }
     if (pal.d.id === friendOf(b)) offer(b, 'friend', 'friend');
   }
+  // ---- beds: a few nests on the land, one sleeper in each ----
+  const freeBed = (b, h, q) => !herd(h.id).some(o => o !== b && o.nest === q);
+  // Its bed from last time, else one made for its kind, else the nearest that is free.
+  function bedsFor(b, h) {
+    if (b.wild) return [];
+    const home = staysAt(b),
+      rank = q => (q.id === b.d.nest ? 0 : q.for === b.d.sp ? 1 : 2);
+    return h.beds
+      .filter(q => freeBed(b, h, q) && !World.mistAt(h, q.x, q.y) && (!home || Math.hypot(q.x - home.x, q.y - home.y) <= CONFIG.put.near))
+      .map(q => ({ q, r: rank(q), d: Math.hypot(q.x - b.x, q.y - b.y) }))
+      .sort((a, c) => a.r - c.r || a.d - c.d)
+      .map(o => o.q);
+  }
+  // Walks to a bed and sleeps in it for t seconds. False when there is none it can get to.
+  function intoBed(b, h, t, most) {
+    const sleep = () => {
+      rest(b, 'sleep', t, 'sleep');
+      if (!staysAt(b)) offer(b, 'bed', 'sleep');
+      return true;
+    };
+    if (b.inBed) return sleep();
+    for (const q of bedsFor(b, h)) {
+      const near = World.nearest(h, q.x, q.y);
+      if (!near || near.d > CONFIG.bed.reach) continue;
+      const climbIn = () => stepOver(b, q, () => {
+        b.inBed = q;
+        put(b, h, q.x, q.y);
+        sleep();
+      });
+      if (!go(b, h, near, 'bed', climbIn, most)) continue;
+      b.nest = q;
+      b.d.nest = q.id;
+      b.d.bed = [q.x, q.y];
+      Save.keep();
+      return true;
+    }
+    return false;
+  }
+  // A few steps beside the path: into a bed, or out of it. wait: seconds until it has got up.
+  function stepOver(b, to, then, wait = 0) {
+    b.route = null;
+    b.fly = { walk: true, x0: b.x, y0: b.y, q: to, k: 0, len: Math.max(1, Math.hypot(to.x - b.x, to.y - b.y)), wait, end: then };
+  }
+  // Out of its bed and back on the path, before anything else. Then it goes on with what it was about to do.
+  function getUp(b, h, then) {
+    const p = World.at(h.paths[b.li], b.s);
+    stepOver(b, { x: p[0], y: p[1], li: b.li, s: b.s }, then, Sprites.knows('settle') ? settleLasts(b) : 0);
+  }
+  const settleLasts = b => {
+    const s = Sprites.creature(b.d.sp, stageOf(b.d), 'settle');
+    return s.frames.length / s.fps;
+  };
   function toBed(b, h) {
+    if (intoBed(b, h, span(C().sleepBout), CONFIG.bed.night)) return true;
+    if (h.beds.length && staysAt(b)) {
+      rest(b, 'sleep', span(C().sleepBout), 'sleep'); // you put it here, and there is no bed near: it lies down where it is
+      return true;
+    }
     if (!b.d.bed) {
       const p = World.anywhere(h, b.sp.level) || b;
       b.d.bed = [Math.round(p.x), Math.round(p.y)];
@@ -358,7 +416,7 @@
     if (!q) return false;
     const home = byChoice.includes(act) && staysAt(b);
     if (home && Math.hypot(q.x - home.x, q.y - home.y) > CONFIG.put.near) return false;
-    if (b.sp.gait === 'glide' && canGlide(b, q)) {
+    if (b.sp.gait === 'glide' && !b.inBed && canGlide(b, q)) {
       b.route = null;
       b.fly = { x0: b.x, y0: b.y, q, k: 0, len: Math.hypot(q.x - b.x, q.y - b.y) };
       b.act = act;
@@ -373,7 +431,8 @@
     b.then = then;
     b.under = false;
     b.far = b.sp.gait === 'burrow' && World.routeLength(r) > CONFIG.dig.from;
-    if (!r.length) arrive(b, h);
+    if (b.inBed) getUp(b, h, () => (r.length ? (b.route = r) : arrive(b, h)));
+    else if (!r.length) arrive(b, h);
     return true;
   }
   const canGlide = (b, q) => q.y > b.y + 26 && Math.abs(q.x - b.x) < 240 && Math.abs(q.x - b.x) > 24 && World.isDeep(b.y) === World.isDeep(q.y);
@@ -391,6 +450,27 @@
   function move(b, h, dt) {
     if (b.fly) {
       const f = b.fly;
+      if (f.walk) {
+        if (f.wait > 0) {
+          f.wait -= dt;
+          b.pose = 'sleep'; // uncurls first: look() plays the settling backwards
+          return;
+        }
+        b.inBed = null;
+        f.k = Math.min(1, f.k + (dt * CONFIG.bed.step) / f.len);
+        if (Math.abs(f.q.x - f.x0) > 2) b.face = f.q.x < f.x0 ? -1 : 1;
+        b.pose = 'walk';
+        b.hop = 0;
+        const n = Sprites.has(b.d.sp, stageOf(b.d), 'walk') && Sprites.stride(b.d.sp, stageOf(b.d), 'walk');
+        if (n) b.steps = ((b.steps || 0) + (dt * CONFIG.bed.step) / n) % 1;
+        put(b, h, lerp(f.x0, f.q.x, f.k), lerp(f.y0, f.q.y, f.k));
+        if (f.k >= 1) {
+          b.fly = null;
+          b.pose = 'idle';
+          f.end();
+        }
+        return;
+      }
       f.k = Math.min(1, f.k + (dt * 62) / f.len);
       const e = smooth(0, 1, f.k);
       b.face = f.q.x < f.x0 ? -1 : 1;
@@ -471,7 +551,7 @@
   // Only a link marked climb is climbed; everywhere else the creature stands on its feet.
   function hanging(b, h) {
     const p = h.paths[b.li];
-    return !b.fly && p.kind === 'climb' && Math.abs(World.at(p, b.s)[3]) > CONFIG.stand.hang;
+    return !b.fly && !b.inBed && p.kind === 'climb' && Math.abs(World.at(p, b.s)[3]) > CONFIG.stand.hang;
   }
   const heavy = b => b.sp.gait === 'plod';
   const leanFor = (a, most) => clamp(a, -most, most) * lerp(1, CONFIG.stand.faded, smooth(...CONFIG.stand.level, Math.abs(a)));
@@ -480,7 +560,7 @@
     const S = CONFIG.stand,
       p = h.paths[b.li];
     let to = 0;
-    if (!b.fly && !hanging(b, h)) {
+    if (!b.fly && !b.inBed && !hanging(b, h)) {
       const q = World.at(p, b.s - S.reach),
         r = World.at(p, b.s + S.reach),
         dx = r[0] - q[0],
@@ -559,7 +639,7 @@
     setTimeout(() => chime(3), 180);
     burst(b.x, b.y - 16, '#ff9ab0', 26, { w: 20, v: 2, up: 1.8, glow: true });
     const gain = {
-      1: `${d.name} is your friend now. It would follow you into the mist.`,
+      1: `${d.name} is your friend now. It would follow you ${OpenWorld.on() ? 'anywhere' : 'into the mist'}.`,
       2: `${d.name} has grown up and trusts you. It ${ABLE[b.sp.able].name}.`,
       3: `${d.name} is dear to you now. It will bring you gifts while you are away.`,
       4: `${d.name} is your kindred. It works by itself while you are away.`,
@@ -782,7 +862,7 @@
     if (b.act === 'sleep') bubble(b, 'light');
     b.stir = 60;
     b.fly = b.route = null;
-    settle(b, h, b.x, b.y);
+    if (!b.inBed) settle(b, h, b.x, b.y);
     if (go(b, h, q, 'errand', work)) return true;
     b.work = null;
     b.act = 'pause';
@@ -812,7 +892,7 @@
     b.stir = 60;
     b.route = b.fly = null;
     b.gone = 0;
-    settle(b, h, b.x, b.y);
+    if (!b.inBed) settle(b, h, b.x, b.y);
     if (!go(b, h, q, 'lead', () => {
       if (G.follow === b) G.follow = null;
       rest(b, 'happy', C().happy, 'happy');
@@ -933,6 +1013,7 @@
     b.nextMoment -= dt;
     b.stir = Math.max(0, (b.stir || 0) - dt);
     if (G.held && G.held.beast === b) {
+      b.inBed = b.nest = null;
       b.pose = heldPose();
       return;
     }
@@ -946,6 +1027,12 @@
       move(b, h, dt);
       return;
     }
+    if (b.inBed && b.act !== 'sleep') {
+      // woken: up first, and then what it meant to do
+      const pose = b.pose;
+      return getUp(b, h, () => (b.pose = pose));
+    }
+    if (b.nest && !b.inBed && b.act !== 'bed') b.nest = null;
     if (b.act === 'work') working(b);
     if (b.act === 'greet' || b.act === 'happy') b.hop = Math.abs(Math.sin(G.clock * 9 + b.ph)) * 4 * (heavy(b) ? CONFIG.stand.heavyHop : 1);
     else if (b.act !== 'work') b.hop = 0;
@@ -1027,6 +1114,18 @@
       const home = staysAt(b),
         p = minutes < 1 ? null : home ? World.nearest(h, home.x, home.y) : !isAwake(b) && b.d.bed ? World.nearest(h, ...b.d.bed) : World.anywhere(h, b.sp.level);
       if (p) settle(b, h, p.x, p.y);
+      const bed = minutes >= 1 && !isAwake(b) && !(b.stir > 0) && bedsFor(b, h)[0];
+      if (bed && !(G.held && G.held.beast === b)) {
+        // it went to bed while nobody looked
+        settle(b, h, bed.x, bed.y);
+        b.inBed = b.nest = bed;
+        b.d.nest = bed.id;
+        b.d.bed = [bed.x, bed.y];
+        put(b, h, bed.x, bed.y);
+        rest(b, 'sleep', span(C().sleepBout) * Math.random(), 'sleep');
+        b.lay = -99;
+        continue;
+      }
       b.act = 'pause';
       b.t = Math.random() * 2;
     }
@@ -1055,7 +1154,12 @@
       const down = Sprites.creature(b.d.sp, stageOf(b.d), 'settle');
       if (G.clock - b.lay < down.frames.length / down.fps) [pose, set] = ['settle', down];
     }
-    const i = frameOf(b, set, pose);
+    let i = frameOf(b, set, pose);
+    if (b.fly && b.fly.wait > 0) {
+      const up = Sprites.creature(b.d.sp, stageOf(b.d), 'settle');
+      set = up;
+      i = clamp(Math.floor(b.fly.wait * up.fps), 0, up.frames.length - 1);
+    }
     return { set, i, x: Math.round(b.x - set.w / 2), y: Math.round(b.y - set.foot - b.hop) };
   }
   // Draws around the feet, leaning with the ground.
@@ -1165,6 +1269,8 @@
     bubble,
     go,
     settle,
+    bedsFor,
+    intoBed,
     put,
     draw,
     glow,
