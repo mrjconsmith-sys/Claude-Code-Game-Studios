@@ -47,11 +47,12 @@
   }
   function hint(on) {
     if (!on) G.save.hinted = true;
+    else $('hint').textContent = G.save.beasts.length || G.save.eggs.length ? 'Drag to look around.' : 'Tap the rustling leaves.';
     $('hint').classList.toggle('on', on);
   }
   let nudges = 0;
   function nudge() {
-    if (!G.save.light && ++nudges % 3 === 0) say('Tap a flower twice, quickly, to wake its light.');
+    if (Goals.needsLight() && !G.save.light && ++nudges % 3 === 0) say('Tap the flower twice, quickly.');
   }
   function hud(pop) {
     $('lightN').textContent = G.save.light;
@@ -199,34 +200,52 @@
       b,
     );
   }
-  function eggSheet(e, first) {
-    const h = World.build(e.hab),
-      text = el('p', 'mood', Eggs.mood(h, e)),
-      bar = el('div', 'bar'),
+  // Where an egg's warmth lies on its bar, 0 to 1. The comfortable part is always in the middle.
+  const warmAt = e => clamp(0.5 + (e.warm - SPECIES[e.sp].egg.warm) * CONFIG.egg.barScale, 0.04, 0.96);
+  // One sentence and one thing to do. The bar shows warmth until that is right, then growth.
+  function eggSheet(e, first, from) {
+    const w = Eggs.next(World.build(e.hab), e),
+      temp = w.do === 'warm' || w.do === 'cool',
+      bar = el('div', temp || from !== undefined ? 'bar warmth' : 'bar'),
       fill = el('i');
-    fill.style.width = e.grow * 100 + '%';
+    if (temp || from !== undefined) {
+      const ok = el('b');
+      ok.style.left = (0.5 - CONFIG.egg.band * CONFIG.egg.barScale) * 100 + '%';
+      ok.style.width = CONFIG.egg.band * CONFIG.egg.barScale * 200 + '%';
+      bar.append(ok);
+      fill.style.left = warmAt(e) * 100 + '%';
+      bar.setAttribute('aria-label', 'How warm it is');
+    } else {
+      fill.style.width = e.grow * 100 + '%';
+      bar.setAttribute('aria-label', 'How far it has grown');
+    }
     bar.append(fill);
     bar.setAttribute('role', 'img');
-    bar.setAttribute('aria-label', 'How far it has grown');
-    if (Eggs.isReady(e)) return sheet([head(Sprites.egg(e.sp), 'It is ready'), text, row(close())], 'egg', e);
     const care = way => {
+      const was = warmAt(e);
       Eggs.rub(e, way);
-      eggSheet(e);
+      eggSheet(e, false, was);
     };
     sheet(
       [
-        head(Sprites.egg(e.sp), first ? 'You found an egg' : 'The egg', bar),
-        text,
-        first ? el('p', 'small', 'Hold and drag it to move it.') : null,
+        head(Sprites.egg(e.sp), first ? 'You found an egg' : from !== undefined && !temp ? 'Just right!' : w.title, w.do === 'tap' ? null : bar),
+        el('p', 'mood', first && temp ? `${w.title}. ${w.text}` : w.text),
         row(
-          button('Warm it', () => care(1), { id: 'eggWarm' }),
-          button('Cool it', () => care(-1), { id: 'eggCool', quiet: true }),
+          w.do === 'warm' ? button('Warm it', () => care(1), { id: 'eggWarm' }) : null,
+          w.do === 'cool' ? button('Cool it', () => care(-1), { id: 'eggCool' }) : null,
           close(),
         ),
       ],
       'egg',
       e,
     );
+    open.does = w.do;
+    goal();
+    if (from !== undefined && !G.calm) {
+      fill.animate([{ left: from * 100 + '%' }, { left: warmAt(e) * 100 + '%' }], { duration: 420, easing: 'ease-out' });
+      const p = $('sheet').querySelector('.head .pic');
+      p.animate([{ transform: 'scale(1.22) rotate(-7deg)' }, { transform: 'scale(1.12) rotate(6deg)' }, { transform: 'none' }], 420);
+    }
     reveal(e.x, e.y);
   }
   function mistSheet(r) {
@@ -446,12 +465,12 @@
     };
   }
   function timeText() {
-    const h = G.hour(),
+    const h = G.viewHour(),
       m = Math.floor(h * 60) % 1440;
     $('clock').textContent = String((m / 60) | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
     if (G.cur) $('sub').textContent = `${HABITATS[G.next || G.cur.id].label}, ${G.part(h % 24).toLowerCase()}`;
-    if (G.hourSet === null) $('hour').value = h;
-    $('live').hidden = G.hourSet === null;
+    if (G.viewSet === null) $('hour').value = h;
+    $('live').hidden = G.viewSet === null;
   }
   function go(id) {
     if (G.next) return;
@@ -480,11 +499,10 @@
       q = open.q;
     if (k === 'egg') {
       if (!G.save.eggs.includes(q)) return;
-      const m = document.querySelector('.mood'),
-        f = document.querySelector('.bar i');
-      if (Eggs.isReady(q) && f) return eggSheet(q);
-      if (m) m.textContent = Eggs.mood(World.build(q.hab), q);
-      if (f) f.style.width = q.grow * 100 + '%';
+      if (Eggs.next(World.build(q.hab), q).do !== open.does) return eggSheet(q);
+      const f = $('sheet').querySelector('.bar i');
+      if (f && f.parentNode.classList.contains('warmth')) f.style.left = warmAt(q) * 100 + '%';
+      else if (f) f.style.width = q.grow * 100 + '%';
     }
     if (k === 'card') {
       const p = document.querySelector('.doing');
@@ -497,11 +515,11 @@
       $('time').setAttribute('aria-expanded', o);
     };
     $('hour').oninput = e => {
-      G.hourSet = +e.target.value;
+      G.viewSet = +e.target.value;
       timeText();
     };
     $('live').onclick = () => {
-      G.hourSet = null;
+      G.viewSet = null;
       timeText();
     };
     const sound = () => {

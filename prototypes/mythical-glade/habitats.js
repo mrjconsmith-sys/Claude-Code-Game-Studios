@@ -20,6 +20,7 @@ function ground(o) {
     const top = o.top(x) | 0;
     for (let y = top; y < H; y++) {
       const w = wet(x, y); if (w > 0) { if (o.on) p.clear(x, y); continue; }
+      if (o.on) note(p, x, y, 250);
       const near = 70 * Math.log(Math.max(6, y - 215)), z = clamp((y - top) / 60);
       let r = o.ramp, v = .52 + (fbm(x / 34, near / 9) - .5) * .75 + (1 - z) * .16 + (fbm(x / 5, near / 2) - .5) * .16;
       const path = o.path ? o.path(x, y) : 0;

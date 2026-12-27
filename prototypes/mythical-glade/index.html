@@ -57,7 +57,7 @@ h2,h3{font:600 23px/1.1 'Pixelify Sans',monospace;margin:0;color:var(--gold)}
 .row button{min-height:46px;padding:0 14px;border-radius:6px;background:#2b5a5c}
 .row .main{flex:1;background:var(--gold);color:#33260f;font-weight:700}
 .row .main:disabled{background:#2b5a5c;color:var(--ink);cursor:default}
-.bar{height:10px;border-radius:5px;background:#0e2329;overflow:hidden;margin-top:9px}.bar i{display:block;height:100%;background:var(--gold);transition:width .5s}
+.bar{height:10px;border-radius:5px;background:#0e2329;overflow:hidden;margin-top:9px}.bar i{display:block;height:100%;background:var(--gold);transition:width .5s,left .5s}.bar.warmth{position:relative;height:16px;border-radius:8px;overflow:visible;background:linear-gradient(90deg,#5d8fc4,#4a5560 38%,#4a5560 62%,#d4694a)}.bar.warmth b{position:absolute;top:0;bottom:0;background:var(--gold);opacity:.55;border-radius:4px}.bar.warmth i{position:absolute;top:-4px;width:8px;height:24px;margin-left:-4px;border-radius:4px;background:#fff}
 .hand{font-style:italic;color:#fff0cf}
 #nameIn{width:100%;min-height:48px;margin-top:12px;border:0;border-radius:6px;padding:0 12px;font:700 20px Nunito,sans-serif;background:var(--ink);color:#143036}
 #tray{padding:10px 12px}
@@ -93,9 +93,9 @@ h2,h3{font:600 23px/1.1 'Pixelify Sans',monospace;margin:0;color:var(--gold)}
       <button id="book" class="chip" aria-expanded="false" aria-label="Journal"><svg width="24" height="22" viewBox="0 0 12 11" fill="currentColor" aria-hidden="true"><path d="M0 1h5v1h2V1h5v9H7v1H5v-1H0zM1 2v7h4V3H4V2zM8 2v1H7v6h4V2z"/><path d="M2 4h2v1H2zM2 6h2v1H2zM8 4h2v1H8zM8 6h2v1H8z"/></svg></button>
     </div>
   </header>
-  <div id="dial"><label for="hour">See the glade at another hour</label><input id="hour" type="range" min="0" max="23.99" step="0.05"><button id="live" hidden>Back to the real time</button><button id="sound" aria-pressed="false"><span id="soundT">Sound is off</span></button><button id="look"></button></div>
+  <div id="dial"><label for="hour">Look at another hour. Only the view changes.</label><input id="hour" type="range" min="0" max="23.99" step="0.05"><button id="live" hidden>Back to the real time</button><button id="sound" aria-pressed="false"><span id="soundT">Sound is off</span></button><button id="look"></button></div>
   <div id="dock">
-    <div id="hint" class="low">Drag to look around. Tap what moves. Tap an open flower twice to wake its light.</div>
+    <div id="hint" class="low">Tap the rustling leaves.</div>
     <div id="say" class="low" role="status"></div>
     <section id="sheet" class="low"></section>
     <section id="tray" class="low" aria-label="Bag"><div class="small" id="trayText"></div><div id="items"></div></section>

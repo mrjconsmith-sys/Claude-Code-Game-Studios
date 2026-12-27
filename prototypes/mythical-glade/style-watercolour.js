@@ -226,6 +226,55 @@
     return c;
   }
 
+  // Shade laid in before the washes, from what the land builder noted about each spot (p.part, see land-art.js).
+  // Shelves keep a clean, light front edge and sink into shade at the back; faces nobody can stand on stay quieter.
+  // Snow is white paper, so its form comes only from blue-violet shade: drifts, the hollow under a lip, flutes in ice.
+  const SHADE = {
+    snow: { back: 0.62, drift: 0.5, lip: 0.75, face: 0.34, flute: 0.5, front: 0.75, field: 0.62 },
+    land: { back: 0.2, drift: 0, lip: 0.3, face: 0.2, flute: 0, front: 0.34, field: 0 },
+    violet: [146, 150, 214], // shade on snow
+    ice: [92, 160, 224], // the body of ice
+    warm: [214, 160, 160], // shade on the cream springs
+    quiet: [196, 184, 204], // over faces in the other habitats
+  };
+  function relief(p, habitat) {
+    const snowy = habitat === 'alpine',
+      S = snowy ? SHADE.snow : SHADE.land,
+      d = new Uint8ClampedArray(p.d),
+      m = p.part;
+    for (let y = 0, i = 0; y < p.h; y++)
+      for (let x = 0; x < p.w; x++, i++) {
+        const v = m[i],
+          k = i * 4;
+        if (!v || !d[k + 3]) continue;
+        const r = d[k],
+          b = d[k + 2],
+          warm = r > b + 6,
+          pale = snowy ? smooth(120, 225, d[k + 1]) : 1; // dark rock keeps its own shade
+        let t = 0,
+          light = 0,
+          c = snowy ? (warm ? SHADE.warm : SHADE.violet) : SHADE.quiet;
+        if (v === 250) {
+          if (!S.field) continue;
+          t = S.field * smooth(0.47, 0.6, fbm(x / 58 + y / 40, y / 15));
+        } else if (v <= 100) {
+          const q = v / 100;
+          t = S.back * (1 - smooth(0.05, 0.62, q)) + (S.drift && q < 0.8 && S.drift * smooth(0.5, 0.62, fbm(x / 34, y / 8)) * (1 - smooth(0.6, 0.8, q)));
+          light = S.front * smooth(0.62, 0.84, q);
+        } else {
+          const n = v - 101;
+          t = S.face + S.lip * Math.max(0, 1 - n / 15);
+          if (snowy && !warm && pale) {
+            if (n > 12) c = SHADE.ice;
+            t += S.flute * smooth(0.48, 0.64, noise(x / 9, y / 70 + 3));
+          }
+        }
+        t = Math.min(1, t * pale);
+        for (let j = 0; j < 3; j++) d[k + j] = lerp(d[k + j] * (1 + (c[j] / 255 - 1) * t), 255, light);
+      }
+    return d;
+  }
+
   // ---- creatures: the same forms as ever, laid down smoothly at full size, then washed; faces are drawn by brush ----
   const { Rig, KIN, POSES, motion, BABY, GROWN, drawEgg } = creatureKit;
   const INK = '#33283d';
@@ -657,10 +706,10 @@
     shine: 0.4, // how strongly lights bloom: most of the glow is bare paper, not added light
     roundDots: true,
     washes,
-    picture(p, what) {
+    picture(p, what, habitat) {
       const kind = KINDS[what] ? what : 'thing',
         q = Math.min(Q, KINDS[kind].res || Q); // the distance is soft anyway, so it needs fewer pixels
-      const c = washes(p.d, p.w, p.h, q, kind, p.w * 7 + p.h, q);
+      const c = washes(p.part ? relief(p, habitat) : p.d, p.w, p.h, q, kind, p.w * 7 + p.h, q);
       if (q === Q) return c;
       const o = Style.sheet(p.w, p.h, Q); // enlarged once here, so that drawing it later is a plain copy
       o.getContext('2d').drawImage(c, 0, 0, o.width, o.height);

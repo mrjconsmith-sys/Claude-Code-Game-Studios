@@ -229,6 +229,7 @@
     debug,
     hour: h => {
       G.hourSet = h;
+      G.viewSet = null;
       UI.timeText();
     },
     stop: () => {

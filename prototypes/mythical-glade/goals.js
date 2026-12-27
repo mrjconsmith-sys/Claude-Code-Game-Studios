@@ -1,6 +1,8 @@
 'use strict';
 // One short line that always names a next step, first for the place you are in. Tapping it looks there.
 const Goals = {
+  // Flower light is only talked about once there is a friend and a mist to use it on.
+  needsLight: () => G.save.beasts.length > 0,
   now() {
     const s = G.save,
       h = G.cur,
@@ -18,12 +20,13 @@ const Goals = {
     if (ready) return on('An egg is ready. Tap it.', ready.hab, ready.x, ready.y);
     if (!s.beasts.length && !s.eggs.length) {
       const f = World.ready.forest && World.ready.forest.finds.find(f => f.kind === 'heap');
-      if (f) return on('Look in the rustling leaves', 'forest', f.x, f.y);
+      if (f) return on('Tap the rustling leaves', 'forest', f.x, f.y);
     }
     const wrong = eggs.find(e => Eggs.feels(e) !== 'right');
     if (wrong) return on(Eggs.feels(wrong) === 'cold' ? 'The egg is cold. Warm it.' : 'The egg is too warm. Cool it.', id, wrong.x, wrong.y);
     const lost = eggs.find(e => Eggs.likes(h, e) < 2);
-    if (lost) return on('Find a place the egg likes', id, lost.x, lost.y);
+    if (lost) return on('Move the egg to a place it likes', id, lost.x, lost.y);
+    if (eggs.length && !s.beasts.length) return on('The egg is growing. Look around.', id, eggs[0].x, eggs[0].y);
     const guest = Critters.herd(id).find(b => b.wild);
     if (guest) return on('Leave food out for the visitor', id, guest.x, guest.y);
     const hungry = mine.find(b => !Object.keys(b.tried).length);
@@ -37,7 +40,8 @@ const Goals = {
     const wish = s.wish && mine.find(b => b.id === s.wish.id);
     if (wish) return on(`${wish.name} wishes for something`, id, ...at(wish));
     const next = shut[0];
-    if (next && next.lift.by === 'light') return on(`Wake flowers: ${s.light} of ${CONFIG.mistCost} light`, id);
+    if (next && next.lift.by === 'light')
+      return on(s.light ? `Wake flowers: ${s.light} of ${CONFIG.mistCost} light` : 'Tap an open flower twice for light', id);
     const shy = mine.find(b => Critters.levelOf(b) < CONFIG.bond.helpAt);
     if (shy) return on(`Win the trust of ${shy.name}`, id, ...at(shy));
     if (!s.ruin[id])

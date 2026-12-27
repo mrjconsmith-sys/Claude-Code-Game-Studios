@@ -12,8 +12,9 @@ const G = {
   goalX: null,
   goalY: null,
   clock: 0,
-  hourSet: null,
-  L: null, // seconds since start, an hour chosen on the dial, the light right now
+  viewSet: null, // an hour chosen on the dial: it changes what you see, never what happens
+  hourSet: null, // an hour forced by the tools: it changes everything
+  L: null, // seconds since start, the light right now
   cur: null,
   next: null,
   veil: 1,
@@ -61,6 +62,7 @@ const G = {
     const d = new Date(G.now());
     return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
   },
+  viewHour: () => (G.viewSet !== null ? G.viewSet : G.hour()),
   within: (h, [a, b]) => (a <= b ? h >= a && h < b : h >= a || h < b),
   part: h =>
     h < 5

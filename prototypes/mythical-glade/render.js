@@ -204,7 +204,7 @@
   // ---- drawing ----
   function draw() {
     const t = G.clock,
-      L = light(G.hour()),
+      L = light(G.viewHour()),
       N = L.night,
       own = !!Style.now.glaze,
       a = own ? ctx : Style.pen(A),
@@ -432,7 +432,7 @@
       else if (q.flower && FLOWERS[q.flower].by === 'night') o.push([x, q.y - FLOWERS[q.flower].h + oy, 30, a * (q.open || 0)]);
       else if (q.ruin && q.rise > 0) o.push([x, q.y - 60 + oy, 90, a * q.rise]);
     }
-    for (const c of crowd) if (c.b && !c.b.gone) o.push([c.b.x + gx, c.b.y - 16 + oy, 34, N * 0.6]);
+    for (const c of crowd) if (c.b && (!c.b.gone || c.b.under)) o.push([c.b.x + gx, c.b.y - 16 + oy, 34, N * 0.6]);
     if (G.held) o.push([G.held.x + gx, G.held.y + oy, 40, N * 0.8]);
     return o;
   }
@@ -570,6 +570,8 @@
     c.drawImage(p, 0, 0);
     c.restore();
   }
+  // How open a flower really is, whatever hour the view shows.
+  const openNow = q => (q.deep ? 1 : flowerOpen(q.flower, G.hour()));
   const resting = q => (G.save.rest[q.key] || 0) > G.now();
   function flowerDraw(a, q, x, y, L) {
     let o = q.deep ? 1 : flowerOpen(q.flower, L.hour);
@@ -934,6 +936,7 @@
           draw: (c, gx, oy) => Critters.draw(c, b, gx, oy),
           glow: (c, gx, oy, n) => {
             Critters.glow(c, b, gx, oy, n);
+            if (b.gone && b.under) shine(c, b.x + gx, b.y - 4 + oy, 30, '#f0a0ff', 0.55 + 0.15 * Math.sin(G.clock * 5));
             if (b.beam) shine(c, b.x + gx, b.y - 14 + oy, 70, '#ffdc8a', b.beam * 0.8);
           },
         });
@@ -950,7 +953,7 @@
               e.y - 10 + oy,
               24,
               '#ffc27a',
-              (Eggs.isReady(e) ? 0.7 : Eggs.feels(e) === 'right' ? 0.34 : 0.1) + 0.1 * Math.sin(G.clock * 2),
+              (Eggs.isReady(e) ? 0.7 : lerp(0.05, 0.42, clamp(1 - Math.abs(e.warm - SPECIES[e.sp].egg.warm) / 0.3))) + 0.1 * Math.sin(G.clock * 2),
             ),
         });
     const F = G.save.forage[h.id];
@@ -994,7 +997,7 @@
       ctx.ellipse(x + 0.5, y + 0.5, 12, 4, 0, 0, 7);
       ctx.stroke();
     }
-    if (q.beast) Critters.draw(ctx, { ...q.beast, x: q.x, y: q.y + 8, hop: 4, pose: 'happy', gone: 0 }, gx, oy);
+    if (q.beast) Critters.draw(ctx, { ...q.beast, x: q.x, y: q.y + 8, hop: 4, tilt: 0, pose: 'happy', gone: 0 }, gx, oy);
     else {
       const p = q.egg ? Sprites.egg(q.egg.sp) : q.totem ? Sprites.mark('totem', q.totem.id) : Sprites.item(q.item);
       ctx.drawImage(p, X - (Style.w(p) >> 1), Y - (Style.h(p) >> 1));
@@ -1057,5 +1060,5 @@
       }
     ctx.globalAlpha = 1;
   }
-  window.Render = { draw, size, common, light, flowerOpen, resting, layers: () => ({ A, B }) };
+  window.Render = { draw, size, common, light, flowerOpen, openNow, resting, layers: () => ({ A, B }) };
 }

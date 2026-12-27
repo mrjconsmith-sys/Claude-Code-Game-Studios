@@ -60,26 +60,22 @@
       if (grow(h, e, s)) UI.say(`The egg in ${G.placeName(h.id)} is ready. Tap it.`, 5200);
     }
   }
-  // The words an egg gives you. First how it feels, then where it leans.
-  function mood(h, e) {
+  // What an egg asks for right now: one thing. do: 'tap' | 'warm' | 'cool' | 'move' | 'wait'.
+  function next(h, e) {
+    if (isReady(e)) return { do: 'tap', title: 'It is ready', text: 'Tap the egg to help it out.' };
     const f = feels(e),
       want = SPECIES[e.sp].egg,
-      lv = World.levelOf(e.y),
-      n = likes(h, e),
-      warm = { cold: 'It shivers. Too cold here.', hot: 'It rocks and steams. Too warm here.', right: 'It hums. The warmth is just right.' }[f];
-    const lean =
+      lv = World.levelOf(e.y);
+    if (f === 'cold') return { do: 'warm', title: 'It is cold', text: 'Warm it with your hands.' };
+    if (f === 'hot') return { do: 'cool', title: 'It is too warm', text: 'Blow on it to cool it.' };
+    if (likes(h, e) === 2) return { do: 'wait', title: 'It is happy here', text: 'It is growing. You can look around while you wait.' };
+    const to =
       lv !== want.level
-        ? {
-            high: 'It leans toward the heights.',
-            deep: 'It leans down, toward the dark.',
-            ground: lv === 'high' ? 'It leans down, toward the open ground.' : 'It leans up, toward daylight.',
-          }[want.level]
-        : n < 2
-          ? want.near === 'water'
-            ? 'It turns to the sound of water.'
-            : 'It turns toward the scent of flowers.'
-          : 'It loves this spot.';
-    return isReady(e) ? 'Cracks run over the shell. Tap it gently.' : warm + ' ' + lean;
+        ? { high: 'up to a high place', deep: 'down into the dark', ground: lv === 'high' ? 'down to open ground' : 'up into the daylight' }[want.level]
+        : want.near === 'water'
+          ? 'closer to water'
+          : 'closer to flowers';
+    return { do: 'move', title: 'It is warm and cosy', text: `Hold the egg and drag it ${to}.` };
   }
   const leanOf = (h, e) => {
     const want = SPECIES[e.sp].egg.level,
@@ -171,5 +167,5 @@
       for (let i = 0; i < n; i++) c.fillRect(x + 3 + i, (y + Style.h(p) * 0.45 + (i % 2) * 2) | 0, 1, 2);
     }
   }
-  window.Eggs = { warmthAt, likes, feels, isReady, grow, update, mood, rub, tap, hatch, add, here, draw, leanOf };
+  window.Eggs = { warmthAt, likes, feels, isReady, grow, update, next, rub, tap, hatch, add, here, draw, leanOf };
 }

@@ -72,6 +72,16 @@ Object.assign(CONFIG, {
     shyDistance: 70, momentEvery: [16, 34], momentLasts: 11, firstMoment: 7,
     errandSeconds: 3.2, flowerReach: 46, awayCaredFor: .5,
   },
+  stand: {
+    tilt: .5,               // most a body leans with a slope, in radians (about 29 degrees)
+    level: [.95, 1.35],     // ways steeper than this lead up a broad face, not over a slope: between these the lean fades
+    faded: .3,              // to this share of itself
+    ease: 9,                // how quickly it leans, per second
+    reach: 7,               // how far before and behind the feet the ground is felt
+    slopeHop: .45,          // hops are this much lower on steep ground
+    hang: .5,               // on a climb link, steeper than this counts as climbing
+  },
+  dig: { from: 80, start: 1.4, most: 2.2, regain: .3 }, // a burrower on a way longer than from goes under once it was seen for a while; regain: seconds under earned per second in sight
   wish: { minutes: 3, lasts: 60, bond: 6, light: 2 },            // now and then one friend wishes for something
   wild: { trust: 2, lookEvery: 6 },    // meals before a wild creature stays
   egg: {
@@ -82,6 +92,7 @@ Object.assign(CONFIG, {
     likedPlace: 1.6,        // speed when it lies where it likes to lie
     poor: .25,              // speed when it is not comfortable: slow, never zero
     taps: 3,
+    barScale: 1.45,         // how wide the warmth bar spreads a change
     found: .26,             // how far from comfortable an egg is when you find it
   },
   warmth: { habitat: { forest: .5, coastal: .5, alpine: .34, mesa: .62 }, high: -.12, deep: -.04, day: .1, night: -.1, water: -.1, flowers: .05, ember: .2, hearth: .2 },

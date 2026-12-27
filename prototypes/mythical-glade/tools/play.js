@@ -304,6 +304,56 @@ const { chromium } = require('playwright'),
   const back = await ev(() => document.getElementById('sheet').textContent);
   say(/You were away 5 hours/.test(back) && /Nettle/.test(back), 'after five hours it tells what happened: ' + back.slice(0, 120));
   await pic('back');
+  // standing on the ground, over time
+  const stood = await ev(() => {
+    glade.debug.event('none');
+    const out = [];
+    for (const sp in SPECIES) {
+      const a = SPECIES[sp].awake,
+        id = glade.debug.add(sp, 'curious');
+      glade.debug.unlock(SPECIES[sp].habitat);
+      glade.jump(SPECIES[sp].habitat);
+      glade.hour((a[0] + 1.5) % 24);
+      const b = glade.debug.beast(id),
+        h = glade.info().cur;
+      let bad = 0,
+        gone = 0,
+        lost = 0,
+        n = 0;
+      for (let i = 0; i < 30 * 60; i++) {
+        glade.step(1 / 30);
+        if (b.act === 'sleep') continue;
+        n++;
+        const p = h.paths[b.li],
+          q = World.at(p, b.s);
+        if (!b.fly && Math.hypot(q[0] - b.x, q[1] - b.y) > 1) bad++;
+        if (b.pose === 'climb' && p.kind !== 'climb') bad++;
+        if (Math.abs(b.tilt) > CONFIG.stand.tilt + 0.01) bad++;
+        if (b.gone) gone++;
+        if (b.gone && !b.under && p.kind !== 'burrow') lost++;
+      }
+      out.push({ sp, bad, lost, seen: n ? 1 - gone / n : 1 });
+    }
+    return out;
+  });
+  say(
+    stood.every(s => !s.bad),
+    'for a minute each, all eight keep their feet on the ground and climb only on climbs ' + stood.filter(s => s.bad).map(s => s.sp + ' ' + s.bad),
+  );
+  const mole = stood.find(s => s.sp === 'glimmole');
+  say(mole.seen >= 2 / 3 && !mole.lost, `Glimmole is in sight ${Math.round(mole.seen * 100)}% of its waking time, and a mound shows the rest`);
+  say(
+    await ev(() => {
+      glade.hour(11);
+      const i = document.getElementById('hour');
+      i.value = 22;
+      i.oninput({ target: i });
+      const ok = G.hour() === 11 && G.viewHour() === 22;
+      document.getElementById('live').onclick();
+      return ok && G.viewHour() === 11;
+    }),
+    'the hour slider changes the view and nothing else',
+  );
   // an old save
   await ev(() => {
     Save.off = true;

@@ -18,9 +18,9 @@
         if (d < 1) l.push({ kind, q, d: d - bonus });
       };
     for (const b of Critters.herd(h.id)) {
-      if (b.gone && !b.moment) continue;
+      if (b.gone && !b.moment && !b.under) continue;
       const s = Sprites.creature(b.d.sp, Critters.stageOf(b.d), b.pose);
-      add('beast', b, b.x, b.y - b.hop - s.foot * 0.42, Math.max(reach, s.foot * 0.6), 0.25);
+      add('beast', b, b.x, b.gone ? b.y - 5 : b.y - b.hop - s.foot * 0.42, Math.max(reach, s.foot * 0.6), 0.25);
       if (b.moment) add('beast', b, b.x, Critters.headOf(b) - 14, reach, 0.5);
     }
     for (const e of Eggs.here(h.id)) add('egg', e, e.x, e.y - 9, reach, 0.25);
@@ -83,7 +83,9 @@
     q.shake = 0.6;
     if (!twice) return UI.nudge();
     if (Render.resting(q)) return UI.say(`This ${F.name.toLowerCase()} is resting. Its light comes back soon.`);
-    if (q.open < 0.7) return UI.say(F.by === 'day' ? `${F.name} is asleep. It opens with the sun.` : `${F.name} is asleep. It opens after dark.`);
+    if (G.viewSet !== null && q.open >= 0.7 && Render.openNow(q) < 0.7)
+      return UI.say('You are only looking at another hour. Go back to the real time to wake it.');
+    if (Render.openNow(q) < 0.7) return UI.say(F.by === 'day' ? `${F.name} is asleep. It opens with the sun.` : `${F.name} is asleep. It opens after dark.`);
     q.spin = 1.05;
     s.rest[q.key] = G.now() + Finds.flowerRest(G.cur, q) * 1000 + 1000;
     s.light++;

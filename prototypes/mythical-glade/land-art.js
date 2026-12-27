@@ -1,3 +1,6 @@
+// The builder also notes what each spot of a painting is, so that a style can shade it: p.part, one number per pixel.
+// 0 nothing known; 1 to 100 a top to stand on, from its back to its front edge; 101 to 200 a face, by pixels below the lip; 250 open ground.
+const note = (p, x, y, v) => { const m = p.part || (p.part = new Uint8Array(p.w * p.h)), i = Math.floor(x) - p.ox, j = Math.floor(y) - p.oy; if (i >= 0 && j >= 0 && i < p.w && j < p.h) m[j * p.w + i] = v; };
 // The land builder: the tools that carve hillsides, hollows, trails and roots into one continuous mass.
 // Each *-land-art.js file uses these to shape one habitat. Coordinates are world pixels.
 const LAND_TOP = CONFIG.highest, CRUST = 508, LAND = { made: {} };
@@ -42,7 +45,7 @@ function terrace(p, o) {
       if (k < 7) v -= .26 * (1 - k / 7); if (o.under) v -= k / (end - y1 + 1) * .28;
       if (o.patch && fbm(x / 13 + s, y / 8) > (o.patchAt ?? .66)) { r = o.patch; v += .1; }
       if (k < noise(x / 2.7, s + 8) * noise(x / 17, s + 2) * 2.4 * drip) { r = o.top; v = .5 - k * .025; } else if (k < cap) { r = o.top; v = .82 - k * .03; }
-      p.put(x, y, r, v, .4);
+      p.put(x, y, r, v, .4); note(p, x, y, 101 + Math.min(99, k));
     }
     const behind = d > 3 && p.has(x, y0 - 3), tilt = clamp((f(x + 4) - f(x - 4)) / 8, -1, 1) * .13; // light comes from the left
     if (d > 1) for (let y = Math.floor(y0); y <= y1; y++) {
@@ -50,7 +53,7 @@ function terrace(p, o) {
       if (o.path) { const w = .5 + (noise(x / 11, s + 6) - .5) * .3, g = .17 - Math.abs(q - w) + (noise(x / 4, y / 3) - .5) * .17; if (g > 0) { r = o.path; v = .58 + (fbm(x / 8, y / 2.5) - .5) * .5; } }
       if (behind && y - y0 < 8) v -= .3 * (1 - (y - y0) / 8);
       if (y > y1 - 1.6) v += .2;
-      p.put(x, y, r, v, .6);
+      p.put(x, y, r, v, .6); note(p, x, y, o.quiet ? 0 : 1 + clamp(q) * 99);
     }
   }
   if (o.grass) { const a = [], n = (x1 - x0) * o.grass; for (let i = 0; i < n; i++) { const x = rr(x0, x1) | 0, d = dep[x + 80]; if (d > 4) a.push([x, edge[x + 80] - d * R()]); } a.sort((q, w) => q[1] - w[1]); for (const [x, y] of a) { const m = fbm(x / 26, y / 7); if (o.path && Math.abs((y - edge[x + 80]) / dep[x + 80] + .5) < .22) continue; p.blade(x, y, rr(2, 5), o.blade || o.top, .28 + (m - .5) * .8 + rr(-.06, .16), rr(-2, 2)); } }
@@ -68,6 +71,7 @@ function hollow(p, o) {
     const a = roof(x) + (noise(x / 5, s) - .5) * 5, b = floor(x) + (noise(x / 9, s + 2) - .5) * 2; if (b - a < 2) continue;
     const e = Math.min(x - x0, x1 - x), dd = Math.min(d, (b - a) * .6);
     for (let y = Math.floor(a); y <= b; y++) {
+      note(p, x, y, b - y < dd ? 1 + 99 * (1 - (b - y) / dd) : 0);
       const g = L ? Math.max(0, 1 - Math.hypot((x - L[0]) * .8, y - L[1]) / L[2]) : 0, k = y - a, t = b - y;
       if (o.through && t > 2) { const th = o.through; if (k > th * .5 && x < x1 - th * (.6 + .4 * noise(y / 9, s))) { p.clear(x, y); continue; } p.put(x, y, o.wall, .3 + (fbm(x / 6, y / 9) - .5) * .4, .4); continue; }
       if (t < dd) { p.put(x, y, o.floorR || o.wall, (o.floorV ?? .5) + g * .42 + (fbm(x / 14, y / 4) - .5) * .45 - clamp(1 - (dd - t) / 5) * .22 - clamp(1 - e / 14) * .16 + (t < 1.5 ? .22 : 0), .6); if (o.lit && g > .35) o.lit.copy(p, x, y); continue; }
@@ -86,8 +90,8 @@ function trail(p, pts, o) {
   for (let x = x0; x <= x1; x++) {
     const e = Math.sqrt(clamp(Math.min(x - x0, x1 - x) / 9 + .1)), y = f(x), t = w * e * (.38 + .3 * noise(x / 13, s + 9)), sl = clamp((f(x + 3) - f(x - 3)) / 6, -1, 1);
     for (let k = 1; k < 9; k++) p.dim(x, y - t - k, 1 - .34 * (1 - k / 9));
-    const L = (h + 11 + 9 * noise(x / 11, s + 3)) * e; for (let k = 1; k < L; k++) { const q = k / L; if (q > .55 && hash(x, k) < (q - .55) * 1.6) continue; p.put(x, y + t + k + .6, o.face, .62 - sl * .1 + (mat(x, y + t + k, s) - .5) * .7 - q * .36 - (k < 3 ? .14 : 0), .35); }
-    for (let k = -t; k <= t; k++) { let v = .62 - sl * .1 + (fbm(x / 7, k / 2 + s) - .5) * .5 + k / w * .12; if (o.steps && (x + (k * .4 | 0)) % o.steps < 1.2) v -= .2; p.put(x, y + k, o.top, v, .4); }
+    const L = (h + 11 + 9 * noise(x / 11, s + 3)) * e; for (let k = 1; k < L; k++) { const q = k / L; if (q > .55 && hash(x, k) < (q - .55) * 1.6) continue; note(p, x, y + t + k + .6, 101 + k); p.put(x, y + t + k + .6, o.face, .62 - sl * .1 + (mat(x, y + t + k, s) - .5) * .7 - q * .36 - (k < 3 ? .14 : 0), .35); }
+    for (let k = -t; k <= t; k++) { let v = .62 - sl * .1 + (fbm(x / 7, k / 2 + s) - .5) * .5 + k / w * .12; if (o.steps && (x + (k * .4 | 0)) % o.steps < 1.2) v -= .2; p.put(x, y + k, o.top, v, .4); note(p, x, y + k, 72 + 28 * (k + t) / (2 * t + .1)); }
     p.put(x, y + t + .6, o.top, 1, .1);
     if (o.grass && R() < o.grass) p.blade(x, y - t + 1, rr(2, 5), o.blade || o.top, rr(.3, .6), rr(-2, 2));
     if (hash(x, s | 0) < .05) p.rock(x, y + t + 1, rr(4, 8), rr(3, 5), o.face);
@@ -141,6 +145,6 @@ function litPaint(p) { const l = new Paint(p.w, p.h, p.ox, p.oy); l.rects = []; 
 function shineLayer(p, lit) { for (let i = 0; i < lit.d.length; i += 4) if (lit.d[i + 3] && (lit.d[i] !== p.d[i] || lit.d[i + 1] !== p.d[i + 1] || lit.d[i + 2] !== p.d[i + 2])) lit.d[i + 3] = 0;
   return lit.rects.map(([x0, y0, x1, y1]) => { const w = x1 - x0, h = y1 - y0, g = new Paint(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = (y * w + x) * 4, b = ((y + y0 - lit.oy) * lit.w + x + x0 - lit.ox) * 4; for (let k = 0; k < 4; k++) g.d[a + k] = lit.d[b + k]; } return alive(x0 + w / 2, y1, w, h, () => {}, { glowPaint: g, z: -2000, ph: x0 }); }); }
 // Small ledges that break up a tall face. list: [x, y, half width]
-const nooks = (p, list, o) => { for (const [x, y, w, d] of list) terrace(p, { f: [[x - w, y + 3], [x - w * .2, y], [x + w, y + 4]], d: d || 13, under: w * .8 + 6, rough: 2, ...o }); };
+const nooks = (p, list, o) => { for (const [x, y, w, d] of list) terrace(p, { f: [[x - w, y + 3], [x - w * .2, y], [x + w, y + 4]], d: d || 13, under: w * .8 + 6, rough: 2, quiet: 1, ...o }); };
 // A crystal shard growing from a point in any direction.
 function shard(p, x, y, a, L, w, rmp, o = {}) { const c = Math.cos(a), s = Math.sin(a); for (let i = 0; i < L; i += .6) { const t = i / L, hw = t > .7 ? w * (1 - t) / .3 : w * (.75 + t * .35); for (let k = -hw; k <= hw; k += .6) { const u = k / w * (c < 0 ? 1 : -1); const X = x + c * i - s * k, Y = y + s * i + c * k; p.put(X, Y, rmp, (u < -.25 ? .8 : u < .3 ? .98 - t * .2 : .36) - (1 - t) * .24 + (t > .7 ? .1 : 0), .25); if (o.lit) o.lit.copy(p, X, Y); } } }

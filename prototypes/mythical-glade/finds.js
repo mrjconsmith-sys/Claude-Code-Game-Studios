@@ -140,7 +140,6 @@
       burst(f.x, f.y - 6, h.leaf, 26, { w: 26, v: 2.4, up: 1.6, g: 0.05 });
       done(h, f);
       const e = Eggs.add(f.what, h.id, f.x, f.y);
-      say('An egg, under the leaves! Hold and drag it to a place it likes.', 6000);
       UI.eggSheet(e, true);
     } else if (f.kind === 'egg') {
       done(h, f);
@@ -211,7 +210,7 @@
     if (l.by === 'light')
       return {
         ok: s.light >= CONFIG.mistCost,
-        text: 'Flower light will clear the way.',
+        text: s.light < CONFIG.mistCost ? 'Flower light will clear it. Tap an open flower twice to gather some.' : 'Flower light will clear the way.',
         button: s.light >= CONFIG.mistCost ? `Lift the mist (${CONFIG.mistCost} light)` : `Needs ${CONFIG.mistCost} light. You have ${s.light}.`,
       };
     if (l.by === 'lead') return { ok: false, text: 'This mist gives way to someone who knows the land. Carry a friend to its edge and set it down.' };
@@ -463,6 +462,7 @@
   const told = {};
   function event(id) {
     if (forced) return forced;
+    if (!S().beasts.length) return null; // the first egg has the stage to itself
     const c = CONFIG.event,
       m = minutes(G.now()),
       slot = Math.floor(m / c.every),

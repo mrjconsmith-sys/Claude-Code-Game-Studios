@@ -63,6 +63,8 @@
       hop: 0,
       gone: 0,
       ph: Math.random() * 9,
+      tilt: null, // set by lean()
+      air: 0, // how long a burrower may stay under
       bubble: null,
       moment: null,
       nextMoment: C().firstMoment + Math.random() * 8,
@@ -308,7 +310,8 @@
     b.leg = 0;
     b.act = act;
     b.then = then;
-    b.under = b.sp.gait === 'burrow' && World.routeLength(r) > 80;
+    b.under = false;
+    b.far = b.sp.gait === 'burrow' && World.routeLength(r) > CONFIG.dig.from;
     if (!r.length) arrive(b, h);
     return true;
   }
@@ -319,6 +322,7 @@
     b.then = null;
     b.hop = 0;
     b.gone = 0;
+    b.under = false;
     b.pose = 'idle';
     if (f) f();
     else DO.pause(b, h);
@@ -330,7 +334,7 @@
       const e = smooth(0, 1, f.k);
       b.face = f.q.x < f.x0 ? -1 : 1;
       put(b, h, lerp(f.x0, f.q.x, f.k), lerp(f.y0, f.q.y, e * f.k));
-      b.pose = 'climb';
+      b.pose = 'happy'; // wings out
       b.hop = Math.sin(f.k * 3.14) * 16 + Math.sin(G.clock * 7) * 2;
       if (f.k >= 1) {
         b.li = f.q.li;
@@ -351,6 +355,7 @@
     }
     let v = b.sp.speed * b.tr.speed * (stageOf(b.d) === 'baby' ? 0.85 : 1) * (b.act === 'chase' || b.act === 'flee' || b.act === 'food' ? 1.6 : 1),
       hop = 0;
+    if (b.far) b.under = b.under ? b.air > 0 : b.air > CONFIG.dig.start;
     if (p.kind === 'burrow') {
       v = 90;
       b.gone = 1;
@@ -369,9 +374,10 @@
       } else if (g === 'hop') hop = Math.abs(Math.sin(T * 8)) * 7;
       else if (g === 'leap') {
         const u = Math.abs(Math.sin(T * (steep ? 4 : 6)));
-        hop = steep ? u * 9 : u * 3;
+        hop = steep ? u * 7 : u * 3;
         v *= steep ? 0.3 + u * 1.3 : 1;
       }
+      if (steep) hop *= CONFIG.stand.slopeHop;
       if (steep && g !== 'leap' && g !== 'scamper') v *= 0.7;
     }
     const way = Math.sign(leg.b - b.s) || 1;
@@ -380,14 +386,36 @@
     if (over) b.s = leg.b;
     const q = World.at(p, b.s);
     if (Math.abs(q[2]) > 0.15) b.face = q[2] * way < 0 ? -1 : 1;
-    b.pose = steep ? 'climb' : v > 0.5 ? 'walk' : 'idle';
-    b.hop = hop;
     b.li = leg.li;
+    b.pose = hanging(b, h) ? 'climb' : v > 0.5 ? 'walk' : 'idle';
+    b.hop = hop;
     put(b, h, q[0], q[1]);
     if (over && ++b.leg >= b.route.length) {
       b.legOn = -1;
       arrive(b, h);
     }
+  }
+
+  // Only a link marked climb is climbed; everywhere else the creature stands on its feet.
+  function hanging(b, h) {
+    const p = h.paths[b.li];
+    return !b.fly && p.kind === 'climb' && Math.abs(World.at(p, b.s)[3]) > CONFIG.stand.hang;
+  }
+  const leanFor = a => clamp(a, -CONFIG.stand.tilt, CONFIG.stand.tilt) * lerp(1, CONFIG.stand.faded, smooth(...CONFIG.stand.level, Math.abs(a)));
+  // The body leans with the ground under it, a little late and never too far.
+  function lean(b, h, dt) {
+    const S = CONFIG.stand,
+      p = h.paths[b.li];
+    let to = 0;
+    if (!b.fly && !hanging(b, h)) {
+      const q = World.at(p, b.s - S.reach),
+        r = World.at(p, b.s + S.reach),
+        dx = r[0] - q[0],
+        dy = r[1] - q[1];
+      // straight up or down there is no left or right: keep the lean it has
+      to = Math.abs(dx) < Math.abs(dy) * 0.12 ? b.tilt || 0 : leanFor(Math.atan(dy / (dx || 1e-6)));
+    }
+    b.tilt = b.tilt === null ? to : lerp(b.tilt, to, 1 - Math.exp(-S.ease * dt));
   }
 
   // ---- moments: small telling things, there to be noticed ----
@@ -466,6 +494,21 @@
       return;
     }
     const d = b.d;
+    b.under = false;
+    if (!d.greeted && !b.work) {
+      // the first hello is always a warm one, whatever its temper
+      settleHere(b);
+      b.route = b.fly = null;
+      b.then = null;
+      b.gone = 0;
+      b.stir = Math.max(b.stir || 0, 20);
+      rest(b, 'happy', C().happy * 2, 'happy');
+      bubble(b, 'heart', 3);
+      chime(4);
+      burst(b.x, b.y - 24, '#ff9ab0', 7, { w: 26, v: 2, up: 1.6 });
+      bondDaily(b);
+      return UI.card(b);
+    }
     if (b.moment) return notice(b);
     if (b.act === 'work') return UI.card(b);
     if (!awakeEnough(b)) {
@@ -756,32 +799,39 @@
       if (w && w.act !== 'sleep' && !w.bubble && !w.moment) bubble(w, wishIcon(wishOf(w)), 2.4);
     }
     for (const b of herd(h.id)) {
-      if (b.bubble && (b.bubble.t -= dt) <= 0) b.bubble = null;
-      if (b.moment && (b.moment.t -= dt) <= 0) b.moment = null;
-      b.nextMoment -= dt;
-      b.stir = Math.max(0, (b.stir || 0) - dt);
-      if (G.held && G.held.beast === b) {
-        b.pose = 'happy';
-        continue;
-      }
-      if (!b.work && b.act !== 'eat' && !b.route && !b.fly && Finds.lure(h, b)) continue;
-      if (b.route || b.fly) {
-        move(b, h, dt);
-        continue;
-      }
-      if (b.act === 'work') working(b);
-      if (b.act === 'greet' || b.act === 'happy') b.hop = Math.abs(Math.sin(G.clock * 9 + b.ph)) * 4;
-      else if (b.act !== 'work') b.hop = 0;
-      if (!b.wild && !b.d.known.trait && b.nextMoment <= 0 && b.act !== 'sleep') {
-        b.nextMoment = 0;
-        offer(b, 'trait', 'light');
-      }
-      if ((b.t -= dt) <= 0) {
-        const f = b.then;
-        b.then = null;
-        if (f) f();
-        else choose(b, h);
-      }
+      live(b, h, dt);
+      lean(b, h, dt);
+      if (b.sp.gait === 'burrow') b.air = clamp(b.air + (b.gone ? -dt : dt * CONFIG.dig.regain), -9, CONFIG.dig.most);
+      if (!b.route) b.under = false;
+      if (hanging(b, h) && !(G.held && G.held.beast === b)) b.pose = 'climb';
+    }
+  }
+  function live(b, h, dt) {
+    if (b.bubble && (b.bubble.t -= dt) <= 0) b.bubble = null;
+    if (b.moment && (b.moment.t -= dt) <= 0) b.moment = null;
+    b.nextMoment -= dt;
+    b.stir = Math.max(0, (b.stir || 0) - dt);
+    if (G.held && G.held.beast === b) {
+      b.pose = 'happy';
+      return;
+    }
+    if (!b.work && b.act !== 'eat' && !b.route && !b.fly && Finds.lure(h, b)) return;
+    if (b.route || b.fly) {
+      move(b, h, dt);
+      return;
+    }
+    if (b.act === 'work') working(b);
+    if (b.act === 'greet' || b.act === 'happy') b.hop = Math.abs(Math.sin(G.clock * 9 + b.ph)) * 4;
+    else if (b.act !== 'work') b.hop = 0;
+    if (!b.wild && !b.d.known.trait && b.nextMoment <= 0 && b.act !== 'sleep') {
+      b.nextMoment = 0;
+      offer(b, 'trait', 'light');
+    }
+    if ((b.t -= dt) <= 0) {
+      const f = b.then;
+      b.then = null;
+      if (f) f();
+      else choose(b, h);
     }
   }
   // A flower was woken: those who care come to see.
@@ -832,7 +882,7 @@
         shelter: 'is keeping out of the weather',
         wander: 'is wandering',
         visit: 'has somewhere to be',
-        hide: 'is hiding from you',
+        hide: 'is shy, but it peeks at you',
         happy: 'is glad to see you',
         flee: 'is keeping its distance',
       }[b.act] || 'is looking around'
@@ -867,26 +917,74 @@
       i = frameOf(b, set);
     return { set, i, x: Math.round(b.x - set.w / 2), y: Math.round(b.y - set.foot - b.hop) };
   }
+  // Draws around the feet, leaning with the ground.
+  function onFeet(c, b, gx, oy, pic, x, y) {
+    let a = b.tilt || 0;
+    if (!Style.now.smooth) a = Math.round(a * 14) / 14; // pixels shimmer less in a few fixed steps
+    if (Math.abs(a) < 0.03) return void c.drawImage(pic, x + gx, y + oy);
+    c.save();
+    c.translate(Math.round(b.x) + gx, Math.round(b.y) + oy);
+    c.rotate(a);
+    c.drawImage(pic, x - Math.round(b.x), y - Math.round(b.y));
+    c.restore();
+  }
+  const star = (c, x, y) => {
+    c.fillStyle = '#ff9ad6';
+    c.fillRect(x - 3, y - 1, 7, 2);
+    c.fillRect(x - 1, y - 3, 2, 7);
+    c.fillStyle = '#fff0fa';
+    c.fillRect(x - 1, y - 1, 2, 2);
+  };
+  // A burrower on its way: a hump of earth that moves along, with its nose shining through.
+  function mound(c, b, gx, oy) {
+    const x = Math.round(b.x) + gx,
+      y = Math.round(b.y) + oy,
+      k = Math.sin(G.clock * 11 + b.ph) > 0 ? 1 : 0;
+    c.save();
+    c.translate(x, y);
+    c.rotate(b.tilt || 0);
+    c.scale(1.35, 1.35);
+    [['#332c4e', 13, 12 + k, 0], ['#6b5f8e', 12, 11 + k, 0], ['#8d81b0', 9, 9 + k, -1], ['#b3a8d0', 5, 9 + k, -2]].forEach(([col, w, tall, dx], i) => {
+      c.fillStyle = col;
+      c.beginPath();
+      c.ellipse(dx, i > 1 ? -1 - (i - 1) * 2 : 2, w, tall - (i > 1 ? (i - 1) * 3 : 0), 0, Math.PI, 0);
+      c.fill();
+    });
+    star(c, b.face * 7, -4 - k);
+    for (let i = 0; i < 3; i++) {
+      c.fillStyle = '#7b709c';
+      c.fillRect(-b.face * (12 + i * 6), -1 - ((i + k) % 2), 3, 2);
+    }
+    c.restore();
+  }
   function draw(c, b, gx, oy) {
-    if (b.gone) return;
+    if (b.gone) return b.under ? mound(c, b, gx, oy) : undefined;
     const { set, i, x, y } = look(b);
     if (b.hop > 3) {
       c.fillStyle = 'rgba(20,20,50,.25)';
       c.fillRect(Math.round(b.x) - 5 + gx, Math.round(b.y) + oy, 10, 2);
     }
-    c.drawImage((b.face < 0 ? set.flip : set.frames)[i], x + gx, y + oy);
+    onFeet(c, b, gx, oy, (b.face < 0 ? set.flip : set.frames)[i], x, y);
   }
   function glow(c, b, gx, oy, night) {
+    if (b.gone && b.under) {
+      c.save();
+      c.translate(Math.round(b.x) + gx, Math.round(b.y) + oy);
+      c.rotate(b.tilt || 0);
+      c.scale(1.35, 1.35);
+      star(c, b.face * 7, -4 - (Math.sin(G.clock * 11 + b.ph) > 0 ? 1 : 0));
+      c.restore();
+    }
     if (b.gone) return;
     const { set, i, x, y } = look(b),
       g = set.glow && (b.face < 0 ? set.glowFlip : set.glow)[i];
     if (night < 0.05) return;
     c.globalAlpha = clamp(night) * 0.32;
-    c.drawImage((b.face < 0 ? set.flip : set.frames)[i], x + gx, y + oy);
+    onFeet(c, b, gx, oy, (b.face < 0 ? set.flip : set.frames)[i], x, y);
     c.globalAlpha = 1;
     if (!g) return; // some moonlight, so that nobody is lost in the dark
     c.globalAlpha = clamp(night);
-    c.drawImage(g, x + gx, y + oy);
+    onFeet(c, b, gx, oy, g, x, y);
     c.globalAlpha = 1;
   }
   const headOf = b => b.y - Sprites.creature(b.d.sp, stageOf(b.d), b.pose).foot - b.hop;
