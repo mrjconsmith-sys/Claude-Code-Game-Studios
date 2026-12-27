@@ -13,8 +13,11 @@
     B().levels.forEach((v, i) => {
       if (d.bond >= v) n = i;
     });
-    return n;
+    return d.young === undefined ? n : Math.min(n, B().helpAt - 1);
   };
+  // Trusts you enough, and only waits for your next visit. (or: is ready now, and waits for a hello)
+  const ripe = d => d.young !== undefined && d.bond >= B().levels[B().helpAt];
+  const readyToGrow = d => ripe(d) && Growth.may(d);
   const stageOf = d => (levelOf(d) >= B().helpAt ? 'grown' : 'baby');
   const isAwake = b => G.within(G.hour(), b.sp.awake);
 
@@ -34,6 +37,7 @@
       trait: o.trait || any(traits),
       bond: 0,
       born: G.now(),
+      young: G.save.visits,
       x,
       y,
       love: { food: any(s.foods), flower: any(flowers.slice(0, 5)) },
@@ -487,10 +491,13 @@
   // ---- bond ----
   function bond(b, n) {
     const d = b.d,
-      was = levelOf(d);
+      was = levelOf(d),
+      waited = ripe(d);
     if (Finds.totemNear(d.hab, b.x, b.y, 'calm')) n *= 2;
     d.bond += n;
+    if (readyToGrow(d)) delete d.young;
     const is = levelOf(d);
+    if (ripe(d) && !waited) setTimeout(() => say(`${d.name} trusts you, and is almost grown up. Come back in a while.`, 5200), 3200);
     if (is === was) return;
     chime(5);
     setTimeout(() => chime(3), 180);
@@ -500,7 +507,7 @@
       2: `${d.name} has grown up and trusts you. It ${ABLE[b.sp.able].name}.`,
       3: `${d.name} is dear to you now. It will bring you gifts while you are away.`,
       4: `${d.name} is your kindred. It works by itself while you are away.`,
-    }[is];
+    }[was < B().helpAt ? Math.min(is, B().helpAt) : is];
     setTimeout(() => say(gain, 5200), 900);
   }
   const awakeEnough = b => b.act !== 'sleep';
@@ -556,7 +563,7 @@
     if (b.fly) settle(b, G.cur, b.x, b.y);
   };
   function bondDaily(b) {
-    if (G.now() - b.d.greeted < B().greetEvery * 1000) return;
+    if (G.now() - b.d.greeted < B().greetEvery * 1000 && !readyToGrow(b.d)) return;
     b.d.greeted = G.now();
     bond(b, B().greet);
     Save.keep();
@@ -616,6 +623,7 @@
     Save.keep();
     if (n >= CONFIG.wild.trust) {
       const d = b.d;
+      d.young = G.save.visits;
       b.wild = false;
       delete b.d.wild;
       G.save.beasts.push(d);
@@ -724,10 +732,10 @@
     return false;
   }
   // Someone walks over to look at a place that was not there before: an awake friend first, else whoever is about.
-  function goSee(h, x, y) {
+  function goSee(h, x, y, who) {
     const rank = b => (b.wild ? 2 : 0) + (b.act === 'sleep' ? 1 : 0),
       l = herd(h.id)
-        .filter(b => !b.work && !b.gone && b.act !== 'eat' && !(G.held && G.held.beast === b))
+        .filter(b => (!who || b === who) && !b.work && !b.gone && b.act !== 'eat' && !(G.held && G.held.beast === b))
         .sort((a, b) => rank(a) - rank(b) || Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)),
       q = World.nearest(h, x, y);
     if (!q) return null;
@@ -802,7 +810,7 @@
   // ---- visitors who may stay ----
   let lookIn = 2;
   function visitors(h, dt) {
-    if ((lookIn -= dt) > 0 || LandEvents.running()) return; // one thing at a time
+    if ((lookIn -= dt) > 0 || LandEvents.running() || G.isQuiet()) return; // one thing at a time
     lookIn = CONFIG.wild.lookEvery;
     const here = herd(h.id);
     for (const sp in SPECIES) {
@@ -1067,6 +1075,8 @@
     resettle,
     levelOf,
     stageOf,
+    ripe,
+    readyToGrow,
     factText,
     facts,
     bond,

@@ -64,12 +64,12 @@
           }
           c.append(r);
         }
-        c.append(el('p', 'small', lv >= CONFIG.bond.helpAt ? `It ${ABLE[sp.able].name}.` : 'It will help you once it trusts you.'));
+        c.append(el('p', 'small', lv >= CONFIG.bond.helpAt ? `It ${ABLE[sp.able].name}.` : Critters.ripe(d) ? 'Almost grown up. It takes another visit.' : 'It will help you once it trusts you.'));
         if (next) {
           const b = el('div', 'bar'),
             i = el('i'),
             from = CONFIG.bond.levels[lv];
-          i.style.width = ((d.bond - from) / (next - from)) * 100 + '%';
+          i.style.width = Math.min(1, (d.bond - from) / (next - from)) * 100 + '%';
           b.append(i);
           c.append(b);
         }

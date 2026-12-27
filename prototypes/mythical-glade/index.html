@@ -24,7 +24,7 @@ h1{font:600 32px/1 'Pixelify Sans',monospace;margin:0;text-shadow:0 2px 0 #14303
 .chip{min-height:44px;min-width:44px;padding:0 12px;background:var(--panel);border-radius:6px;box-shadow:inset 0 0 0 2px var(--line),0 3px 0 #0a1d2299;display:flex;align-items:center;justify-content:center;gap:7px;font:600 18px/1 'Pixelify Sans',monospace}
 #under{display:flex;gap:8px;margin-top:9px;align-items:center;order:3;flex:1 0 100%;pointer-events:none!important}
 #light{pointer-events:none;color:var(--gold);flex:none}
-#goal{min-height:44px;padding:0 13px;border-radius:6px;background:#143036b8;font-size:15px;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:auto}
+#goal{min-height:44px;padding:0 13px;border-radius:6px;background:#143036b8;font-size:15px;text-align:left;line-height:1.2;min-width:0;padding-top:3px;padding-bottom:3px;overflow-wrap:anywhere;pointer-events:auto}
 svg{shape-rendering:crispEdges;display:block;flex:none}
 #clock,#lightN{font:700 17px/1 Nunito,sans-serif;font-variant-numeric:tabular-nums}
 #dial{position:absolute;top:calc(64px + env(safe-area-inset-top,0px));right:calc(14px + var(--r));width:min(290px,calc(100% - 28px));background:var(--panel);border-radius:8px;box-shadow:inset 0 0 0 2px var(--line);padding:12px 14px;visibility:hidden;opacity:0;transition:opacity .15s;z-index:2;background:#17383f}
@@ -32,6 +32,7 @@ svg{shape-rendering:crispEdges;display:block;flex:none}
 #dial label{display:block;font-size:15px}
 #hour{width:100%;height:44px;margin:0;accent-color:var(--gold);touch-action:none}
 #live,#sound,#look,#endless{min-height:44px;width:100%;background:#2b5a5c;border-radius:6px;margin-top:6px}
+#dial .row{margin-top:6px}#dial .row button{width:100%}
 nav{position:absolute;inset:auto 0 0;padding:0 calc(10px + var(--r)) calc(10px + env(safe-area-inset-bottom,0px)) calc(10px + var(--l));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;max-width:480px;margin:auto}
 nav button{padding:0;border-radius:8px;overflow:hidden;background:var(--deep);box-shadow:0 3px 0 #0a1d2299;position:relative;font-size:14px;line-height:24px}
 nav canvas,nav .bagpic{display:flex;width:100%;height:44px;object-fit:cover;background:#2b5a5c;align-items:center;justify-content:center}
@@ -107,6 +108,7 @@ h2,h3{font:600 23px/1.1 'Pixelify Sans',monospace;margin:0;color:var(--gold)}
 .smooth #journal,.smooth #page{background:var(--paper)}.smooth [role=tab]{background:var(--paper2);border-radius:14px 9px 0 0/10px 14px 0 0}
 .smooth .tried canvas{background:#fffaf0}
 .smooth svg{shape-rendering:auto}
+.wc,.smooth .px{display:none}.smooth .wc{display:block}
 .smooth button:focus-visible,.smooth input:focus-visible{outline-color:#b8701f}
 </style>
 </head>
@@ -116,20 +118,20 @@ h2,h3{font:600 23px/1.1 'Pixelify Sans',monospace;margin:0;color:var(--gold)}
   <header>
     <div><h1 id="place">Forest</h1><p id="sub">The Elderwood</p>
       </div>
-    <div id="under"><div id="light" class="chip" role="status" aria-label="Flower light"><svg width="18" height="18" viewBox="0 0 9 9" fill="currentColor" aria-hidden="true"><path d="M4 0h1v3h1v1h3v1H6v1H5v3H4V6H3V5H0V4h3V3h1z"/></svg><span id="lightN">0</span></div><button id="goal" aria-label="What next"><span id="goalT"></span></button></div>
+    <div id="under"><div id="light" class="chip" role="status" aria-label="Flower light"><svg class="wc" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><g fill="#f0b444" stroke="#9a5a22" stroke-width="1" stroke-linejoin="round"><path d="M12 11C8.6 8 9 3.6 12 1.4 15 3.6 15.4 8 12 11z"/><path d="M13 12c3-3.4 7.400-3 9.600 0-2.200 3-6.600 3.400-9.600 0z"/><path d="M12 13c3.400 3 3 7.400 0 9.600-3-2.200-3.400-6.600 0-9.600z"/><path d="M11 12c-3 3.400-7.400 3-9.600 0C3.600 9 8 8.600 11 12z"/></g><circle cx="12" cy="12" r="3.200" fill="#fff3bd" stroke="#b8701f"/></svg><svg class="px" width="18" height="18" viewBox="0 0 9 9" fill="currentColor" aria-hidden="true"><path d="M4 0h1v3h1v1h3v1H6v1H5v3H4V6H3V5H0V4h3V3h1z"/></svg><span id="lightN">0</span></div><button id="goal" aria-label="What next"><span id="goalT"></span></button></div>
     <div class="tools">
       <button id="time" class="chip" aria-expanded="false" aria-controls="dial"><span id="clock">00:00</span></button>
-      <button id="book" class="chip" aria-expanded="false" aria-label="Journal"><svg width="24" height="22" viewBox="0 0 12 11" fill="currentColor" aria-hidden="true"><path d="M0 1h5v1h2V1h5v9H7v1H5v-1H0zM1 2v7h4V3H4V2zM8 2v1H7v6h4V2z"/><path d="M2 4h2v1H2zM2 6h2v1H2zM8 4h2v1H8zM8 6h2v1H8z"/></svg></button>
+      <button id="book" class="chip" aria-expanded="false" aria-label="Journal"><svg class="wc" width="28" height="24" viewBox="0 0 28 24" aria-hidden="true"><path d="M2 5.500C6 3.600 11 4 14 6.500 17 4 22 3.600 26 5.500V20.500C22 19 17.500 19.400 14 22 10.500 19.400 6 19 2 20.500z" fill="#a8573f" stroke="#6b3a34" stroke-width="1.200" stroke-linejoin="round"/><path d="M4 4.200C8 2.600 12 3.400 14 5.800V19.600C11.500 17.300 8 16.800 4 18zM24 4.200C20 2.600 16 3.400 14 5.800V19.600C16.500 17.300 20 16.800 24 18z" fill="#fffaf0" stroke="#8a654a" stroke-width=".9" stroke-linejoin="round"/><path d="M6.500 8c2-.5 3.700-.3 5.200.6M6.500 11.200c2-.5 3.700-.3 5.200.6M6.500 14.400c1.600-.4 2.800-.3 4 .2" fill="none" stroke="#b08f72" stroke-width="1.100" stroke-linecap="round"/><path d="M19.200 14.500V9.500M19.200 12c-2.200 0-3-1.300-3-2.800 1.900 0 3 .9 3 2.800zM19.200 11c0-2 1-3 3-3 0 1.900-1 3-3 3z" fill="#7fa650" stroke="#55793f" stroke-width=".7" stroke-linecap="round"/></svg><svg class="px" width="24" height="22" viewBox="0 0 12 11" fill="currentColor" aria-hidden="true"><path d="M0 1h5v1h2V1h5v9H7v1H5v-1H0zM1 2v7h4V3H4V2zM8 2v1H7v6h4V2z"/><path d="M2 4h2v1H2zM2 6h2v1H2zM8 4h2v1H8zM8 6h2v1H8z"/></svg></button>
     </div>
   </header>
-  <div id="dial"><label for="hour">Look at another hour. Only the view changes.</label><input id="hour" type="range" min="0" max="23.99" step="0.05"><button id="live" hidden>Back to the real time</button><button id="sound" aria-pressed="false"><span id="soundT">Sound is off</span></button><button id="look"></button><button id="endless"></button></div>
+  <div id="dial"><label for="hour">Look at another hour. Only the view changes.</label><input id="hour" type="range" min="0" max="23.99" step="0.05"><button id="live" hidden>Back to the real time</button><button id="sound" aria-pressed="false"><span id="soundT">Sound is off</span></button><button id="look"></button><button id="endless"></button><div class="row"><button id="grow"></button></div></div>
   <div id="dock">
     <div id="hint" class="low"></div>
     <div id="say" class="low" role="status"></div>
     <section id="sheet" class="low"></section>
     <section id="tray" class="low" aria-label="Bag"><div class="small" id="trayText"></div><div id="items"></div></section>
   </div>
-  <nav aria-label="Habitats"><button data-h="forest"><canvas></canvas>Forest</button><button data-h="coastal"><canvas></canvas>Coastal</button><button data-h="alpine"><canvas></canvas>Alpine</button><button data-h="mesa"><canvas></canvas>Mesa</button><button id="bag" aria-expanded="false" aria-controls="tray"><span class="bagpic"><svg width="30" height="30" viewBox="0 0 12 12" aria-hidden="true"><path fill="#c4a071" d="M2 4h8v1h1v5h-1v1H2v-1H1V5h1z"/><path fill="#7a5a3f" d="M4 1h4v1h1v2H8V2H4v2H3V2h1zM1 6h10v1H7v1H5V7H1z"/><path fill="#ffdc83" d="M5 6h2v2H5z"/></svg></span>Bag<span id="bagN" hidden>0</span></button></nav>
+  <nav aria-label="Habitats"><button data-h="forest"><canvas></canvas>Forest</button><button data-h="coastal"><canvas></canvas>Coastal</button><button data-h="alpine"><canvas></canvas>Alpine</button><button data-h="mesa"><canvas></canvas>Mesa</button><button id="bag" aria-expanded="false" aria-controls="tray"><span class="bagpic"><svg class="wc" width="36" height="34" viewBox="0 0 36 34" aria-hidden="true"><path d="M12 10C11 2.500 25 2.500 24 10" fill="none" stroke="#6b4632" stroke-width="2.600" stroke-linecap="round"/><path d="M6.500 12.500C10 8.500 26 8.500 29.500 12.500 32.500 18 33 25 30.500 29 25 31.800 11 31.800 5.500 29 3 25 3.500 18 6.500 12.500z" fill="#c08a58" stroke="#6b4632" stroke-width="1.200"/><path d="M5.500 24C12 28 24 28 31.700 23.500 32 26 31.500 27.500 30.500 29 25 31.800 11 31.800 5.500 29 4.700 27.500 4.600 26 5.500 24z" fill="#8f5d3c" opacity=".45"/><path d="M6.500 12.500C10 8.500 26 8.500 29.500 12.500 30 19 24 21.500 18 21.500S6 19 6.500 12.500z" fill="#dcae78" stroke="#7a5038" stroke-width="1"/><path d="M9.500 13C13 10.800 18 10.500 21 10.800" fill="none" stroke="#f6dcae" stroke-width="1.600" stroke-linecap="round" opacity=".8"/><path d="M18 17.500c2 0 3.200 1.500 3.200 3.300S20 24.500 18 24.500s-3.200-1.900-3.200-3.700 1.200-3.300 3.200-3.300z" fill="#f3c96b" stroke="#8a5a28" stroke-width="1"/></svg><svg class="px" width="30" height="30" viewBox="0 0 12 12" aria-hidden="true"><path fill="#c4a071" d="M2 4h8v1h1v5h-1v1H2v-1H1V5h1z"/><path fill="#7a5a3f" d="M4 1h4v1h1v2H8V2H4v2H3V2h1zM1 6h10v1H7v1H5V7H1z"/><path fill="#ffdc83" d="M5 6h2v2H5z"/></svg></span>Bag<span id="bagN" hidden>0</span></button></nav>
   <section id="journal" hidden aria-label="Journal"><header><h1>Journal</h1><button id="jClose" class="chip">Close</button></header><div role="tablist"><button role="tab" data-tab="friends">Friends</button><button role="tab" data-tab="places">Places</button><button role="tab" data-tab="notes">Notes</button></div><div id="page"></div></section>
 </main>
 <script src="config.js"></script><!-- every number worth tuning -->

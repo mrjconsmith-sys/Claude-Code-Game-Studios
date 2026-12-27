@@ -10,6 +10,8 @@ const Save = {
       light: 0,
       sound: false,
       endless: '', // 'on' or 'off' once chosen in the clock panel; empty means CONFIG.endlessLight
+      fastGrow: '', // 'on' or 'off' once chosen in the clock panel; empty means CONFIG.growUp.fast
+      visits: 1, // how often you came by: a while away begins a new one
       style: '', // the look chosen in the clock panel; empty means CONFIG.style
       hinted: false,
       seen: 0,
@@ -98,6 +100,12 @@ const Save = {
       localStorage.setItem(Save.KEY, JSON.stringify(G.save));
     } catch (e) {}
   },
+};
+
+// Growing up: d.young is the visit in which a creature came, and is dropped once it may grow. Creatures of older saves have none.
+const Growth = {
+  fast: () => (G.save.fastGrow ? G.save.fastGrow === 'on' : CONFIG.growUp.fast),
+  may: d => d.young === undefined || Growth.fast() || G.save.visits > d.young,
 };
 
 // Flower light: what things cost, and whether it runs out. ?light=count in the address always counts it (the tests use this).

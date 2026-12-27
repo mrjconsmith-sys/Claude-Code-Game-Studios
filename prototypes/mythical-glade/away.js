@@ -9,6 +9,7 @@ const Away = {
       news = [],
       small = [],
       gifts = [];
+    if (minutes >= CONFIG.growUp.awayMinutes) s.visits++;
     for (const e of s.eggs) {
       const h = World.build(e.hab);
       for (let left = m * 60, was = Eggs.isReady(e); left > 0; left -= 60)
@@ -50,7 +51,8 @@ const Away = {
     }
     for (const [b, item] of gifts) news.push({ text: `${b.d.name} left a gift for you.`, at: Away.leave(World.build(b.d.hab), b.d, item, { x: b.x + CONFIG.away.aside * b.face, y: b.y }) });
     if (!s.beasts.length) return news;
-    if (Object.values(s.forage).reduce((t, f) => t + f.list.length, 0) > 2) small.push({ text: 'Fresh food has grown.' });
+    const grown = s.beasts.find(Critters.readyToGrow);
+    if (grown) news.unshift({ text: `${grown.name} is ready to grow up. Say hello.`, at: grown });
     return news.concat(small).slice(0, 3);
   },
   // Puts a gift on the land, to be picked up with a tap.

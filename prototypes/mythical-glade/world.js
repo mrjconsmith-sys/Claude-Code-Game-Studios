@@ -248,6 +248,7 @@
       openOver(h, a.x, a.y);
       if (G.clock < h.showAt || G.held || G.next || UI.busy() || LandEvents.running() || mistAt(h, a.x, a.y)) return;
       s[h.id] = 1;
+      G.hush();
       h.goSee = true;
       G.look(a.x, a.y);
       G.burst(a.x, a.y, '#fff2b8', 40, { w: 80, h: 40, up: 1.2, glow: true });
@@ -561,7 +562,8 @@
       const q = nearest(h, clamp((r.x0 + r.x1) / 2, 20, W - 20), (r.y0 + r.y1) / 2, { all: true });
       if (q) list.push([Math.round(q.x), Math.round(q.y)]);
     }
-    return list;
+    const clearOf = list.filter(q => q[1] <= CONFIG.lowest - CONFIG.reveal.low); // nothing is hidden where the row of buttons would cover it
+    return clearOf.length ? clearOf : list;
   }
   // Takes the free spot that a word points at, keeping clear of those already taken.
   function spot(h, r, word, taken, gap = 34) {

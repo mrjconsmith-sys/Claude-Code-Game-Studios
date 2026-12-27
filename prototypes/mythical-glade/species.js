@@ -1,47 +1,48 @@
 // Who lives in the glade, what they eat, how they differ, and what each kind can do for you.
 
 // awake: [from, to] in hours, may pass midnight. level: where it likes to be. egg: what its egg wants.
+// clue: the journal's hint. seek: the goal line's, short, with a place or a time.
 // arrive: how the first one is met. 'egg' = an egg lies somewhere; 'wild' = it visits and has to trust you.
 const SPECIES = {
   mossback: {
     name: 'Mossback', habitat: 'forest', level: 'ground', awake: [6, 20.5], gait: 'plod', speed: 13, able: 'dig', rain: 'love',
     foods: ['berry', 'nutcap', 'fig'], egg: { warm: .55, level: 'ground', near: 'flowers' }, names: ['Bramble', 'Tuft', 'Moss', 'Barley', 'Clover'],
-    arrive: { by: 'egg', start: true }, clue: 'Something hides under the leaves in the Forest.', about: 'Slow and broad, with a garden on its back.', tint: '#7fa650',
+    arrive: { by: 'egg', start: true }, seek: 'Look under the leaves in the Elderwood', clue: 'Something hides under the leaves in the Forest.', about: 'Slow and broad, with a garden on its back.', tint: '#7fa650',
   },
   wickertail: {
     name: 'Wickertail', habitat: 'forest', level: 'high', awake: [18.5, 6.5], gait: 'scamper', speed: 34, able: 'lantern', rain: 'hide',
     foods: ['glowcap', 'berry', 'pinenut'], egg: { warm: .42, level: 'high', near: null }, names: ['Wisp', 'Tallow', 'Fennel', 'Ember', 'Quill'],
-    arrive: { by: 'wild', hours: [18.5, 6.5], open: 1 }, clue: 'A small lantern moves in the Forest after dark, once some mist has lifted.', about: 'A slender climber. A seed glows at the end of its tail.', tint: '#d58a4a',
+    arrive: { by: 'wild', hours: [18.5, 6.5], open: 1 }, seek: 'Look for a small lantern in the Elderwood, after dark', clue: 'A small lantern moves in the Forest after dark, once some mist has lifted.', about: 'A slender climber. A seed glows at the end of its tail.', tint: '#d58a4a',
   },
   shellop: {
     name: 'Shellop', habitat: 'coastal', level: 'ground', awake: [6, 21], gait: 'flop', speed: 15, able: 'dive', rain: 'love',
     foods: ['kelp', 'clam', 'berry'], egg: { warm: .42, level: 'ground', near: 'water' }, names: ['Pebble', 'Dollop', 'Moon', 'Bobbin', 'Pearl'],
-    arrive: { by: 'wild', hours: [6, 21] }, clue: 'By day, round prints cross the Coastal sand.', about: 'A round pup with a spiral shell to hide in.', tint: '#a9b8cc',
+    arrive: { by: 'wild', hours: [6, 21] }, seek: 'Look for round prints in Pearl Cove, by day', clue: 'By day, round prints cross the Coastal sand.', about: 'A round pup with a spiral shell to hide in.', tint: '#a9b8cc',
   },
   skerrit: {
     name: 'Skerrit', habitat: 'coastal', level: 'high', awake: [5.5, 20], gait: 'glide', speed: 22, able: 'glide', rain: 'hide',
     foods: ['clam', 'fig', 'kelp'], egg: { warm: .5, level: 'high', near: null }, names: ['Pip', 'Gust', 'Biscuit', 'Skye', 'Tern'],
-    arrive: { by: 'egg' }, clue: 'An egg waits in the Coastal mist that goes out at dusk.', about: 'Half seabird, half cat, wholly sure of itself.', tint: '#e9a65c',
+    arrive: { by: 'egg' }, seek: 'An egg waits in the Pearl Cove mist that thins at dusk', clue: 'An egg waits in the Coastal mist that goes out at dusk.', about: 'Half seabird, half cat, wholly sure of itself.', tint: '#e9a65c',
   },
   frostram: {
     name: 'Frostram', habitat: 'alpine', level: 'high', awake: [6, 20], gait: 'leap', speed: 24, able: 'ram', rain: 'love',
     foods: ['frostmoss', 'pinenut', 'nutcap'], egg: { warm: .28, level: 'high', near: null }, names: ['Flint', 'Juniper', 'Nim', 'Burr', 'Snow'],
-    arrive: { by: 'egg' }, clue: 'An egg lies in the first Alpine mist.', about: 'A woolly kid with horns of clear ice.', tint: '#cfe2f2',
+    arrive: { by: 'egg' }, seek: 'An egg waits in the first mist of Starfall Heights', clue: 'An egg lies in the first Alpine mist.', about: 'A woolly kid with horns of clear ice.', tint: '#cfe2f2',
   },
   glimmole: {
     name: 'Glimmole', habitat: 'alpine', level: 'deep', awake: [18, 7], gait: 'burrow', speed: 17, able: 'tunnel', rain: 'hide',
     foods: ['glowcap', 'frostmoss', 'emberseed'], egg: { warm: .45, level: 'deep', near: null }, names: ['Opal', 'Thimble', 'Dot', 'Velvet', 'Umber'],
-    arrive: { by: 'wild', hours: [18, 7], wakes: ['night', 3] }, clue: 'Wake three night flowers in the Alpine dark and wait.', about: 'A velvet mole. Its star of a nose lights the way.', tint: '#7d6bb0',
+    arrive: { by: 'wild', hours: [18, 7], wakes: ['night', 3] }, seek: 'Wake 3 night flowers in Starfall Heights and wait', clue: 'Wake three night flowers in the Alpine dark and wait.', about: 'A velvet mole. Its star of a nose lights the way.', tint: '#7d6bb0',
   },
   emberlope: {
     name: 'Emberlope', habitat: 'mesa', level: 'ground', awake: [16.5, 8.5], gait: 'hop', speed: 36, able: 'warm', rain: 'hide',
     foods: ['emberseed', 'fig', 'berry'], egg: { warm: .72, level: 'ground', near: null }, names: ['Cinder', 'Saffron', 'Dash', 'Rusk', 'Marigold'],
-    arrive: { by: 'wild', hours: [16.5, 8.5] }, clue: 'It crosses the Mesa from dusk until early morning.', about: 'A long-eared hare. Its small antlers never cool.', tint: '#d9763f',
+    arrive: { by: 'wild', hours: [16.5, 8.5] }, seek: 'Look for long ears in Emberstone Canyon, at dusk', clue: 'It crosses the Mesa from dusk until early morning.', about: 'A long-eared hare. Its small antlers never cool.', tint: '#d9763f',
   },
   sailskink: {
     name: 'Sailskink', habitat: 'mesa', level: 'high', awake: [7, 19], gait: 'dash', speed: 30, able: 'flash', rain: 'hide',
     foods: ['fig', 'emberseed', 'clam'], egg: { warm: .78, level: 'high', near: null }, names: ['Sol', 'Paprika', 'Vane', 'Copper', 'Tansy'],
-    arrive: { by: 'egg', ruin: true }, clue: 'The Mesa ruin guards it. Wake the ruin.', about: 'It basks all morning and wears the sunset on its back.', tint: '#e0a04a',
+    arrive: { by: 'egg', ruin: true }, seek: 'Restore the Rain Totem. An egg lies there.', clue: 'The Mesa ruin guards it. Wake the ruin.', about: 'It basks all morning and wears the sunset on its back.', tint: '#e0a04a',
   },
 };
 

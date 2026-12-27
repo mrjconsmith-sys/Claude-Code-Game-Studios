@@ -63,6 +63,7 @@
     for (const id in World.ready) for (const e of World.ready[id].events || []) if (!s.land[e.id] && met(World.ready[id], rule(World.ready[id], e).need)) s.land[e.id] = 1;
     if (see && see.part.fade >= 1 && see.h === h && Critters.goSee(h, see.e.x, see.e.y)) see = null;
     if (now || s.played < C().firstMinutes * 60 || G.now() - s.landAt < C().gapMinutes * 60000) return;
+    if (G.clock - Finds.toldAt() < C().calmSeconds) return; // let the weather finish its sentence
     if (still < C().calmSeconds || G.held || G.next || UI.busy() || !G.$('journal').hidden || h.fadeIn < 1) return;
     if (h.after && s.ruin[h.id] && !s.changed[h.id] && !World.mistAt(h, h.after.x, h.after.y)) return; // the ruin's own gift comes first
     const e = (h.events || []).find(e => s.land[e.id] === 1 && timely(h, rule(h, e)) && !World.mistAt(h, e.x, e.y));
@@ -72,6 +73,7 @@
     const r = rule(h, e);
     now = { h, e, kind: C().lasts[e.moment] ? e.moment : r.moment || 'sprout', t: -C().lead, landed: false };
     see = null;
+    G.hush();
     UI.say(r.cue, C().lead * 1000 + 1500);
     Sound.chime(0, 0.6);
     G.look(e.x, e.y);
@@ -98,6 +100,7 @@
       long = C().lasts[n.kind],
       before = n.t;
     n.t += dt;
+    G.hush();
     if (n.kind === 'whale') for (const [at, tone] of [[1, 0], [2.4, 3], [4.2, 1], [6, 4]]) if (before < at && n.t >= at) Sound.chime(tone, 0.8);
     if (!n.landed && n.t >= long * C().lands[n.kind]) land();
     if (n.t >= long) {

@@ -24,6 +24,7 @@
       G.burst(p.x, p.y - 14, p.c, 40, { w: 60, h: 20, v: 2, up: 1.8, glow: true });
       [0, 2, 4, 5].forEach((n, i) => setTimeout(() => Sound.chime(n), i * 150));
       UI.say(`${p.name}. ${p.says}`, 6000);
+      G.hush();
       Save.keep();
     }
   }

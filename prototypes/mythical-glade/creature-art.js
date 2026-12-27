@@ -326,3 +326,24 @@ const markOf = (id, hab) => id === 'totem' ? MARKS.totem[hab] : MARKS[id];
 window.markPaint = (id, hab) => { const k = 'mark' + id + (hab || ''); if (kept[k]) return kept[k]; const draw = markOf(id, hab); if (!draw) return null; const S = new Rig({ w: 32, h: 26, foot: 24 }); draw(S); S.finish(); S.p.item = 'mark:' + id + ':' + (hab || ''); return kept[k] = S.p; };
 window.drawMark = (S, id, hab) => markOf(id, hab)(S);
 }
+
+// ---- the rustling leaves: a pile as big as the soil mound, with someone under it. leafHeap(c, X, Y, t): X, Y is the ground under its middle ----
+{
+  const LEAF = [ramp('6a2418 a83c20 dc6428 f49a40 ffd07a'), ramp('74401a b46c1e e8a42c fccf54 fff0a4'), ramp('24482c 3c7a3c 68a848 a4d068 dcf09c'), ramp('5a2030 943044 cc5450 ee8a70 ffc4a0')];
+  // one leaf with its rib and stalk: a is the way it points
+  const leaf = (S, x, y, a, L, r, v = 0) => { const c = Math.cos(a), s = Math.sin(a); S.ball(x, y, L, L * .5, r, { rot: a, v: v + .06 }); S.limb([[x - c * L * 1.3, y - s * L * 1.3], [x + c * L * .7, y + s * L * .7]], .45, .35, r, { v: -.3, line: 0 }); };
+  const pile = S => { for (let i = 0; i < 52; i++) { const k = i / 52, side = (hash(i, 3) * 2 - 1) * (1 - k * .35), up = 19 * (1 - side * side); leaf(S, side * 18, -3 - up * clamp(k * 1.15 - .2 * hash(i, 5)), side * .8 + (hash(i, 7) - .5) * 1.8, 3.6 + hash(i, 9) * 1.4, LEAF[(hash(i, 11) * 4) | 0], k * .22 - .08); } };
+  let look = null, pics = null;
+  const make = () => { look = Style.now; pics = [smallPaint(50, 36, 32, pile), ...LEAF.map((r, i) => smallPaint(16, 12, 8, S => leaf(S, 0, -2, [-.5, .4, -.2, .7][i], 5, r, .08)))].map(p => Style.picture(p, 'sprite')); };
+  window.leafHeap = (c, X, Y, t) => {
+    if (look !== Style.now) make();
+    const soft = Style.now.smooth, k = t % 2.6, on = k < 1.3 ? Math.sin(k / 1.3 * 3.14) : 0, sx = Math.sin(t * 26) * on, round = soft ? v => v : Math.round, w = Style.w(pics[0]), h = Style.h(pics[0]);
+    const swell = soft ? 1 + .1 * on + .02 * Math.sin(t * 2) : 1; // it breathes, and swells when it stirs
+    c.save(); c.translate(X + round(sx * 1.4), Y + 1 - (soft ? 0 : round(on * 1.4))); if (soft) c.transform(1, 0, sx * -.05, swell, 0, 0); c.drawImage(pics[0], -w / 2, -32, w, h); c.restore();
+    for (let i = 0; i < 6; i++) { // leaves thrown up each time, and two that never lie quite still
+      const u = i < 4 ? k / 1.5 - i * .07 : 0, p = pics[1 + i % 4], a = (hash(i, 21) - .5) * 2, x = i < 4 ? a * (8 + 22 * u) : (i === 4 ? -12 : 13) + Math.sin(t * 3 + i) * 1.5, y = i < 4 ? -17 - Math.sin(clamp(u) * 3.14) * (13 + hash(i, 23) * 9) + clamp(u) * 9 : -13 + Math.sin(t * 5 + i * 2) * 1.2;
+      if (i < 4 && (u <= 0 || u >= 1)) continue; const pw = Style.w(p), ph = Style.h(p);
+      c.save(); c.translate(X + round(x), Y + round(y)); if (soft) c.rotate(i < 4 ? u * 5 * a : Math.sin(t * 4 + i) * .25); c.drawImage(p, -pw / 2, -ph / 2, pw, ph); c.restore();
+    }
+  };
+}

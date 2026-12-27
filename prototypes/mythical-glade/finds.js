@@ -266,26 +266,47 @@
     if (l.by === 'help') {
       const b = Critters.helper(h, l.able),
         q = World.nearest(h, clamp(b.x, r.x0, r.x1), clamp(b.y, r.y0, r.y1));
-      if (!q || !Critters.errand(b, h, q.x, q.y, () => open(h, r))) say(`${b.d.name} can not find a way there. Carry it closer.`);
-      else say(`${b.d.name} is on its way.`);
+      if (!q || !Critters.errand(b, h, q.x, q.y, () => open(h, r, b))) say(`${b.d.name} can not find a way there. Carry it closer.`);
+      else {
+        G.follow = b; // the view stays with it until it stops
+        say(`${b.d.name} is on its way.`);
+      }
       return;
     }
     open(h, r);
   }
-  function open(h, r) {
+  // The best thing to tap in a mist that has just gone: { x, y, find }.
+  function treat(h, r) {
+    if (r.ruin) return { x: h.ruin.x, y: h.ruin.y - 40, ruin: true };
+    const rank = ['egg', 'relic', 'note', 'seed', 'burrow'],
+      here = q => World.inside(r, q.x, q.y) && !World.mistAt(h, q.x, q.y - 4),
+      f = h.finds.filter(f => f.r === r && rank.includes(f.kind)).sort((a, b) => rank.indexOf(a.kind) - rank.indexOf(b.kind))[0],
+      q = f || (h.clues || []).find(c => here(c) && !(S().clues[h.id] || {})[c.id]) || ((S().forage[h.id] || {}).list || []).find(here);
+    return q ? { x: q.x, y: q.y - 8, find: q } : null;
+  }
+  let reveal = null; // { h, r, b, still }: the view still has to go to what this mist hid; b: the friend who opened it
+  function showTreat(h) {
+    if (!reveal || reveal.h !== h) return void (reveal = null);
+    const { r, b, still } = reveal;
+    if (r.gone < CONFIG.reveal.at) return;
+    reveal = null;
+    const t = treat(h, r);
+    if (!t) return say(`${r.name}. The mist is gone.`, 4600);
+    if (!still && !G.held && !G.next && !UI.busy()) {
+      G.follow = null;
+      G.look(t.x, t.y);
+      if (b && t.find && Math.hypot(b.x - t.x, b.y - t.y) > CONFIG.reveal.near) Critters.goSee(h, t.x, t.y, b); // it comes along, instead of wandering off
+    }
+    say(t.ruin ? `${r.name}. You found ${h.ruin.name.replace('The', 'the')}. Tap it to look closer.` : `${r.name}. Something is here. Tap it.`, 4600);
+  }
+  function open(h, r, b = null) {
     (S().open[h.id] = S().open[h.id] || {})[r.id] = 1;
     if (r.ruin) S().mist[h.id] = 1;
     r.gone = Math.max(r.gone, 0.01);
     [0, 2, 3].forEach((n, i) => setTimeout(() => chime(n), i * 160));
     UI.hud();
     Save.keep();
-    setTimeout(() => {
-      if (G.cur === h)
-        say(
-          r.ruin ? `${r.name}. You found ${h.ruin.name.replace('The', 'the')}. Tap it to look closer.` : `${r.name}. Look around, something is here.`,
-          4600,
-        );
-    }, 2400);
+    reveal = { h, r, b };
   }
   // How near a friend must be set down. Where the open land ends further off, the nearest standing place counts.
   function leadReach(h, r) {
@@ -328,7 +349,7 @@
         const q = World.nearest(h, b.x, b.y);
         Critters.bubble(b, 'light', 4);
         say(`${b.d.name} knows the way. The mist follows it.`);
-        if (q) open(h, r);
+        if (q) open(h, r, b);
         return;
       }
   }
@@ -494,6 +515,7 @@
   // ---- rain, falling stars, a sudden bloom ----
   let forced = null;
   const told = {};
+  let toldAt = -99; // when the weather was last talked about
   function event(id) {
     if (forced) return forced;
     if (!S().beasts.length) return null; // the first egg has the stage to itself
@@ -508,9 +530,10 @@
   function events(h) {
     const e = event(h.id),
       key = h.id;
-    if (e === told[key]) return;
+    if (e === told[key] || G.isQuiet()) return;
     const was = told[key];
     told[key] = e;
+    if (e) toldAt = G.clock;
     if (e === 'rain')
       say(h.snow ? 'Snow comes down thick. Watch who dances and who hides.' : 'Rain is coming in. Watch who dances and who hides.', 4600);
     if (e === 'stars') {
@@ -525,6 +548,7 @@
   let clock = 0;
   function update(h, dt) {
     for (const r of h.regions) if (r.gone > 0 && r.gone < 1) r.gone = Math.min(1, r.gone + dt * 0.27);
+    showTreat(h);
     World.fade(h, dt);
     for (const f of h.drops || []) f.fall *= 0.8;
     LandEvents.update(h, dt);
@@ -547,16 +571,7 @@
       small = (id, up = 0) => c.drawImage(Sprites.item(id), X - 8, Math.round(Y - 15 - up));
     if (f.food) return small(f.food, f.fall || 0);
     if (f.does) return spr(Sprites.mark('totem', f.id));
-    if (f.kind === 'heap') {
-      const k = Math.sin(t * 24) * (t % 3 < 0.8 ? 1 : 0);
-      for (let i = 0; i < 46; i++) {
-        const a = hash(i, 5),
-          y = hash(i, 6) * hash(i, 7);
-        c.fillStyle = ['#a5c75e', '#f2c762', '#d99a48', '#6fa852', '#c96a48'][i % 5];
-        c.fillRect((X - 13 + a * 26 + k * ((i % 3) - 1)) | 0, (Y - y * (13 - Math.abs(a - 0.5) * 14) - 1) | 0, 3, 2);
-      }
-      return;
-    }
+    if (f.kind === 'heap') return leafHeap(c, X, Y, t);
     if (f.kind === 'egg') return spr(Sprites.egg(f.what));
     if (f.kind === 'burrow') return spr(Sprites.mark('burrow'));
     if (f.kind === 'secret') return spr(Sprites.mark(f.able));
@@ -577,7 +592,7 @@
     const t = G.clock + f.x,
       X = Math.round(f.x) + gx,
       Y = Math.round(f.y) + oy;
-    if (f.kind === 'burrow' || f.food) return;
+    if (f.kind === 'burrow' || f.food || (f.kind === 'secret' && !Critters.helper(G.cur, f.able))) return; // no sparkle on what nobody here can reach yet
     const col = f.does ? STORY[f.id].totem.c : f.kind === 'egg' ? '#ffc27a' : '#ffe9a8';
     c.globalCompositeOperation = 'lighter';
     halo(c, X, Y - 9, f.does ? 30 : 20, col, 0.3 + 0.14 * Math.sin(t * 2));
@@ -634,8 +649,12 @@
     flowerRest,
     event,
     update,
+    toldAt: () => toldAt,
     draw,
     glow,
+    quietReveal: () => {
+      if (reveal) reveal.still = true;
+    },
     force: e => {
       forced = e;
     },

@@ -177,6 +177,7 @@
     G.vel = G.velY = 0;
     G.goalX = G.goalY = null;
     G.follow = null;
+    Finds.quietReveal(); // your finger decides where to look
     try {
       cv.setPointerCapture(e.pointerId);
     } catch (x) {}

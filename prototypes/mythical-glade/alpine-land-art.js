@@ -113,7 +113,7 @@ LAND.alpine = () => {
   ];
   // a sleeping tree by the frozen pool: bare until the Aurora Stone warms the ground
   const bare = (q, c, b, r) => { q.trunk(c, b, 34, 4.5, 2.5, r, { bend: 3 }); for (const [a, L] of [[-2.5, 26], [-2.05, 30], [-1.55, 34], [-1.1, 30], [-.65, 26]]) { const X = c + 2 + Math.cos(a) * L, Y = b - 26 + Math.sin(a) * L; q.limb(c + 2, b - 26, X, Y, 1.8, .7, r, 3); q.limb((c + X) / 2, b - 26 + Math.sin(a) * L * .5, X + Math.cos(a) * 3 - 6, Y + 6, 1, .5, r); } };
-  things.push(thing(256, 408, 84, 72, (q, c, b) => { bare(q, c, b, RAMP.slate); for (let i = 0; i < 80; i++) { const x = rr(c - 32, c + 36), y = rr(b - 66, b - 26); if (q.has(x, y) && !q.has(x, y - 1)) q.put(x, y, N, 1); } }, { tap: 'snow' }));
+  things.push(thing(284, 408, 84, 72, (q, c, b) => { bare(q, c, b, RAMP.slate); for (let i = 0; i < 80; i++) { const x = rr(c - 32, c + 36), y = rr(b - 66, b - 26); if (q.has(x, y) && !q.has(x, y - 1)) q.put(x, y, N, 1); } }, { tap: 'snow' }));
   const moss = ramp('2f5a4a 4a7f52 72a55c a6c86e dcea9c'), warmth = (x, y) => 1.62 - Math.hypot((x - 318) / 84, (y - 415) / 25) + (fbm(x / 13, y / 7) - .5) * .7;
   const after = {
     id: 'thaw-spring', name: 'The Waking Spring', says: 'The ice sighs and melts. Warm water rises and the banks turn green.', x: 318, y: 404,
@@ -128,7 +128,7 @@ LAND.alpine = () => {
       for (let i = 0; i < 110; i++) { const x = rr(196, 440), y = rr(384, 464); if (warmth(x, y) > .2 && Math.hypot((x - 318) / 92, (y - 416) / 24) > 1) q.flower(x, y, rr(4, 7), pick([[255, 190, 200], [255, 226, 130], [190, 170, 250]])); }
       return q;
     } },
-    things: [thing(256, 408.5, 96, 86, (q, c, b) => { const bl = ramp('b0607c d98a9c f4b4bc ffdcd8 fff6ee'); bare(q, c, b, RAMP.bark); for (const [x, y, a, e] of [[-20, -44, 16, 10], [22, -46, 16, 10], [0, -58, 20, 12], [-6, -44, 13, 8], [12, -40, 11, 7]]) q.foliage(c + x + 2, b + y, a, e, bl, { clump: 5 }); }, { sway: 1, tap: 'leaves', leaf: '#ffc8d0', glow: shine((a, g) => a > 250 && g > 215), halo: [0, -46, 40, '#ffc0d0'] }),
+    things: [thing(284, 408.5, 96, 86, (q, c, b) => { const bl = ramp('b0607c d98a9c f4b4bc ffdcd8 fff6ee'); bare(q, c, b, RAMP.bark); for (const [x, y, a, e] of [[-20, -44, 16, 10], [22, -46, 16, 10], [0, -58, 20, 12], [-6, -44, 13, 8], [12, -40, 11, 7]]) q.foliage(c + x + 2, b + y, a, e, bl, { clump: 5 }); }, { sway: 1, tap: 'leaves', leaf: '#ffc8d0', glow: shine((a, g) => a > 250 && g > 215), halo: [0, -46, 40, '#ffc0d0'] }),
       waterfall(384, 284, 404, 6, 10, { ramp: '57d0c0 a8f0dc d8fff0 ffffff', z: -78 }), steam(300, 412, 60, 60, { z: 426 }), steam(350, 414, 40, 46, { z: 428 }), twinkle(318, 415, 78, 16, { n: 24, z: -2900 }), lamp(318, 412, 86, '#8ff0e0'),
       T.bush(404, 404, moss, .8), T.fern(228, 428, 13), T.fern(396, 446, 14), T.tuft(276, 446, 10, moss)],
     spots: [['snowcup', 212, 420], ['frostlily', 420, 420], ['snowcup', 340, 450], ['frostlily', 292, 454]],
@@ -190,7 +190,7 @@ LAND.alpine = () => {
       clue('lens', 189, -212, 22, 22, S => { S.limb([[2.6, -7], [8, -1.4]], 1.6, 1.6, KEEP.wood, { v: .1 }); S.ball(-2, -11, 6.6, 6.6, KEEP.brass, { v: .06 }); S.ball(-2, -11, 4.6, 4.6, KEEP.blue, { v: .3, line: 0 }); S.limb([[-4.6, -11.4], [-2.4, -13.8]], .7, .7, KEEP.cream, { v: .5, line: 0 }); }),
       clue('thermos', 600, 468, 18, 24, S => { S.limb([[0, -3], [0, -12]], 4, 4, KEEP.can, { tex: t => t > .35 && t < .6 ? [KEEP.cream, .1] : null }); S.limb([[0, -16], [0, -18]], 3, 2.8, KEEP.iron, { v: .16 }); S.limb([[4, -12], [6.6, -9], [4, -5]], .8, .8, KEEP.iron); }),
     ],
-    door: { x: 320, y: 225, w: 40, h: 40 },
+    door: { x: 300, y: 185, w: 40, h: 40 },
     secret: paintedLate({ removes: ['keeper-door'], id: 'keeper-lookout', name: 'The Keeper\'s Lookout', says: 'The ice lets go of the window. Inside, a telescope still points at the brightest star.', x: 322, y: 204,
       overlay: { x: 260, y: 164, w: 136, h: 78, z: -3000, paint: () => {
         const q = new Paint(136, 78, 260, 164), wall = ramp('1c1c54 2c3280 4a58b0 7c8cd4 b8c2f0 eef0ff'); reseed(6303);
@@ -206,7 +206,7 @@ LAND.alpine = () => {
   };
   HABITATS.alpine.mystery = mystery;
   return { after, events, mystery, ground: p, things, deep, nodes: n, links, spots: [
-    ['snowcup', 112, 430], ['frostlily', 164, 440], ['snowcup', 250, 448], ['frostlily', 98, 478], ['snowcup', 340, 452], ['frostlily', 376, 484], ['snowcup', ...pt(S4, 50, .8)], ['frostlily', ...pt(S3, 80, .85)], ['snowcup', ...pt(I3, 300, .7)], ['frostlily', ...pt(I2, 236, .7)], ['snowcup', ...pt(S3, 10, .8)], ['snowcup', 218, 452], ['frostlily', ...pt(S4, 124, .8)],
+    ['snowcup', 112, 430], ['frostlily', 164, 440], ['snowcup', 250, 448], ['frostlily', 98, 478], ['snowcup', 340, 452], ['frostlily', 376, 484], ['snowcup', ...pt(S4, 50, .15)], ['frostlily', ...pt(S3, 80, .15)], ['snowcup', ...pt(I3, 300, .7)], ['frostlily', ...pt(I2, 236, .7)], ['snowcup', ...pt(S3, 10, .8)], ['snowcup', 218, 452], ['frostlily', ...pt(S4, 124, .15)],
     ['frostlily', ...pt(S2, 62, .8)], ['snowcup', ...pt(S1, 70, .8)], ['frostlily', ...pt(S1, 256, .7)], ['snowcup', ...pt(I1, 330, .7)], ['frostlily', 190, -232], ['frostlily', ...pt(G, 530, .85)], ['snowcup', ...pt(P1, 610, .95)], ['frostlily', ...pt(P2, 580, .9)], ['snowcup', ...pt(P3, 510, .95)], ['snowcup', 510, 456], ['frostlily', 670, 460],
     ['frostlily', 90, 670, 670, 1], ['frostlily', 180, 786, 786, 1], ['frostlily', 560, 594, 594, 1], ['frostlily', 550, 768, 768, 1], ['frostlily', 640, 792, 792, 1]],
     regions: [{ id: 'field', name: 'Snowbell Field', x0: 0, y0: 120, x1: 400, y1: 508 }, { id: 'springs', name: 'The Warm Springs', x0: 400, y0: 160, x1: 720, y1: 508 }, { id: 'glacier', name: 'The Sleeping Glacier', x0: 280, y0: -350, x1: 720, y1: 160 }, { id: 'horn', name: 'The Star Horn', x0: 0, y0: -350, x1: 280, y1: 120 }, { id: 'geode', name: 'The Star Geode', x0: 0, y0: 508, x1: 720, y1: 840 }] };

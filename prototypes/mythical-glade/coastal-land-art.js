@@ -79,7 +79,7 @@ LAND.coastal = () => {
     palm(...pt(H4, 262, .15), 72, -14), S2.bush(...pt(H4, 396, .1), P), S2.crystals(...pt(H4, 468, .2), PINK, TEAL, '#ff9fb0'), palm(...pt(H4, 640, .1), 66, 14), S2.tuft(...pt(H4, 560, .2), 12, P), S2.bush(...pt(H4, 712, .15), RAMP.bloom, .8),
     S2.crystals(...pt(H5, 300, .15), TEAL, PINK, '#74f0d8'), coral(...pt(H5, 556, .2), PINK, '#ff9fb0'), palm(...pt(H5, 690, .1), 68, -14), coral(...pt(H5, 396, .2), AMBER, '#ff9a5a'), S2.tuft(...pt(H5, 640, .2), 10, P),
     coral(396, 384, RAMP.violet, '#c4a0ff'), S2.crystals(524, 384, TEAL, RAMP.violet, '#74f0d8'),
-    palm(30, 440, 112, 26), palm(262, 408, 96, 18), palm(706, 420, 104, -28), palm(572, 446, 90, 16), S2.rock(206, 398, 36, 24, C, P), S2.rock(520, 418, 34, 22, C, P), S2.tuft(60, 450, 17, P), S2.tuft(236, 424, 14, P), S2.tuft(300, 476, 18, P), S2.tuft(470, 440, 15, P), S2.crystals(110, 436, PINK, TEAL, '#ff9fb0'), S2.crystals(420, 442, TEAL, PINK, '#74f0d8'), S2.tuft(664, 376, 15, P), S2.tuft(700, 350, 13, P),
+    palm(30, 440, 112, 26), palm(224, 414, 92, -22), palm(706, 420, 104, -28), palm(572, 446, 90, 16), S2.rock(206, 398, 36, 24, C, P), S2.rock(520, 418, 34, 22, C, P), S2.tuft(60, 450, 17, P), S2.tuft(236, 424, 14, P), S2.tuft(300, 476, 18, P), S2.tuft(470, 440, 15, P), S2.crystals(110, 436, PINK, TEAL, '#ff9fb0'), S2.crystals(420, 442, TEAL, PINK, '#74f0d8'), S2.tuft(664, 376, 15, P), S2.tuft(700, 350, 13, P),
     thing(216, 474, 60, 40, (q, c, b) => { for (let y = 0; y < 32; y++) for (let x = -26; x <= 26; x++) { const a = Math.atan2(-y, x), d = Math.hypot(x, y); const e = 27 + Math.sin(a * 14) * 1.6; if (d > e || y < 1) continue; q.put(c + x, b - y, RAMP.shell, .35 + d / 42 - x / 110 + Math.cos(a * 14) * .17, .3); } }, { tap: 'crystal', glow: shine((r, g) => g > 225), halo: [0, -12, 24, '#ffc8c0'] }),
     waterfall(322, 28, 186, 11, 16, { ramp: '35b0b4 7fe0cc d8fff0 ffffff' }), waterfall(330, 206, 270, 8, 12, { ramp: '35b0b4 7fe0cc d8fff0 ffffff', z: -100 }), waterfall(330, 298, 368, 7, 11, { ramp: '35b0b4 7fe0cc d8fff0 ffffff', z: -90 }),
     twinkle(372, 14, 72, 13, { n: 22 }), twinkle(322, 190, 36, 10), ...pl.map(q => twinkle(...q)), twinkle(458, 380, 44, 7), lamp(548, 122, 40, '#ffb765', { z: 0 }), lamp(458, 360, 60, '#6ff2d8'), lamp(636, -34, 26, '#ffc873', { z: 0 })];
@@ -113,11 +113,11 @@ LAND.coastal = () => {
     g1: [184, 430], g2: [84, 430], g3: [262, 440], g4: [220, 490], g5: [440, 462], g6: [600, 470], hole: [206, 510], u1: pt(dune, 660), u2: [470, 396],
     m1: pt(H5, 270), m2: pt(H5, 390, .85), m3: pt(H5, 500), m4: pt(H5, 660), k1: pt(H4, 236), k2: pt(H4, 390), k3: pt(H4, 520), k4: pt(H4, 690),
     a1: pt(H3, 60), a2: pt(H3, 150), a3: pt(H3, 270), a4: pt(H3, 460, .7), a5: pt(H3, 660), s1: [540, 88], s2: [560, 128], c1: pt(H2, 560), c2: pt(H2, 690), c3: [640, -24], e1: pt(H1, 590), e2: pt(H1, 690),
-    d1: [330, 626], d2: [440, 592], d3: [660, 626], d4: [600, 728], d5: [250, 780], d6: [440, 786], d7: [60, 684], d8: [30, 598],
+    d1: [330, 626], d2: [440, 592], d3: [660, 626], d4: [600, 728], d5: [250, 780], d6: [440, 786], d7: [60, 684], d8: [30, 598], door: [296, 371],
   };
   const Q = (a, b, pts, kind) => [a, b, kind, { pts }];
   const links = [
-    Q('g1', 'g2', [[150, 424], [110, 424]]), Q('g1', 'g3', [[220, 436]]), Q('g1', 'g4', [[196, 460]]), Q('g4', 'hole', []), Q('g4', 'g5', [[280, 486], [350, 478], [400, 470]]), Q('g3', 'u2', [[310, 414], [380, 410], [430, 402]]), Q('u2', 'g5', [[466, 430]]), Q('g5', 'g6', [[500, 470], [550, 474]]), Q('g6', 'u1', [[590, 430], [604, 396], [630, 356]]),
+    Q('g3', 'door', [[276, 408], [290, 388]]), Q('g1', 'g2', [[150, 424], [110, 424]]), Q('g1', 'g3', [[220, 436]]), Q('g1', 'g4', [[196, 460]]), Q('g4', 'hole', []), Q('g4', 'g5', [[280, 486], [350, 478], [400, 470]]), Q('g3', 'u2', [[310, 414], [380, 410], [430, 402]]), Q('u2', 'g5', [[466, 430]]), Q('g5', 'g6', [[500, 470], [550, 474]]), Q('g6', 'u1', [[590, 430], [604, 396], [630, 356]]),
     Q('g3', 'm1', [[244, 400], [226, 372], [240, 336]]), Q('m1', 'm2', along(H5, 270, 390, .85)), Q('m2', 'm3', along(H5, 390, 500, .8)), Q('m3', 'm4', along(H5, 500, 660, .8)), Q('m4', 'u1', [[690, 290], [712, 310], [690, 320]]),
     Q('m1', 'k1', [[256, 296], [290, 248], [312, 214], [270, 192]]), Q('k1', 'k2', along(H4, 236, 390, .85)), Q('k2', 'k3', along(H4, 390, 520)), Q('k3', 'k4', along(H4, 520, 690)), Q('k1', 'a2', [...t3.slice(1, -1)]), Q('m3', 'k3', [[bx, by], [bx, by - 60], [bx, 170]], 'lift'),
     Q('a1', 'a2', along(H3, 60, 150)), Q('a2', 'a3', along(H3, 150, 270)), Q('a3', 'a4', along(H3, 270, 460, .85)), Q('a4', 'a5', along(H3, 460, 660, .8)), Q('k4', 'a5', t4.slice(1, -1).reverse()), Q('a5', 's1', [[640, 56], [620, 74], [580, 84]]), Q('s1', 's2', [[504, 92], [494, 116], [520, 130]]),
@@ -204,9 +204,10 @@ LAND.coastal = () => {
       spots: [['tidestar', 116, 700, 700, 1]],
       nodes: { cs1: [96, 697] }, links: [Q('d7', 'cs1', [[76, 698]])] },
   ].map(paintedLate);
+  doorstep(p, [[296, 371], [290, 388], [276, 408], [265, 432]], S, RAMP.stone, { r: 8 });
   // ---- the old keeper's sea cave: a carved stone rolled across its mouth (see h.mystery) ----
   things.push(prop(296, 364, 54, 50, S => {
-    S.ball(0, -20, 24, 21, KEEP.iron, { v: -.4 }); S.ball(1, -20, 20, 19, ramp('6a5870 947e88 bfa89c e0cbb0 f6e6c8 fff8e4'), { v: .02, tex: (u, w) => { const d = Math.hypot(u, w), t = (d * 2.6 - Math.atan2(w, u) / 6.283 + 4) % 1; return [null, d < .86 && t < .2 ? -.42 : 0]; } });
+    S.ball(0, -20, 24, 21, KEEP.iron, { v: -.2 }); S.ball(1, -20, 20, 19, ramp('6a5870 947e88 bfa89c e0cbb0 f6e6c8 fff8e4'), { v: .02, tex: (u, w) => { const d = Math.hypot(u, w), t = (d * 2.6 - Math.atan2(w, u) / 6.283 + 4) % 1; return [null, d < .86 && t < .2 ? -.42 : 0]; } });
     S.limb([[-21, -22], [-8, -15], [8, -15], [21, -22]], 1.7, 1.7, KEEP.cloth, { tex: t => [Math.floor(t * 16) % 2 ? KEEP.cream : null, 0] }); S.ball(0, -13, 3.6, 3, KEEP.cloth, { v: .1 }); S.ball(-17, -2, 6, 3.4, RAMP.stone); S.ball(16, -2, 7, 4, RAMP.stone, { v: .06 });
   }, { id: 'keeper-door', z: -2000 }));
   const mystery = {
@@ -216,7 +217,7 @@ LAND.coastal = () => {
       clue('bellrope', 582, -163, 22, 24, S => { S.limb([[-7, -2], [-2, -1], [5, -2.4], [6, -7], [0, -9], [0, -14]], 1.5, 1.3, KEEP.cloth, { tex: t => [Math.floor(t * 12) % 2 ? KEEP.cream : null, 0] }); S.ball(0, -16, 3.6, 3.2, KEEP.brass, { v: .1 }); S.ball(0, -18.6, 1.4, 1.3, KEEP.brass); }),
       clue('chart', 508, 755, 26, 18, S => { S.ball(0, -6.4, 9, 5, KEEP.cream, { v: .08, line: 0 }); S.limb([[-9, -10], [-9, -3]], 1.8, 1.8, KEEP.cream, { v: -.12 }); S.limb([[9, -10], [9, -3]], 1.8, 1.8, KEEP.cream, { v: -.16 }); S.ball(-3, -7, 3, 2, KEEP.blue, { v: .1, line: 0 }); dots(S, [176, 52, 58], [1, -5], [3, -6], [5, -7.4], [5.6, -9, 2, 2]); }),
     ],
-    door: { x: 296, y: 361, w: 40, h: 38 },
+    door: { x: 276, y: 323, w: 40, h: 38 },
     secret: paintedLate({ removes: ['keeper-door'], id: 'keeper-cave', name: 'The Keeper\'s Harbour', says: 'The stone rolls away. A hammock, a tide pool, and a lantern that never went out.', x: 316, y: 340,
       overlay: { x: 256, y: 294, w: 130, h: 80, z: -3000, paint: () => {
         const q = new Paint(130, 80, 256, 294), wall = ramp('142a54 1f4a78 2f789a 56aeb4 9cdcc8 e6f8dc'); reseed(6202);
@@ -227,11 +228,11 @@ LAND.coastal = () => {
       } },
       paintThings: () => [prop(312, 352, 64, 34, S => { for (const s of [-1, 1]) S.limb([[s * 28, -27], [s * 19, -15]], .8, 1, KEEP.cream); S.limb([[-20, -15], [-10, -8], [0, -6], [10, -8], [20, -15]], 2.4, 2.4, KEEP.blue, { tex: t => [Math.floor(t * 14) % 2 ? KEEP.cream : null, 0] }); S.ball(-10, -12, 5, 2.8, KEEP.cloth, { rot: .4, v: .12 }); }),
         prop(340, 364, 18, 14, S => { S.ball(0, -4, 6, 4.4, RAMP.shell, { tex: u => [null, Math.abs((u * 3 + 9) % 1 - .5) < .14 ? -.24 : .06] }); }), wateringCan(286, 366), ...keeperLantern(366, 336, 8, 342), twinkle(357, 360, 13, 3, { n: 6 })],
-      nodes: { ks1: [306, 366] }, links: [Q('g3', 'ks1', [[276, 404], [292, 380]])] }),
+      nodes: { ks1: [306, 366] }, links: [Q('door', 'ks1', [])] }),
   };
   HABITATS.coastal.mystery = mystery;
   return { after, events, mystery, ground: p, things, deep, wetDeep: 1, water: true, nodes: n, links, spots: [
-    ['seapink', 128, 428], ['tidestar', 92, 470], ['seapink', 246, 456], ['tidestar', 188, 450], ['seapink', 52, 486], ['tidestar', 300, 440], ['seapink', ...pt(H5, 250, .7)], ['tidestar', ...pt(H4, 290, .92)], ['seapink', ...pt(H4, 220, .7)], ['tidestar', ...pt(H3, 120, .8)], ['seapink', ...pt(H3, 60, .85)], ['tidestar', ...pt(H3, 240, .7)], ['seapink', 330, 484],
+    ['seapink', 128, 428], ['tidestar', 92, 470], ['seapink', 288, 464], ['tidestar', 206, 420], ['seapink', 52, 486], ['tidestar', 300, 440], ['seapink', ...pt(H5, 250, .15)], ['tidestar', ...pt(H4, 290, .92)], ['seapink', ...pt(H4, 220, .15)], ['tidestar', ...pt(H3, 120, .8)], ['seapink', ...pt(H3, 60, .85)], ['tidestar', ...pt(H3, 240, .7)], ['seapink', 330, 484],
     ['seapink', ...pt(H4, 440, .8)], ['tidestar', ...pt(H4, 600, .8)], ['tidestar', ...pt(H5, 470, .85)], ['seapink', ...pt(H5, 640, .8)], ['tidestar', 500, 450], ['seapink', 540, 480], ['tidestar', ...pt(H3, 520, .8)], ['seapink', ...pt(H2, 510, .7)], ['tidestar', ...pt(H2, 650, .75)], ['seapink', ...pt(H1, 672, .85)], ['seapink', ...pt(dune, 700, .8)],
     ['tidestar', 90, 690, 690, 1], ['tidestar', 344, 632, 632, 1], ['tidestar', 640, 742, 742, 1], ['tidestar', 180, 792, 792, 1], ['tidestar', 420, 796, 796, 1]],
     regions: [{ id: 'cove', name: 'Pearl Beach', x0: 0, y0: 110, x1: 390, y1: 508 }, { id: 'tides', name: 'The Tide Terraces', x0: 390, y0: 150, x1: 720, y1: 508 }, { id: 'lagoon', name: 'The Sky Lagoon', x0: 0, y0: -350, x1: 460, y1: 110 }, { id: 'heron', name: 'Heron Head', x0: 460, y0: -350, x1: 720, y1: 150 }, { id: 'grotto', name: 'The Drowned Grotto', x0: 0, y0: 508, x1: 720, y1: 840 }] };

@@ -75,7 +75,7 @@ LAND.mesa = () => {
     hoodoo(620, -78, 50, 8), hoodoo(596, -66, 30, 6, 3.2), hoodoo(650, -82, 86, 10), hoodoo(676, -72, 40, 9, 3.4), hoodoo(702, -80, 66, 8), hoodoo(716, -64, 24, 7), T.tuft(640, -66, 9, GO), 
     T.mesa.crystals(...pt(RM, 330, .2), AMBER, RAMP.violet, '#ff9a5a'), T.bush(...pt(RM, 300, .1), CA, .7), T.tuft(...pt(LS, 284, .1), 8, GO), T.tuft(...pt(LS, 462, .1), 9, CA), T.mesa.crystals(...pt(LS, 408, .1), RAMP.violet, AMBER, '#c89aff'), T.bush(...pt(W2, 452, .1), RAMP.bloom, .7), T.tuft(...pt(LR, 250, .1), 10, CA),
     saguaro(...pt(W2, 536, .2), 56), T.bush(...pt(W2, 716, .5), CA, .8), T.mesa.crystals(...pt(W3, 528, .3), AMBER, RAMP.violet, '#ff9a5a'), saguaro(...pt(W3, 690, .1), 76), T.bush(...pt(W3, 610, .1), CA, .9), T.mesa.rock(...pt(W3, 566, .1), 30, 22, RR), T.tuft(...pt(W3, 650, .2), 11, GO),
-    saguaro(20, 432, 88), saguaro(210, 412, 60), saguaro(708, 424, 92), saguaro(520, 420, 66), saguaro(450, 416, 44), T.mesa.rock(120, 420, 44, 28, RR), T.mesa.rock(410, 422, 48, 32, RR), T.mesa.rock(46, 484, 46, 26, RR), T.mesa.rock(660, 484, 50, 28, RR), T.tuft(236, 444, 16, CA), T.tuft(364, 452, 17, CA), T.tuft(290, 472, 13, CA), T.bush(340, 416, CA, .8), T.bush(170, 420, RAMP.bloom, .8), T.mesa.crystals(76, 432, AMBER, RAMP.violet, '#ff9a5a'), T.mesa.crystals(400, 474, RAMP.violet, AMBER, '#c89aff'), T.mesa.crystals(548, 466, AMBER, RAMP.violet, '#ff9a5a'), hoodoo(338, 398, 34, 7), T.mesa.rock(208, 392, 26, 18, RR),
+    saguaro(20, 432, 88), saguaro(210, 412, 60), saguaro(708, 424, 92), saguaro(520, 420, 66), saguaro(450, 416, 44), T.mesa.rock(146, 408, 44, 28, RR), T.mesa.rock(410, 422, 48, 32, RR), T.mesa.rock(46, 484, 46, 26, RR), T.mesa.rock(660, 484, 50, 28, RR), T.tuft(236, 444, 16, CA), T.tuft(364, 452, 17, CA), T.tuft(290, 472, 13, CA), T.bush(340, 416, CA, .8), T.bush(170, 420, RAMP.bloom, .8), T.mesa.crystals(48, 424, AMBER, RAMP.violet, '#ff9a5a'), T.mesa.crystals(400, 474, RAMP.violet, AMBER, '#c89aff'), T.mesa.crystals(548, 466, AMBER, RAMP.violet, '#ff9a5a'), hoodoo(338, 398, 34, 7), T.mesa.rock(208, 392, 26, 18, RR),
     twinkle(96, 38, 58, 11, { n: 18 }), waterfall(250, 78, 239, 4, 6, { ramp: '1a8f94 3cc0ac 8fe8cc f0fff0', lean: 12, z: -300 }), lamp(98, 10, 40, '#ffb765', { z: 0 }), lamp(338, 26, 40, '#ffc06a', { z: 0 }), lamp(650, 120, 66, '#ff9d5c', { z: 0 }), lamp(66, 150, 34, '#ffb765'), lamp(268, 362, 30, '#ffb765')];
 
   // ---- the Buried Stepwell ----
@@ -111,10 +111,10 @@ LAND.mesa = () => {
     g1: [180, 436], g2: [96, 444], g3: [250, 408], g4: [224, 488], g5: [470, 456], g6: [610, 470], hole: [206, 510], k1: [268, 372], l1: pt(L5, 100), l2: pt(L5, 40), l3: pt(LR, 50), l4: pt(LR, 136), l5: [70, 162], r1: pt(LR, 230), r2: pt(LR, 330), r3: pt(LR, 410),
     o1: pt(OA, 200, .6), o2: pt(OA, 90, .85), o3: [90, 26], u1: pt(NL, 66), u2: pt(NL, 176), u3: pt(RM, 50), u4: pt(RM, 180), a1: na[Math.round(na.length * .5)], c0: pt(RM, 372, .6), c1: pt(LS, 280, .6), c2: pt(LS, 350, .5), c3: pt(LS, 440),
     w0: pt(W2, 446, .6), w1: pt(W1, 640, .7), w2: pt(W2, 552, .7), w3: pt(W2, 690, .6), w4: [640, 172], w5: pt(W3, 540), w6: pt(W3, 680, .7),
-    d1: [110, 584], d2: [60, 632], d3: [60, 686], d4: [120, 734], d5: [300, 730], d6: [500, 732], d7: [660, 732], d8: [690, 680], d9: [690, 622],
+    d1: [110, 584], d2: [60, 632], d3: [60, 686], d4: [120, 734], d5: [300, 730], d6: [500, 732], d7: [660, 732], d8: [690, 680], d9: [690, 622], door: [92, 398],
   };
   const links = [
-    Q('g1', 'g2', [[140, 440]]), Q('g1', 'g3', [[214, 424]]), Q('g1', 'g4', [[200, 464]]), Q('g4', 'hole', []), Q('g4', 'g5', [[290, 482], [360, 478], [420, 466]]), Q('g5', 'g6', [[540, 464]]),
+    Q('g2', 'door', [[96, 416]]), Q('g1', 'g2', [[140, 440]]), Q('g1', 'g3', [[214, 424]]), Q('g1', 'g4', [[200, 464]]), Q('g4', 'hole', []), Q('g4', 'g5', [[290, 482], [360, 478], [420, 466]]), Q('g5', 'g6', [[540, 464]]),
     Q('g1', 'l1', [[196, 404], [178, 372], [152, 340], [128, 318]]), Q('l1', 'l2', along(L5, 100, 40)), Q('g3', 'k1', [[256, 388]]),
     Q('g3', 'r3', [[300, 420], [380, 424], [428, 400]]), Q('g5', 'r3', [[456, 424], [436, 394]]), Q('r3', 'r2', along(LR, 410, 330)), Q('r2', 'r1', along(LR, 330, 230)), Q('r1', 'l4', along(LR, 230, 136)), Q('l4', 'l3', along(LR, 136, 50)), Q('l3', 'l5', [[62, 168]]), Q('l4', 'o1', [...z2.slice(0, -1)]),
     Q('o1', 'o2', along(OA, 200, 90, .85)), Q('o2', 'o3', [[34, 52], [30, 34], [56, 26]]), Q('o1', 'u2', [[196, 20], [190, -30]], 'climb'), Q('u1', 'u2', along(NL, 66, 176)), Q('u2', 'u4', [...z1.slice(0, -1), [240, -178], [212, -190]]), Q('u3', 'u4', along(RM, 50, 180, .6)),
@@ -187,6 +187,7 @@ LAND.mesa = () => {
       spots: [['emberpoppy', 664, 306]],
       nodes: { ff1: [590, 306] }, links: [Q('w5', 'ff1', [[556, 306]]), Q('ff1', 'w6', [[620, 306], [654, 302]])] },
   ].map(paintedLate);
+  doorstep(p, [[92, 399], [96, 414], [94, 434]], RAMP.dune, RR, { w: 14, r: 10 });
   // ---- the old keeper's kiln: an arch of brick, sealed with clay and a hand print (see h.mystery) ----
   things.push(prop(92, 393, 58, 52, S => {
     S.area(-25, -46, 25, -1, (x, y) => { const out = Math.hypot(x / 25, Math.min(0, y + 23) / 23), inn = Math.hypot(x / 17, Math.min(0, y + 21) / 16); if (out > 1) return null; if (inn > 1) { const row = Math.floor((y + 60) / 6); return [KEEP.cloth, (y + 60) % 6 < 1 || (x + 60 + (row % 2) * 5) % 10 < 1 ? .05 : .5 - x / 90 + (row % 3) * .06]; } return inn > .9 ? [KEEP.cloth, 0] : [KEEP.cream, .74 - x / 70 - (y + 21) / 90 + (noise(x / 5, y / 5) - .5) * .3]; });
@@ -199,7 +200,7 @@ LAND.mesa = () => {
       clue('tile', 240, 728, 22, 20, S => { S.limb([[-5, -4], [5, -4]], 3.4, 3.4, KEEP.blue); S.limb([[-5, -11], [5, -11]], 3.4, 3.4, KEEP.blue, { line: 0 }); S.limb([[-5, -7.5], [5, -7.5]], 3.4, 3.4, KEEP.blue, { line: 0 }); S.ball(0, -7.6, 4.8, 4.8, KEEP.cream, { v: .14, line: 0 }); S.ball(0, -7.6, 2.2, 2.2, KEEP.cloth, { line: 0 }); }),
       clue('sundial', 252, 62, 26, 24, S => { S.limb([[-5, -2], [5, -2]], 2, 2, RAMP.stone); S.ball(0, -9, 10, 6.4, RAMP.stone, { v: .12 }); S.ball(0, -9.6, 7.6, 4.6, KEEP.cream, { line: 0, v: .06 }); for (let i = 0; i < 8; i++) { const a = i * .785; S.spot(Math.cos(a) * 6 - .5, -10 + Math.sin(a) * 3.5, [90, 50, 60], 1.2, 1.2); } S.limb([[0, -9], [-4, -16], [-2.4, -8.6]], 1.1, 1.1, KEEP.brass, { v: .1 }); }),
     ],
-    door: { x: 92, y: 390, w: 46, h: 40 },
+    door: { x: 69, y: 350, w: 46, h: 40 },
     secret: paintedLate({ removes: ['keeper-door'], id: 'keeper-kiln', name: 'The Keeper\'s Pot Garden', says: 'The clay cracks and falls. Seedlings are still growing here, one in every painted pot.', x: 92, y: 364,
       overlay: { x: 32, y: 320, w: 122, h: 82, z: -3000, paint: () => {
         const q = new Paint(122, 82, 32, 320), wall = ramp('5a2038 8c3a40 c0603f e89a58 f8cc88 fff0c4'); reseed(6404);
@@ -211,11 +212,11 @@ LAND.mesa = () => {
         ...[[64, KEEP.blue, 0], [80, KEEP.cream, 1], [104, KEEP.cloth, 2], [120, KEEP.blue, 3]].map(([x, r, n]) => potted(x, 370, r, S => { S.limb([[0, -7], [n % 2 ? 1 : -1, -12 - n]], .8, .6, RAMP.leaf); if (n % 2) { S.ball(-3, -13 - n, 3, 1.6, RAMP.leaf, { rot: .5, v: .16 }); S.ball(4, -14 - n, 3, 1.6, RAMP.leaf, { rot: -.5, v: .2 }); } else S.ball(-1, -14 - n, 3.2, 3, n ? KEEP.brass : KEEP.cloth, { v: .16 }); })),
         prop(120, 393, 26, 26, S => { S.ball(0, -7, 7, 7.4, KEEP.cloth, { tex: (u, w) => w < -.84 || w > .9 ? 0 : Math.abs(w + .1) < .2 ? [Math.sin(u * 14) > 0 ? KEEP.cream : KEEP.blue, .1] : null }); S.ball(0, -13.4, 4.4, 1.6, KEEP.cloth, { v: -.24 }); }),
         prop(62, 393, 30, 18, S => { S.limb([[-9, -8], [9, -8]], 1.8, 1.8, KEEP.wood, { v: .14 }); for (const x of [-7, 7]) S.limb([[x, -7], [x, 0]], 1.2, 1.2, KEEP.wood); S.ball(1, -10.6, 5, 2.4, KEEP.can, { v: -.05 }); }), wateringCan(94, 395), ...keeperLantern(92, 352, 6, 368)],
-      nodes: { ks1: [92, 394] }, links: [Q('g2', 'ks1', [])] }),
+      nodes: { ks1: [92, 394] }, links: [Q('door', 'ks1', [])] }),
   };
   HABITATS.mesa.mystery = mystery;
   return { after, events, mystery, ground: p, things, deep, nodes: n, links, spots: [
-    ['emberpoppy', 146, 430], ['dusklamp', 128, 474], ['emberpoppy', 214, 462], ['dusklamp', 196, 422], ['emberpoppy', 330, 474], ['dusklamp', 262, 482], ['emberpoppy', ...pt(L5, 60, .85)], ['dusklamp', ...pt(L5, 124, .8)], ['emberpoppy', ...pt(LR, 104, .85)], ['dusklamp', ...pt(LR, 180, .8)], ['emberpoppy', 90, 482], ['dusklamp', 360, 430], ['emberpoppy', ...pt(LR, 290, .85)],
+    ['emberpoppy', 146, 430], ['dusklamp', 128, 474], ['emberpoppy', 214, 462], ['dusklamp', 196, 422], ['emberpoppy', 330, 474], ['dusklamp', 262, 482], ['emberpoppy', ...pt(L5, 60, .15)], ['dusklamp', ...pt(L5, 124, .15)], ['emberpoppy', ...pt(LR, 104, .15)], ['dusklamp', ...pt(LR, 180, .15)], ['emberpoppy', 90, 482], ['dusklamp', 360, 430], ['emberpoppy', ...pt(LR, 290, .85)],
     ['dusklamp', ...pt(OA, 140, .8)], ['emberpoppy', ...pt(OA, 40, .9)], ['dusklamp', ...pt(NL, 110, .8)], ['emberpoppy', ...pt(RM, 130, .7)], ['dusklamp', ...pt(RM, 268, .8)], ['emberpoppy', ...pt(LS, 400, .8)], ['dusklamp', ...pt(LS, 312, .8)], ['emberpoppy', ...pt(W2, 600, .85)], ['dusklamp', ...pt(W3, 630, .85)], ['emberpoppy', ...pt(W1, 690, .85)], ['emberpoppy', 510, 480], ['dusklamp', 690, 456],
     ['dusklamp', 100, 634, 634, 1], ['dusklamp', 44, 738, 738, 1], ['dusklamp', 180, 800, 800, 1], ['dusklamp', 662, 682, 682, 1], ['dusklamp', 600, 792, 792, 1]],
     regions: [{ id: 'floor', name: 'The Slot', x0: 0, y0: 100, x1: 400, y1: 508 }, { id: 'town', name: 'Lamplight Alcove', x0: 400, y0: 10, x1: 720, y1: 508 }, { id: 'oasis', name: 'The Hanging Oasis', x0: 0, y0: -350, x1: 270, y1: 100 }, { id: 'drum', name: 'The Drum', x0: 270, y0: -350, x1: 720, y1: 100 }, { id: 'well', name: 'The Buried Stepwell', x0: 0, y0: 508, x1: 720, y1: 840 }] };

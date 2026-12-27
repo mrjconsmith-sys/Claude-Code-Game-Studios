@@ -84,6 +84,13 @@ const G = {
 
   placeName: id => HABITATS[id].label.replace(/^The /, 'the '), // 'the Elderwood', 'Pearl Cove'
 
+  // Big moments keep small talk away for a while.
+  quiet: -1,
+  hush: () => {
+    G.quiet = G.clock + CONFIG.quiet;
+  },
+  isQuiet: () => G.clock < G.quiet,
+
   // Little bits of light and leaf that fly off things, in world positions.
   burst: (x, y, c, n, o = {}) => {
     for (let i = 0; i < n; i++)

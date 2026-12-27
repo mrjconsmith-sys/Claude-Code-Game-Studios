@@ -183,13 +183,16 @@
         h = World.build(id),
         p = World.anywhere(h, SPECIES[sp].level);
       const d = Critters.newData(sp, p.x, p.y, { trait });
+      delete d.young; // an old friend, as in a save that has been played for days
       Critters.join(d, h);
       Save.keep();
       return d.id;
     },
     bond(who, n) {
       const b = beast(who);
-      if (b) Critters.bond(b, n);
+      if (!b) return;
+      delete b.d.young;
+      Critters.bond(b, n);
     },
     egg(sp) {
       const h = World.build(SPECIES[sp].habitat);

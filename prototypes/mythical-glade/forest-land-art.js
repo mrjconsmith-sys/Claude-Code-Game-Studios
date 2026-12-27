@@ -97,7 +97,7 @@ LAND.forest = () => {
     TREE(...pt(F, 408, .1), 84, RAMP.gold, { leaf: '#f2c762' }), TREE(...pt(F, 640, .05), 104, RAMP.bloom, { leaf: '#f7cbd9' }), capA(...pt(F, 462, .15)), S.fern(...pt(F, 560, .2), 15), S.bush(...pt(F, 705, .1), RAMP.leafB), capB(536, 170),
     TREE(...pt(L, 20, .05), 104, RAMP.gold, { leaf: '#f2c762' }), S.fern(...pt(L, 66, .15), 14), capA(...pt(L, 100, .25)),
     TREE(...pt(N, 700, .05), 96, RAMP.leaf), S.bush(...pt(N, 440, .1), RAMP.leaf), S.fern(...pt(N, 520, .1), 16), S.bush(...pt(N, 580, .05), RAMP.bloom, .9),
-    capB(192, 342), capA(286, 344), S.crystals(256, 334, RAMP.gold, TEAL, '#ffd98a'),
+    capB(192, 342), capA(286, 344), S.crystals(268, 329, RAMP.gold, TEAL, '#ffd98a'),
     S.fern(24, 432, 20), S.rock(196, 470, 38, 22, RAMP.stone, M), S.bush(446, 420, RAMP.leafB), capA(66, 452), capB(420, 470), S.fern(268, 474, 18), S.rock(560, 482, 46, 26, RAMP.stone, M), S.bush(690, 410, RAMP.leaf, 1.2), S.fern(660, 470, 22), capA(520, 432),
     lamp(238, 300, 60, '#ffb765'), lamp(226, 52, 42, '#ffb765', { z: -300 }), lamp(238, -100, 30, '#ffb765'), lamp(540, 18, 44, '#ffc873'),
     waterfall(514, 70, 184, 5, 8, { ramp: '2f9ba2 74d2c4 bdf0e2 ffffff' }), waterfall(486, 208, 306, 6, 8, { ramp: '2f9ba2 74d2c4 bdf0e2 ffffff', z: -100 }), twinkle(512, 186, 34, 9),
@@ -133,11 +133,11 @@ LAND.forest = () => {
     g1: [200, 398], g2: [96, 448], g3: [250, 336], g4: [226, 488], g5: [440, 452], g6: [600, 440], hole: [206, 506],
     l1: pt(L, 70), l2: pt(C, 40), l3: pt(C, 116), a1: pt(A, 40), a2: pt(A, 140), t1: [238, 74], t2: pt(E, 350), t3: [236, -88], t4: [236, -200], h1: pt(gard, 60), b1: [390, -94],
     r1: pt(E, 520), r2: pt(E, 690), r3: [540, 32], r4: pt(F, 430), r5: pt(F, 610), r6: pt(F, 700), r7: pt(N, 500), r8: pt(N, 660),
-    d1: [404, 620], d2: [60, 612], d3: [650, 614], d4: [610, 706], d5: [280, 770], d6: [530, 778], d7: [90, 736],
+    d1: [404, 620], d2: [60, 612], d3: [650, 614], d4: [610, 706], d5: [280, 770], d6: [530, 778], d7: [90, 736], door: [44, 385],
   };
   const W0 = (a, b, pts, kind) => [a, b, kind, { pts }];
   const links = [
-    W0('g1', 'g2', [[170, 420], [130, 440]]), W0('g1', 'g3', [[222, 366]]), W0('g1', 'g4', [[212, 440]]), W0('g4', 'hole', []), W0('g4', 'g5', [[260, 482], [320, 484], [380, 482], [410, 468]]), W0('g5', 'g6', [[500, 440], [550, 436]]),
+    W0('g2', 'door', [[70, 420], [52, 402]]), W0('g1', 'g2', [[170, 420], [130, 440]]), W0('g1', 'g3', [[222, 366]]), W0('g1', 'g4', [[212, 440]]), W0('g4', 'hole', []), W0('g4', 'g5', [[260, 482], [320, 484], [380, 482], [410, 468]]), W0('g5', 'g6', [[500, 440], [550, 436]]),
     W0('g2', 'l1', [[128, 408], [120, 370], ...along(L, 122, 70)]), W0('l1', 'l2', [[100, 306], [84, 268], [40, 214], [18, 180]]), W0('l2', 'l3', along(C, 40, 116)), W0('l3', 'a1', [[104, 178], [84, 144], [44, 104], [22, 62]]), W0('a1', 'a2', along(A, 40, 140)),
     W0('l3', 't2', cut(s1, 126, 344)), W0('t2', 't1', [[322, 104], [300, 98], [270, 84]]), W0('t1', 'a2', [[200, 60], [172, 54]]), W0('a2', 't3', [...cut(s2, 160, 310), [300, -70], [270, -88]]), W0('t3', 'b1', [[276, -72], [310, -72], ...cut(bR, 330, 390)]), W0('b1', 'r3', [...cut(bR, 390, 520)]),
     W0('t3', 'h1', [[190, -78], ...cut(bL, 176, 100)]), W0('a1', 'h1', [[14, 0], [12, -60], [20, -106]], 'climb'), W0('t3', 't4', [[290, -86], f1, f2, f3, f4, [276, -196]]),
@@ -161,8 +161,8 @@ LAND.forest = () => {
       return q;
     } },
     things: [hung(534, 214, 10, 7, AM, '#ffb765'), hung(560, 208, 24, 6, VI, '#c4a0ff'), hung(590, 204, 10, 10, AM, '#ffb765'), hung(652, 198, 14, 10, AM, '#ffb765'), hung(686, 212, 18, 7, TL, '#6ff0dc'), hung(618, 198, 24, 6, TL, '#6ff0dc'),
-      capA(526, 288), capB(692, 270), S.shrooms(574, 292, glowCap.v, capV), S.fern(704, 274, 12), lamp(612, 262, 74, '#ffcf8a')],
-    spots: [['moonpetal', 552, 296], ['moonpetal', 668, 276], ['moonpetal', 530, 254]],
+      capA(526, 288), capB(692, 270), S.shrooms(580, 280, glowCap.v, capV), S.fern(704, 274, 12), lamp(612, 262, 74, '#ffcf8a')],
+    spots: [['moonpetal', 536, 280], ['moonpetal', 660, 264], ['moonpetal', 530, 254]],
     nodes: { x1: [556, 288], x2: [552, 249], x3: [676, 266] },
     links: [W0('r7', 'x1', [[520, 312]]), W0('x1', 'x2', [[584, 274], [582, 254]], 'climb'), W0('x1', 'x3', [[590, 280], [620, 270]]), W0('x3', 'r8', [[668, 274]])],
   };
@@ -208,6 +208,7 @@ LAND.forest = () => {
       spots: [['moonpetal', 184, -192], ['sunbell', 294, -194]],
       nodes: { eb1: [212, -196] }, links: [W0('t4', 'eb1', [])] },
   ].map(paintedLate);
+  doorstep(p, [[44, 386], [50, 400], [66, 416], [88, 436]], D, RAMP.stone);
   // ---- the old keeper's burrow: a small round door between two roots, shut (see h.mystery) ----
   things.push(prop(44, 380, 54, 54, S => {
     S.area(-21, -42, 21, -1, (x, y) => { const d = Math.hypot(x, y + 21); return d > 21 ? null : d > 16.4 ? [RAMP.stone, .74 - x / 70 - (y + 21) / 60 - (Math.floor(Math.atan2(y + 21, x) * 3.2 + 20) % 2 ? .18 : 0)] : d > 15 ? [KEEP.iron, 0] : [KEEP.wood, .7 - ((x + 40) % 7 < 1 ? .4 : 0) - (y + 21) / 80 - x / 90]; });
@@ -222,7 +223,7 @@ LAND.forest = () => {
       clue('bootprint', 571, 430, 24, 16, S => { const m = ramp('241a24 38282c 543c38 785848 a08060'); S.ball(0, -5, 10, 5.4, m, { v: .16 }); S.ball(2.6, -5.4, 5.2, 3.2, m, { v: -.36, line: 0 }); S.ball(-5.6, -4.6, 2.4, 2.4, m, { v: -.36, line: 0 }); dots(S, m[3], [0, -7, 1, 3], [2.4, -7, 1, 3], [4.8, -7, 1, 3], [-6, -5, 1, 2]); }),
       clue('songbook', 406, 778, 24, 18, S => { S.ball(-4.6, -5.6, 5.4, 4.2, KEEP.can, { v: -.1, rot: .16 }); S.ball(4.8, -5.6, 5.4, 4.2, KEEP.can, { v: -.1, rot: -.16 }); S.ball(-4.2, -6.6, 4.6, 3.4, KEEP.cream, { rot: .16, v: .16 }); S.ball(4.4, -6.6, 4.6, 3.4, KEEP.cream, { rot: -.16, v: .16 }); dots(S, [70, 50, 70], [-7, -7, 5, .6], [-6.4, -5, 4, .6], [2, -7, 5, .6], [2.4, -5, 4, .6], [-5, -8.4], [4, -8.6], [6, -6.4]); S.limb([[0, -3], [1.4, 0]], .7, .7, KEEP.cloth); }),
     ],
-    door: { x: 44, y: 377, w: 38, h: 34 },
+    door: { x: 25, y: 343, w: 38, h: 34 },
     secret: paintedLate({ removes: ['keeper-door'], id: 'keeper-burrow', name: 'The Keeper\'s Burrow', says: 'The little door swings in. Someone slept here, and left the lantern lit for you.', x: 48, y: 350,
       overlay: { x: 0, y: 302, w: 112, h: 92, z: -3000, paint: () => {
         const q = new Paint(112, 92, 0, 302), wall = ramp('2c1a26 4a2c30 74483a a87048 d8a468 f4d49a'); reseed(6101);
@@ -233,12 +234,12 @@ LAND.forest = () => {
       paintThings: () => [prop(24, 377, 44, 30, S => { S.limb([[-17, -2], [-17, -17]], 1.6, 1.6, KEEP.wood, { v: .1 }); S.limb([[17, -2], [17, -10]], 1.6, 1.6, KEEP.wood); S.limb([[-16, -5], [16, -5]], 2.6, 2.6, KEEP.wood); S.ball(-10, -11, 6, 3.6, KEEP.cream, { v: .1 }); S.ball(4, -9.4, 12.6, 5, KEEP.blue, { tex: (u, w) => [[KEEP.cloth, KEEP.blue, KEEP.brass, KEEP.can][(Math.floor(u * 4 + 8) + Math.floor(w * 2 + 4)) & 3], .08] }); }),
         prop(74, 346, 34, 22, S => { [KEEP.cloth, KEEP.blue, KEEP.brass, KEEP.can, KEEP.cloth].forEach((r, i) => S.limb([[-9 + i * 4.4, -4], [-9 + i * 4.4, -[11, 13, 10, 12, 9][i]]], 1.7, 1.7, r, { v: .06 })); S.limb([[-13, -2], [13, -2]], 1.4, 1.4, KEEP.wood, { v: .1 }); }, { z: 340 }), // a shelf of books
         potted(77, 367, KEEP.cloth, S => { S.limb([[0, -7], [0, -15]], .8, .6, RAMP.leafB); S.ball(-3, -16, 3, 1.7, RAMP.leafB, { rot: .5, v: .2 }); S.ball(3, -18, 3, 1.7, RAMP.leafB, { rot: -.5, v: .25 }); }), wateringCan(58, 381), ...keeperLantern(46, 338, 12, 330), motes(50, 376, 34, 50, '255,226,170', { n: 7, z: 384 })],
-      nodes: { ks1: [44, 382] }, links: [W0('g2', 'ks1', [[62, 414], [40, 402]])] }),
+      nodes: { ks1: [44, 382] }, links: [W0('door', 'ks1', [])] }),
   };
   HABITATS.forest.mystery = mystery;
   return { after, events, mystery, ground: p, things, deep, nodes: n, links, spots: [
-    ['sunbell', 150, 424], ['moonpetal', 124, 470], ['sunbell', 284, 408], ['moonpetal', 214, 420], ['sunbell', 60, 480], ['moonpetal', 398, 440], ['sunbell', ...pt(L, 44, .8)], ['moonpetal', ...pt(C, 58, .8)], ['sunbell', ...pt(C, 100, .85)], ['moonpetal', 214, 338], ['sunbell', ...pt(E, 384, .7)], ['moonpetal', ...pt(F, 380, .8)],
-    ['sunbell', ...pt(A, 84, .8)], ['moonpetal', ...pt(gard, 84, .8)], ['sunbell', 232, -192], ['moonpetal', 404, -92], ['sunbell', ...pt(E, 600, .8)], ['moonpetal', ...pt(F, 676, .8)], ['sunbell', ...pt(N, 560, .8)], ['moonpetal', 480, 470], ['sunbell', 640, 476],
+    ['sunbell', 124, 405], ['moonpetal', 124, 470], ['sunbell', 284, 408], ['moonpetal', 234, 424], ['sunbell', 60, 480], ['moonpetal', 398, 440], ['sunbell', ...pt(L, 44, .15)], ['moonpetal', ...pt(C, 58, .15)], ['sunbell', ...pt(C, 100, .15)], ['moonpetal', 214, 338], ['sunbell', ...pt(E, 384, .7)], ['moonpetal', ...pt(F, 380, .8)],
+    ['sunbell', ...pt(A, 84, .8)], ['moonpetal', ...pt(gard, 84, .8)], ['sunbell', 232, -192], ['moonpetal', 404, -92], ['sunbell', ...pt(E, 600, .8)], ['moonpetal', ...pt(F, 676, .8)], ['sunbell', ...pt(N, 560, .1)], ['moonpetal', 480, 470], ['sunbell', 640, 476],
     ['moonpetal', 372, 624, 624, 1], ['moonpetal', 86, 622, 622, 1], ['moonpetal', 646, 712, 712, 1], ['moonpetal', 230, 786, 786, 1], ['moonpetal', 580, 790, 790, 1]],
     regions: [{ id: 'foot', name: 'Elderfoot Meadow', x0: 0, y0: 90, x1: 420, y1: 508 }, { id: 'spring', name: 'Fernspring', x0: 420, y0: 90, x1: 720, y1: 508 }, { id: 'giant', name: 'The Fallen Giant', x0: 350, y0: -350, x1: 720, y1: 90 }, { id: 'crown', name: 'The Lantern Trunk', x0: 0, y0: -350, x1: 350, y1: 90 }, { id: 'roots', name: 'The Root Cathedral', x0: 0, y0: 508, x1: 720, y1: 840 }] };
 };

@@ -184,6 +184,12 @@ const IDS = { forest: ['ribbon', 'cup', 'bootprint', 'songbook'], coastal: ['bot
       console.log(`NOTE ${hab}: brings no mystery yet`);
       continue;
     }
+    // the place that answers a tap is the middle of the door's own picture
+    const off = await ev(hab => {
+      const h = World.build(hab), t = h.things.find(t => t.id === 'keeper-door'), d = h.mystery.door;
+      return t ? Math.hypot(d.x + d.w / 2 - t.x, d.y + d.h / 2 - (t.y - t.h / 2)) : 999;
+    }, hab);
+    say(off < 8, `${hab}: the door answers where it is drawn (${off.toFixed(1)} off)`);
     const r = await ev(hab => {
       glade.debug.unlock(hab);
       glade.jump(hab);

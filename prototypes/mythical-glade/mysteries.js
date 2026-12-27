@@ -166,6 +166,7 @@
     const m = h.mystery,
       [x, y] = middle(m.door);
     S().secrets[h.id] = 1;
+    G.hush();
     G.follow = null;
     World.join(h, m.secret, { fade: 0 });
     G.look(m.secret.x, m.secret.y - 10);
@@ -180,10 +181,18 @@
       [x, y] = middle(d),
       b = Critters.goSee(h, x, y);
     called = h;
+    G.hush();
     if (!b) return UI.say(`Something clicked softly, near ${placeAt(h.id, x, y)}.`, 6000);
     Critters.bubble(b, 'light', 3);
     G.follow = b;
     UI.say(b.wild ? 'Someone looks up, as if a door had clicked.' : `${b.d.name} looks up, as if a door had clicked.`, 5200);
+  }
+  // Every old thing here was looked at and the door can be reached: the middle of the door, or null.
+  function calling(h) {
+    if (!h.mystery || isOpen(h) || !all(h)) return null;
+    const d = h.mystery.door,
+      at = [d.x + d.w / 2, d.y + d.h / 2];
+    return World.mistAt(h, ...at) ? null : at;
   }
   function update(h, dt) {
     if (after) {
@@ -191,6 +200,7 @@
       else if ((after.t -= dt) <= 0) {
         if (after.see) Critters.goSee(h, h.mystery.secret.x, h.mystery.secret.y);
         after = null;
+        G.hush();
         UI.secretPlace(h.mystery.secret, STORIES[h.id].end, h.mystery.door);
       }
     }
@@ -236,5 +246,5 @@
     open(h);
     return h.mystery.secret.name;
   }
-  window.Mysteries = { trial, STORIES, PLACES, place, joined, seen, draw, glow, take, doorAt, knock, update, leave, pages, words, placeAt, isOpen, find, secret };
+  window.Mysteries = { trial, STORIES, PLACES, place, joined, seen, draw, glow, take, doorAt, knock, update, leave, pages, words, placeAt, isOpen, calling, find, secret };
 }

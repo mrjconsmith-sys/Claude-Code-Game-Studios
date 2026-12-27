@@ -286,7 +286,19 @@
     return [0, 1, 2].map(k => lerp(r[i][k], r[i + 1][k], t));
   };
   // How far friends stand out: strength of the careful layer, contrast, richness, and the line and bare paper around them.
-  const FRIEND = { over: 0.74, contrast: 1.3, rich: 1.22, tone: 0.96, rim: 0.62, line: 0.6, reach: 4.5, paper: 0.9, ink: [44, 26, 46] };
+  const FRIEND = { over: 0.74, contrast: 1.3, rich: 1.22, tone: 0.96, rim: 0.62, line: 0.6, reach: 4.5, paper: 0.9, ink: [44, 26, 46], dark: 0.66 };
+  // Eggs, doors and the keeper's things: a thinner line of brown pigment, so that they sit in the land and are still found.
+  const SOFT = { ...FRIEND, line: 0.42, reach: 2.4, paper: 0.5, ink: [112, 74, 54], dark: 0.6 };
+  // Dark lines drawn for the pixel look become warm brown pigment.
+  const warmDark = (S, k) => {
+    const d = S.p.d;
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const m = clamp((115 - (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11)) / 90) * k;
+      for (let j = 0; j < 3; j++) d[i + j] = lerp(d[i + j], [146, 104, 82][j], m);
+    }
+    return S;
+  };
   // The true colours with stronger light and dark, darker towards the edge where the pigment dried.
   function careful(p) {
     const n = p.w * p.h,
@@ -493,7 +505,7 @@
     }
     // Washes first, then a careful layer of the true colour, then the small touches of the brush.
     // Under it all: a dark line of dried pigment, and a patch of paper left bare, so that a friend never sinks into the ground.
-    paint(seed, kind = 'beast') {
+    paint(seed, kind = 'beast', edge = FRIEND) {
       const c = washes(this.p.d, this.p.w, this.p.h, 1, kind, seed),
         g = c.getContext('2d'),
         own = careful(this.p);
@@ -507,15 +519,15 @@
       o.q = c.q;
       const line = document.createElement('canvas'),
         l = line.getContext('2d'),
-        r = FRIEND.line * Q;
+        r = edge.line * Q;
       line.width = c.width;
       line.height = c.height;
       for (let i = 0; i < 12; i++) l.drawImage(own, Math.cos(i * 0.5236) * r, Math.sin(i * 0.5236) * r);
       l.globalCompositeOperation = 'source-atop';
-      l.fillStyle = G.css(FRIEND.ink, 0.66);
+      l.fillStyle = G.css(edge.ink, edge.dark);
       l.fillRect(0, 0, line.width, line.height);
-      k.shadowColor = G.css(PAPER, FRIEND.paper);
-      k.shadowBlur = FRIEND.reach * Q;
+      k.shadowColor = G.css(PAPER, edge.paper);
+      k.shadowBlur = edge.reach * Q;
       k.drawImage(line, 0, 0);
       k.drawImage(line, 0, 0);
       k.shadowColor = 'transparent';
@@ -572,7 +584,7 @@
   function egg(id) {
     const S = new Brush({ w: 26, h: 32, foot: 29 });
     drawEgg(S, id);
-    return S.paint(G.word(id) * 300);
+    return warmDark(S, 0.6).paint(G.word(id) * 300, 'beast', SOFT);
   }
 
   // Foods and finds: smooth forms and small brush touches, so that they can be named at the size of a thumbnail.
@@ -580,8 +592,11 @@
     const small = typeof id === 'object',
       [what, mark, hab] = small ? [] : id.split(':'),
       S = small ? new Brush(id) : new Brush(what === 'mark' ? { w: 32, h: 26, foot: 24 } : { w: 16, h: 16, foot: 15 });
-    if (small) id.draw(S);
-    else if (what === 'mark') drawMark(S, mark, hab);
+    if (small) {
+      id.draw(S);
+      return warmDark(S, 0.75).paint(id.w * 9, 'beast', SOFT);
+    }
+    if (what === 'mark') drawMark(S, mark, hab);
     else drawItem(S, id);
     const late = S.late;
     S.late = [];

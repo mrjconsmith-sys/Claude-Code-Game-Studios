@@ -109,6 +109,9 @@ Object.assign(CONFIG, {
   relicPieces: 3,
   leadDistance: 90,         // how close to a mist you must set a friend down for it to lead the way
   totem: { reach: 95, flowerRest: .4 },
+  growUp: { fast: false, awayMinutes: 20 }, // growing up waits for a second visit: this long away counts as one. fast: no waiting (the clock panel can switch it)
+  quiet: 15,                // seconds without weather or visitor messages around a ruin, an event or a door
+  reveal: { at: .5, near: 60, low: 64 }, // the share of a mist that is gone when the view goes to a find; near: how close a friend must be to it to stay put; low: no find lies this near the lower end of the land
   pair: { within: 70, reach: 62, eggSpeed: 1.5, extraLight: 1, gather: 1.6 }, // two stones this near each other do a third thing; gather: how much friends like to sit by its fire
   change: { delay: 5.5, delayLoaded: 2.5, fade: 2.6, stay: 6 },   // a new place after a ruin: seconds before the view goes there, to fade in, and that a friend stays to look
   land: {                   // moments that happen once and change the land; what earns them is in events-land.js

@@ -369,6 +369,7 @@
       Light.spend(cost);
       closeSheet();
       s.ruin[id] = 1;
+      G.hush();
       const h = G.cur,
         q = h.things.find(q => q.ruin);
       q.rise = 0.01;
@@ -555,7 +556,12 @@
     if (G.viewSet === null) $('hour').value = h;
     $('live').hidden = G.viewSet === null;
   }
+  function closeDial() {
+    $('dial').classList.remove('on');
+    $('time').setAttribute('aria-expanded', false);
+  }
   function go(id) {
+    closeDial();
     if (G.next) return;
     if (G.cur && id === G.cur.id) {
       G.look(G.cur.start[0], 0);
@@ -625,6 +631,18 @@
       hud();
       Save.keep();
     };
+    const growText = () => ($('grow').textContent = 'Fast growing is ' + (Growth.fast() ? 'on' : 'off'));
+    growText();
+    $('grow').onclick = () => {
+      G.save.fastGrow = Growth.fast() ? 'off' : 'on';
+      growText();
+      goal();
+      Save.keep();
+    };
+    // the time panel goes away as soon as anything else is touched
+    document.addEventListener('pointerdown', e => {
+      if (!e.target.closest('#dial, #time')) closeDial();
+    });
     const look = () => ($('look').textContent = 'Look: ' + (Style.now.label || Style.name));
     look();
     $('look').onclick = () => {
